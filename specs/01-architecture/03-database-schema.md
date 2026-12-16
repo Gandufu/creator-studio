@@ -28,10 +28,12 @@ erDiagram
   spaces ||--o{ asset_stacks : groups
   asset_stacks ||--o{ assets : versions
   assets ||--o{ asset_derivatives : compiles_to
+  assets ||--o{ reference_variants : has_angles_channels
   assets ||--o{ asset_lineage : "parent/child"
   assets ||--o{ asset_comments : reviewed_by
   workspaces ||--o{ inspiration_cases : curates
   inspiration_cases ||--o{ inspiration_items : has
+  workspaces ||--o{ studio_recipes : saves
   workspaces ||--o{ studio_documents : edits
   workspaces ||--o{ studio_timelines : edits
   workspaces ||--o{ studio_jobs : queues

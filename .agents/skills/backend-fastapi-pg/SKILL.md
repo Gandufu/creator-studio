@@ -9,7 +9,7 @@ description: 开发与维护 Creator Studio 的 Python 3.12 + FastAPI + SQLAlche
 
 - 系统架构与 ADR：`specs/01-architecture/01-system-architecture.md`
 - 目录结构与编码规范：`specs/01-architecture/02-monorepo-and-coding-standards.md`
-- 25 张表完整 DDL：`specs/01-architecture/03-database-schema.md`
+- 27 张表完整 DDL：`specs/01-architecture/03-database-schema.md`
 - REST API / SSE / MCP / `.env` 契约：`specs/01-architecture/04-api-and-worker-contracts.md`
 - 硬规则：`.agents/rules/03-security-boundaries.md`、`.agents/rules/05-frontend-backend-standards.md`
 

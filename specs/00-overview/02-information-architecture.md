@@ -32,7 +32,7 @@
 | | **05. 视频生成与剪辑** | `/studio/video` | Google Flow + Veo/Omni + 剪映 Web | 双子模式无缝串联：`AI 视频生成`（文生/首尾帧/Ingredients 多参考锁/镜头延展/运镜/原生音频/分镜池）⇄ `多轨剪辑 NLE`（Descript 文本删气口/Beat-Snap/Whisper 字幕） |
 | | **06. 文档与排版** | `/studio/doc` | Gamma + 秀米 / 壹伴 | 统一块编辑器 `DocAST v1` + 右侧 6 端实时切换预览（Word/PPT/Excel 公式/HTML/公众号内联手机预览/小红书 3:4 套图切片） |
 | | **07. 游戏 3D 与特效** | `/studio/game3d` | Tripo + Meshy + PixelLab | 顶部 4 分段子模式清晰隔离：`3D 建模与绑骨` · `游戏 VFX 序列帧/Shader` · `2D 像素与骨骼` · `3D 构图布光预演` |
-| **底部固定** | **08. MCP & Skills 中心** | `/mcp`（兼容 `/settings/mcp`） | OpenDesign + Figma Dev Mode | MCP Server 配置（Stdio / HTTP）、Token 与分级预算、10+ Tools 调试、`data-studio-node-id` 实时选区 JSON、AI 提案、4 套官方 `SKILL.md` |
+| **底部固定** | **08. MCP & Skills 中心** | `/mcp`（兼容 `/settings/mcp`） | OpenDesign + Figma Dev Mode | MCP Server 配置（Streamable HTTP / Stdio）、Token 与分级预算、4 Resources & 12 Tools 调试、`data-studio-node-id` 实时选区 JSON、AI 提案、4 套官方 `SKILL.md` |
 | | **公开灵感馆 ↗** | `/gallery` | Frame Set | 独立只读前台展示视角（热门标签、图文/纯提示词、角色配方试配、读者 Google 登录） |
 | | **系统设置 ⚙** | `/settings/*` | OpenAI Platform | 切换为独立后台治理子壳（Google OAuth 与 Drive 队列、模型与本机引擎连接、全局配置、账号、字典、数据核验、旧库只读迁移） |
 
