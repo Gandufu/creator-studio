@@ -39,18 +39,26 @@ window.CS.state = {
   xBatchProgress: 65,
   xBatchPaused: false,
 
-  // Studio 1: Image Studio (Lovart + WeShop 4 Slots)
+  // Studio 1: Image Studio (Frame Set 4 Slots: Base + Portrait + Costume + Pose/Angle + Deterministic Composer)
   imgMode: 'compose', // 'compose' | 'multiview' | 'matting'
   imgSlots: {
-    portrait: { id: 'sp_global_p1', title: '御用女模肖像', img: 'assets/dawn.png', locked: true },
-    mannequin: { id: 'sp_global_m1', title: 'T-Pose 标准白模', img: 'assets/pose.png', locked: true },
-    costume: { id: 'sp_valk_c1', title: '碳纤维战甲外套', img: 'assets/fabric.png', locked: true },
-    mask: { id: 'mask_collar', title: '领口与徽标保护蒙版', img: 'assets/fabric.png', locked: true, enabled: true },
+    base: { id: 'sp_valk_img1', title: '雨夜霓虹街景主图', img: 'assets/rain.png', locked: true, enabled: true },
+    portrait: { id: 'sp_global_p1', title: '御用女模肖像', img: 'assets/dawn.png', locked: true, enabled: true },
+    costume: { id: 'sp_valk_c1', title: '碳纤维战甲外套', img: 'assets/fabric.png', locked: true, enabled: true },
+    mannequin: { id: 'sp_global_m1', title: 'T-Pose 标准白模', img: 'assets/pose.png', locked: true, enabled: true, viewAngle: '斜侧面', channel: '素体白模' },
   },
-  imgPrompt: '赛博女武神冷青逆光雨夜主视觉，锁定御用肖像身份与碳纤维机能战甲外套，35mm 变形宽银幕湿润街道反光，领口徽标零形变',
+  imgKeepMask: true,
+  imgStyle: '写实电影', // '写实电影' | '棚拍时尚' | '赛博暗调' | '二次元厚涂'
+  imgExpr: '自然重绘', // '自然重绘' | '保留主图神态'
+  imgPromptManualNote: '',
+  imgPrompt: '参考图 1（姿势白模·斜侧面）确定人物动作、身体重心与机位构图，白模仅提供空间关系，最终画面不保留白模外观。参考图 2（主图）提供雨夜霓虹环境、湿润街道反光与整体光影氛围。参考图 3（人像）提供人物五官、脸型与发型身份特征。参考图 4（服装）提供碳纤维战甲外套款式、材质与领口压胶细节（开启领口保留蒙版）。最终呈现写实电影质感，自然重绘神态并保持人物比例与环境光影协调。',
+  imgSavedRecipes: [
+    { id: 'rec_1', name: '女武神雨夜定妆配方 v2', style: '写实电影', expr: '自然重绘', slotsSummary: '4 槽全开 · 斜侧面/白模', updated: '10 分钟前' },
+    { id: 'rec_2', name: '仅换装保留主图构图', style: '棚拍时尚', expr: '保留主图神态', slotsSummary: '主图 + 服装 · 锁原人像', updated: '昨天' },
+  ],
   imgRatio: '16:9',
   imgRes: '2K',
-  imgEngine: 'ComfyUI ControlNet + VTON',
+  imgEngine: 'Gemini Image 多图参考 API',
   imgStageView: 'compare', // 'single' | 'compare' | 'alpha'
   imgComparePos: 54,
   imgMaskOverlay: false,
@@ -361,14 +369,61 @@ window.CS.downloadArtifactLocal = function downloadArtifactLocal(item, formatKey
   showToast(`已触发本地下载：${filename}（${fmt.label}）`);
 };
 
+// Deterministic Multi-Reference Ordering & Prompt Composer (Zero Token Cost, inspired by Frame Set characterPrompt.ts)
+window.CS.composeImageRecipePrompt = function composeImageRecipePrompt(preserveManual = true) {
+  const { state } = window.CS;
+  const s = state.imgSlots;
+  const hasBase = s.base?.enabled;
+  const hasPortrait = s.portrait?.enabled;
+  const hasCostume = s.costume?.enabled;
+  const hasPose = s.mannequin?.enabled;
+
+  const order = [];
+  if (hasPose && state.imgExpr !== '保留主图神态') {
+    order.push({ key: 'mannequin', tag: `姿势(${s.mannequin.viewAngle || '正面'}·${s.mannequin.channel || '白模'})`, item: s.mannequin });
+    if (hasBase) order.push({ key: 'base', tag: '主图', item: s.base });
+    if (hasPortrait) order.push({ key: 'portrait', tag: '人像', item: s.portrait });
+    if (hasCostume) order.push({ key: 'costume', tag: '服装', item: s.costume });
+  } else {
+    if (hasBase) order.push({ key: 'base', tag: '主图', item: s.base });
+    if (hasPortrait) order.push({ key: 'portrait', tag: '人像', item: s.portrait });
+    if (hasCostume) order.push({ key: 'costume', tag: '服装', item: s.costume });
+    if (hasPose) order.push({ key: 'mannequin', tag: `姿势(${s.mannequin.viewAngle || '正面'}·${s.mannequin.channel || '白模'})`, item: s.mannequin });
+  }
+
+  const lines = [];
+  order.forEach((entry, idx) => {
+    const n = idx + 1;
+    if (entry.key === 'mannequin') {
+      lines.push(`参考图 ${n}（${entry.tag}）确定人物动作、身体重心、头部朝向与机位构图，白模/深度图仅提供空间结构，成图不保留素体外观。`);
+    } else if (entry.key === 'base') {
+      const keepAll = !hasPortrait && !hasPose && hasCostume;
+      lines.push(keepAll
+        ? `参考图 ${n}（主图·${entry.item.title}）严格保留原画面人物五官、发型、动作、构图与环境光影，仅替换服装。`
+        : `参考图 ${n}（主图·${entry.item.title}）提供原始场景环境、空间构图与主光影氛围。`);
+    } else if (entry.key === 'portrait') {
+      lines.push(`参考图 ${n}（人像·${entry.item.title}）提供人物五官、脸型、发型与身份特征。`);
+    } else if (entry.key === 'costume') {
+      lines.push(`参考图 ${n}（服装·${entry.item.title}）提供服装款式、材质、配色与配饰${state.imgKeepMask ? '（启用局部保留蒙版防领口/徽标变形）' : ''}。`);
+    }
+  });
+  lines.push(`画面风格：${state.imgStyle}，表情策略：${state.imgExpr}，保持人物比例与环境光影自然融合。`);
+  if (preserveManual && state.imgPromptManualNote) lines.push(state.imgPromptManualNote);
+  state.imgPrompt = lines.join('');
+  return order;
+};
+
 // Cross-Scene Push Router: Send ANY Asset Space item straight into any of the 4 Studios!
 window.CS.pushArtifactToStudio = function pushArtifactToStudio(item, targetStudio, slotHint) {
   const { state, go, showToast } = window.CS;
   if (targetStudio === 'image') {
-    const slot = slotHint || (item.category === 'portrait' ? 'portrait' : item.category === 'mannequin' ? 'mannequin' : item.category === 'costume' ? 'costume' : 'portrait');
-    state.imgSlots[slot] = { id: item.id, title: item.title, img: item.img, locked: true };
+    const slot = slotHint || (item.category === 'portrait' ? 'portrait' : item.category === 'mannequin' ? 'mannequin' : item.category === 'costume' ? 'costume' : 'base');
+    const prev = state.imgSlots[slot] || {};
+    state.imgSlots[slot] = { ...prev, id: item.id, title: item.title, img: item.img, locked: true, enabled: true };
+    if (typeof window.CS.composeImageRecipePrompt === 'function') window.CS.composeImageRecipePrompt(true);
     go({ mode: 'main', route: 'studio-image' });
-    showToast(`已将「${item.title}」推入图像合成 · ${slot === 'portrait' ? '人物肖像槽' : slot === 'mannequin' ? '白模姿态槽' : '服装平铺槽'}`);
+    const lbl = slot === 'base' ? '主图槽' : slot === 'portrait' ? '人像槽' : slot === 'mannequin' ? '姿势/白模槽' : '服装槽';
+    showToast(`已将「${item.title}」推入图像合成 · ${lbl}（参考图顺序已重排）`);
   } else if (targetStudio === 'video') {
     if (slotHint === 'last') state.videoLastFrame = { id: item.id, title: item.title, img: item.img };
     else state.videoFirstFrame = { id: item.id, title: item.title, img: item.img };

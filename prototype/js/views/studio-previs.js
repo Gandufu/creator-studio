@@ -202,13 +202,17 @@ window.CS.views.bindPrevisStudio = function bindPrevisStudio(stage) {
       const imgMap = { dawn: 'assets/dawn.png', rain: 'assets/fabric.png', pose: 'assets/pose.png' };
       state.imgSlots.mannequin = {
         id: 'previs_depth_' + Date.now(),
-        title: `3D 预演深度图 (${state.studioPrevisFov}mm · ${state.studioPrevisPass.toUpperCase()})`,
+        title: `3D 预演 (${state.studioPrevisFov}mm · ${state.studioPrevisPass.toUpperCase()})`,
         img: imgMap[state.previsScene] || 'assets/pose.png',
         locked: true,
+        enabled: true,
+        viewAngle: '斜侧面',
+        channel: state.studioPrevisPass === 'depth' ? '深度图' : '素体白模',
       };
-      state.activeProposalBanner = `3D 布光预演深度通道 (${state.studioPrevisFov}mm · Pitch ${state.previsPitch}°) 已锁定传入白模槽`;
+      if (typeof window.CS.composeImageRecipePrompt === 'function') window.CS.composeImageRecipePrompt(true);
+      state.activeProposalBanner = `3D 布光预演 (${state.studioPrevisFov}mm · ${state.studioPrevisPass.toUpperCase()})`;
       go({ mode: 'main', route: 'studio-image' });
-      showToast('已锁定 3D 预演深度与机位并送入图像合成白模槽');
+      showToast('已将 3D 预演通道载入姿势/白模槽并重排图序');
     });
   }
 };

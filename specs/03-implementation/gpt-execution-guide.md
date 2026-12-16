@@ -22,7 +22,7 @@
 - **验收标准**：`make dev-db && make check` 全部通过。
 
 ### 任务卡 `T0.2` · 落地 Pydantic v2 核心契约与 OpenAPI → TS 自动类型生成
-- **必读契约**：`specs/contracts/project-spec.schema.json`、`doc-ast-v1.schema.json`、`timeline-v2.schema.json`、`mcp-tools.schema.json`、`04-api-and-worker-contracts.md`
+- **必读契约**：`specs/contracts/project-spec.schema.json`、`doc-ast-v1.schema.json`、`timeline-v2.schema.json`、`mcp-tools.schema.json`、`catalog-manifest-v1.schema.json`、`04-api-and-worker-contracts.md`
 - **交付物**：
   - `apps/api/app/schemas/` 实现统一响应信封、错误码、枚举、ProjectSpec、DocAST（含白名单公式正则校验）、TimelineV2、Asset/Facets、Job、MCP Tools 与 Drive 配置；
   - `scripts/export-openapi.py` 导出 OpenAPI JSON + `apps/web` 配置 `openapi-typescript` 生成 `apps/web/src/lib/api-types.gen.ts`；
@@ -36,7 +36,7 @@
 ### 任务卡 `T1.1` · SQLAlchemy 2 模型、`0001_initial` Alembic 迁移与幂等 Seed
 - **必读契约**：[03-database-schema.md](../01-architecture/03-database-schema.md)
 - **交付物**：
-  - `apps/api/app/db/models/*.py` 落地全部 25 张核心表、外键、唯一索引、部分唯一索引（`global`/`sandbox` 每工作区唯一）与 GIN 索引；
+  - `apps/api/app/db/models/*.py` 落地全部 27 张核心表（含 `reference_variants` 参考多视角多通道表、`studio_recipes` 可复用角色配方表、`provider_credentials` 工作区托管/成员 BYOK 双层密钥）、外键、唯一索引、部分唯一索引（`global`/`sandbox` 每工作区唯一）与 GIN 索引；
   - `alembic revision --autogenerate -m "initial"` 生成并审校 `0001_initial.py`；
   - `apps/api/app/db/seed.py` 幂等初始化默认 Workspace、`00_Global_Assets`、`01_Quick_Drafts` 与默认字典。
 - **验收标准**：针对空 PG 测试库连续执行两次 `alembic upgrade head && uv run python -m app.cli seed` 均无错且无重复数据。
@@ -82,8 +82,8 @@
 ### 任务卡 `T2.3` · 统一资料空间、多模态在线 Inspector 与灵感馆（`/space` · `/inspiration` · `/gallery`）
 - **必读契约**：[02-assets-and-inspiration.md](../02-modules/02-assets-and-inspiration.md)、`prototype/js/views/asset-space.js`、`prototype/js/views/inspiration.js`
 - **交付物**：
-  - 统一资料空间：3 空间分段 + 1440px 单行过滤条 + Frame Set 动态分面 + Playbook 版本堆叠网格 + 浮动批量条（批量 `.zip` / 草稿转正移入项目）+ 多模态在线查看器（图卷帘/棋盘格、视频 Range/批注、6 端文档预览、Three.js 360° 3D 查看器、VFX 透明循环播放 + 血缘图）；
-  - 后端 `modules/inspiration/` + 前端 `features/inspiration/`（图文多图逐词拆解、纯提示词、清单/X 采集批次、只读公开灵感馆 `/gallery` 与访客反馈转任务）。
+  - 统一资料空间：3 空间分段 + 1440px 单行过滤条 + Frame Set 动态分面 + Playbook 版本堆叠网格 + 浮动批量条（批量 `.zip` / 草稿转正移入项目）+ 多模态在线查看器（图卷帘/棋盘格 + **参考资产多视角×多通道切换**、视频 Range/批注、6 端文档预览、Three.js 360° 3D 查看器、VFX 透明循环播放 + 血缘图）；
+  - 后端 `modules/inspiration/` + 前端 `features/inspiration/`（图文多图逐词拆解、远程图片默认仅存 URL、**✦ AI 自动拆解为可替换 5 槽模板**、纯提示词、`catalog-manifest-v1.json` 预检去重导入、`{urls}` 经 **FxTwitter** 解析 [未知分类/模型留空 + AI 建议 + 统一入 `draft`]、只读公开灵感馆 `/gallery` 与访客反馈转任务）。
 - **验收标准**：上传资产 → 资料空间可见 → 打开 Inspector 在线检视与多格式下载 → 勾选批量导出 `.zip` 全通。
 
 ---
@@ -93,8 +93,11 @@
 ### 任务卡 `T3.1` · `ProviderRegistry` 与场景 1 图像合成（`/studio/image`）
 - **必读契约**：[03-creative-studio.md](../02-modules/03-creative-studio.md) §1、`prototype/js/views/studio-image.js`
 - **交付物**：
-  - `app/core/providers/`（Gemini `google-genai` / OpenAI / Flux 适配器 + Mock 替身）与 `/settings/connections` 加密存 Key 及测活；
-  - `modules/studio_image/` + `features/studio-image/`（4 结构化卡槽支持资料空间选入、定妆/三视图/抠图分段、无限画布卷帘对比、Lovart 对象悬浮工具条、候选胶片条、存入当前空间 `Images/` 记录血缘、`data-studio-node-id` 选区上报）。
+  - `app/core/providers/`（统一适配器：Gemini / OpenAI / 阿里通义千问 / 火山方舟豆包 / Flux / PixAI / ComfyUI，支持工作区托管 Key + 成员 BYOK 个人覆盖 + Mock 替身）与 `/settings/connections` 加密存 Key 及测活；
+  - `modules/studio_image/` + `features/studio-image/`：
+    - 4 结构化主输入槽（`主图 Base` / `人像 Portrait` / `服装 Costume` / `姿势 Pose [支持切换视角与白模/深度通道]`）+ 局部保留蒙版开关；
+    - **零费用确定性参考图自动排序与保留/替换提示词编排器**（切换画风保留手改段落）+ 可选多模态压缩图 AI 优化 + 一键复制配方与图序；
+    - 无限画布卷帘对比、Lovart 对象悬浮工具条、候选胶片条、`studio_recipes` 配方库保存/复用、存入当前空间 `Images/` 记录血缘、满意成图一键「沉淀为新案例（草稿态）」与 `data-studio-node-id` 选区上报。
 - **验收标准**：Mock 模式下选入肖像/白模/服装 → 合成 → 存入资料空间 → 资料空间可见带 3 条血缘记录的产物。
 
 ### 任务卡 `T3.2` · Python 6 端文档编译器与场景 3 文档排版（`/studio/doc`）

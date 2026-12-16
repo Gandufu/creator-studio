@@ -25,7 +25,7 @@ creator-studio/
 │   ├── 01-design-system/
 │   ├── 02-modules/
 │   ├── 03-implementation/              # roadmap.md + gpt-execution-guide.md + acceptance-checklist.md
-│   └── contracts/                      # 机器可读 JSON Schemas（design-tokens / project-spec / doc-ast / timeline / mcp-tools）
+│   └── contracts/                      # 机器可读 JSON Schemas（design-tokens / project-spec / doc-ast / timeline / mcp-tools / catalog-manifest）
 ├── prototype/                          # 零构建高保真交互原型（验收视觉与交互的活基准）
 │
 ├── packages/

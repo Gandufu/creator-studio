@@ -16,7 +16,7 @@
 - **验收**：`make check && make test` 全绿；`make dev-db` PG 17 健康就绪。
 
 ## Phase 1 · PostgreSQL 17 `0001_initial` + 双模认证 + 4GiB 流式 CAS + Google Drive 目录树 + 双通道下载
-- 使用 SQLAlchemy 2 + Alembic 落地 [03-database-schema.md](../01-architecture/03-database-schema.md) 全部 25 张核心表与幂等 `seed.py`（默认 Workspace、`00_Global_Assets`、`01_Quick_Drafts` 与字典）；
+- 使用 SQLAlchemy 2 + Alembic 落地 [03-database-schema.md](../01-architecture/03-database-schema.md) 全部 27 张核心表（含参考多视角多通道 `reference_variants` 与可复用配方库 `studio_recipes`）与幂等 `seed.py`（默认 Workspace、`00_Global_Assets`、`01_Quick_Drafts` 与字典）；
 - 实现 `APP_MODE=local | server` 双模鉴权、`AES-256-GCM` 凭据加密、`BlobStorage`（默认 `4 GiB` 异步流式 `LocalCasStorage`，预留 `S3BlobStorage`）、HTTP `Range` 在线预览、单文件多格式直下与 `zipstream-ng` 流式 `.zip` 整包导出；
 - 实现 PostgreSQL `studio_jobs`（`FOR UPDATE SKIP LOCKED` + `LISTEN/NOTIFY`）异步任务队列与 `GET /api/v1/events/stream` SSE 实时总线；
 - 实现 Google OAuth 2.0 + PKCE + `drive.file` 动态回调、`drive_folder_maps` 自动建树、8 MiB 分片 Resumable Upload 同步器（SHA-256 核验 + 5s 防抖 `.project_manifest.json`）及 Google Picker 导入。
@@ -28,8 +28,8 @@
 - 落地 **灵感与提示词**（图文案例逐词拆解、纯提示词、清单/X 采集批次、只读公开灵感馆 `/gallery` 与访客反馈）。
 
 ## Phase 3 · 场景 1 图像合成 + 场景 3 `DocAST v1` 6 端确定性编译闭环
-- 实现 `ProviderRegistry`（统一管理 Gemini / OpenAI / Flux / Veo / Kling / Tripo / Meshy 加密凭据 + `ENABLE_MOCK_PROVIDERS=true` 零费用替身）；
-- **场景 1 图像合成**：4 结构化卡槽（肖像/白模/服装/蒙版）+ 无限画布 / 卷帘对比 / 悬浮工具条 / 候选胶片条 + 商业多图 API 路由 + T-Pose 三视图 + 智能透明抠图 → 写入当前空间 `Images/`；
+- 实现 `ProviderRegistry`（统一管理 Gemini / OpenAI / 阿里通义千问 / 火山豆包 / Flux / PixAI / Veo / Kling / Tripo / Meshy 工作区托管与成员 BYOK 加密凭据 + `ENABLE_MOCK_PROVIDERS=true` 零费用替身）；
+- **场景 1 图像合成**：4 结构化主槽（主图/人像/服装/姿势[视角+通道]）+ 局部蒙版 + 零费用确定性参考图排序与提示词编排器 + 可选 AI 优化 + 复制配方/存为配方/沉淀新案例 + 无限画布/卷帘对比/T-Pose 三视图/智能抠图 → 写入当前空间 `Images/`；
 - **场景 3 文档与排版**：Tiptap 块编辑器驱动 `DocAST v1` + Python `engines/doc_compiler`（`python-docx` / `python-pptx` / `openpyxl` 动态公式 / `jinja2` 单文件 HTML / `css-inline` 公众号内联富文本 / `playwright` 小红书 3:4 PNG 套图 `.zip`）→ 实时 6 端预览与多格式派生入库 `Docs_Publish/`。
 
 ## Phase 4 · 场景 2 AI 视频生成与多轨剪辑 NLE + 场景 4 游戏 3D / VFX / 2D 像素 / 预演

@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://creator-studio.local/schemas/catalog-manifest-v1.schema.json",
+  "title": "CatalogManifestV1",
+  "description": "外部 AI（如 Muse）清洗交付灵感案例与纯提示词的标准 JSON 清单契约，兼容 Frame Set manifest v1。远程图片默认仅存 URL，未知分类/模型允许 null 并由系统生成 AI 建议，普通导入统一进入 draft 状态。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "source", "cases"],
+  "properties": {
+    "version": { "type": "integer", "const": 1 },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "name"],
+      "properties": {
+        "key": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 }
+      }
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["externalId", "title", "prompt"],
+        "properties": {
+          "externalId": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "kind": {
+            "type": "string",
+            "enum": ["visual_case", "prompt_only", "character_pack"],
+            "default": "visual_case"
+          },
+          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "sourceUrl": { "type": ["string", "null"], "format": "uri" },
+          "author": { "type": ["string", "null"], "maxLength": 120 },
+          "category": { "type": ["string", "null"], "maxLength": 60 },
+          "model": { "type": ["string", "null"], "maxLength": 80 },
+          "aiSuggestedCategory": { "type": ["string", "null"], "maxLength": 60 },
+          "aiSuggestedModel": { "type": ["string", "null"], "maxLength": 80 },
+          "tags": {
+            "type": "array",
+            "items": { "type": "string", "maxLength": 40 },
+            "maxItems": 20,
+            "default": []
+          },
+          "rights": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "license": { "type": ["string", "null"], "maxLength": 80 },
+              "evidenceUrl": { "type": ["string", "null"], "format": "uri" }
+            }
+          },
+          "prompt": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["original"],
+            "properties": {
+              "original": { "type": "string", "minLength": 1, "maxLength": 10000 },
+              "language": { "type": ["string", "null"], "maxLength": 16 },
+              "chinese": { "type": ["string", "null"], "maxLength": 10000 }
+            }
+          },
+          "images": {
+            "type": "array",
+            "default": [],
+            "maxItems": 20,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["url"],
+              "properties": {
+                "url": { "type": "string", "format": "uri" },
+                "width": { "type": ["integer", "null"], "minimum": 1 },
+                "height": { "type": ["integer", "null"], "minimum": 1 },
+                "alt": { "type": ["string", "null"], "maxLength": 300 },
+                "prompt": { "type": ["string", "null"], "maxLength": 10000 },
+                "promptZh": { "type": ["string", "null"], "maxLength": 10000 },
+                "inheritCasePrompt": { "type": "boolean", "default": true }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

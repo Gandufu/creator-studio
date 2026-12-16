@@ -8,8 +8,8 @@
 
 | 目录 | 定位 | 读写权限 |
 | :--- | :--- | :--- |
-| `specs/01-architecture/` | **工程技术架构、Monorepo 目录规范、25 张 PG17 表 DDL 与 API/SSE/环境变量契约** | 代码架构唯一依据，禁止私自更改主栈或目录结构 |
-| `specs/contracts/` | **机器可读 JSON Schemas（Design Tokens / ProjectSpec / DocAST / TimelineV2 / MCP v3）** | 前后端与 MCP 契约事实源 |
+| `specs/01-architecture/` | **工程技术架构、Monorepo 目录规范、27 张 PG17 表 DDL 与 API/SSE/环境变量契约** | 代码架构唯一依据，禁止私自更改主栈或目录结构 |
+| `specs/contracts/` | **机器可读 JSON Schemas（Design Tokens / ProjectSpec / DocAST / TimelineV2 / MCP v3 / CatalogManifest）** | 前后端与 MCP 契约事实源 |
 | `specs/03-implementation/` | **6 阶段路线图、GPT/Codex 逐任务卡执行手册与交付验收门禁** | 开发严格按 Phase 0 → Phase 5 顺序执行 |
 | `specs/DESIGN.md` | **视觉 Token、容器网格与 `data-studio-node-id` 节点规范** | 前端组件与原型开发必须严格遵守 |
 | `prototype/` | **全功能联动高保真可交互原型（零构建直开验证）** | 与 `specs/` 严格同步，供视觉、交互与跨场景联动验收 |

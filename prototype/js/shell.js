@@ -397,21 +397,26 @@ window.CS.openImportWorkspace = function openImportWorkspace(defaultTab = 'manif
           <div class="field"><label>目标空间</label><select class="select" style="width:100%"><option>🌐 00_Global_Assets (全局公共库)</option><option>⚡ 01_Quick_Drafts (自由草稿箱)</option>${DATA.projects.map((p) => `<option>📁 ${p.name}</option>`).join('')}</select></div>
           <div class="field"><label>导入格式</label><select class="select" style="width:100%"><option>本地多模态文件 (PNG / MP4 / GLB / DOCX)</option><option>Frame Set 清单 (manifest.json)</option></select></div>
         </div>
-        <div style="border:1.5px dashed var(--border-strong);border-radius:10px;padding:20px;text-align:center;background:var(--bg-subtle);margin-bottom:14px;">
-          <b style="font-size:13.5px;display:block;margin-bottom:4px;">拖入本地文件或 manifest.json · 自动 SHA-256 去重与流式入库</b>
-          <span class="muted" style="font-size:12px;">最大支持 4 GiB · 缺失版权授权默认标为「待核对」</span>
+        <div style="border:1.5px dashed var(--border-strong);border-radius:10px;padding:18px;text-align:center;background:var(--bg-subtle);margin-bottom:14px;">
+          <b style="font-size:13px;display:block;margin-bottom:4px;">拖入本地文件或 catalog-manifest-v1.json（支持外部 AI / Muse 清洗清单）</b>
+          <span class="muted" style="font-size:12px;">单文件 ≤ 4 GiB · 远程案例图默认仅存 URL · 导入默认进入草稿</span>
         </div>`;
     } else if (tab === 'xbatch') {
       inner = `
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+          <span class="badge accent">FxTwitter 元数据解析</span>
+          <span class="badge">远程图仅存 URL</span>
+          <span class="badge warn">未知分类/模型留空 + AI 建议</span>
+          <span class="badge">统一入草稿</span>
+        </div>
         <div class="field">
-          <label>X / Twitter 帖子链接（支持批量粘贴，自动去重）</label>
-          <textarea class="textarea mono" rows="4" style="width:100%;font-size:12px;">https://x.com/cine_frames/status/1892014421
-https://x.com/studio_refs/status/1892058812
-https://x.com/techwear_lab/status/1892091103</textarea>
+          <label>X 帖子链接或 { "urls": [...] } JSON</label>
+          <textarea class="textarea mono" rows="4" style="width:100%;font-size:12px;">https://x.com/BeanieBlossom/status/2045411024489291957
+https://x.com/hakmgpt/status/2130184563087347898</textarea>
         </div>
         <div style="padding:12px 14px;border-radius:10px;border:1px solid var(--border-default);background:var(--bg-subtle);">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-            <b style="font-size:12.5px;">批量采集进度（3 条唯一任务）</b>
+            <b style="font-size:12.5px;">批量采集进度（2 条唯一任务 · 已按外部 ID 去重）</b>
             <button class="btn btn-secondary btn-sm" id="togglePauseXBtn" style="height:26px;">${state.xBatchPaused ? '▶ 恢复' : '⏸ 暂停'}</button>
           </div>
           <div style="height:6px;border-radius:99px;background:var(--border-default);overflow:hidden;">
@@ -441,7 +446,31 @@ https://x.com/techwear_lab/status/1892091103</textarea>
     const rb = $('runImportCommitBtn');
     if (rb) rb.addEventListener('click', () => {
       closeDialog();
-      window.CS.saveArtifactToSpace({ title: tab === 'manifest' ? '本地导入参考图 · 新批次' : 'X 采集视觉参考草稿', category: 'image', catLabel: '图像', modality: 'image', img: 'assets/light.png', driveSubfolder: 'Images' });
+      if (tab === 'xbatch') {
+        DATA.cases.unshift({
+          id: 'c_x_' + Date.now(),
+          title: '金色时刻的灯塔（FxTwitter 采集）',
+          kind: '案例库',
+          category: '未分类',
+          aiSuggestedCategory: '风景摄影',
+          model: null,
+          status: '草稿',
+          edition: 1,
+          author: '@BeanieBlossom',
+          tags: ['黄金时刻', '海岸', '灯塔'],
+          frames: [{
+            img: 'assets/light.png',
+            orig: 'A lone lighthouse on a rocky cliff at golden hour, crashing waves below',
+            zh: '金色时刻悬崖孤立灯塔，下方海浪拍岸',
+            observed: '悬崖构图 · 暖金逆光 · 海浪动势',
+            inferred: 'AI 建议分类：风景摄影 · 模型待确认（远程 URL 引用）',
+          }],
+        });
+        showToast('已解析入草稿（远程图仅存 URL，未知分类/模型已留空待核准）');
+        render();
+      } else {
+        window.CS.saveArtifactToSpace({ title: '清单导入参考图 · 新批次', category: 'image', catLabel: '图像', modality: 'image', img: 'assets/light.png', driveSubfolder: 'Images' });
+      }
     });
   }
   draw();

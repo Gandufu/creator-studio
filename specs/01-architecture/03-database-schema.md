@@ -46,7 +46,7 @@ erDiagram
 
 ---
 
-## 3. 全量数据表详细规格（25 张核心表）
+## 3. 全量数据表详细规格（27 张核心表）
 
 ### 3.1 身份、团队与审计（5 张）
 
@@ -120,7 +120,7 @@ erDiagram
 
 ---
 
-### 3.3 统一资料空间、多版本堆叠、血缘与批注（5 张）
+### 3.3 统一资料空间、多版本堆叠、参考多视角变体、血缘与批注（6 张）
 
 #### `asset_stacks`（Playbook 版本堆叠容器）
 - `id (uuid PK)`, `workspace_id (uuid FK)`, `space_id (uuid FK -> spaces(id))`, `title (text NOT NULL)`, `modality (text NOT NULL)`（`portrait | pose | costume | image | video | document | model3d | vfx | audio`）, `latest_asset_id (uuid NULL)`, `version_count (integer NOT NULL DEFAULT 1)`, `created_at`, `updated_at`。
@@ -166,6 +166,11 @@ erDiagram
 - 列：`id (uuid PK)`, `workspace_id (uuid FK)`, `parent_asset_id (uuid FK -> assets(id))`, `child_asset_id (uuid FK -> assets(id))`, `relation (text NOT NULL)`（`portrait_slot | pose_slot | costume_slot | mask_slot | video_first_frame | video_last_frame | video_ingredient | video_extend | doc_embed | ortho_source | derived_version`）, `created_at`。
 - 唯一约束：`UNIQUE (parent_asset_id, child_asset_id, relation)`。
 
+#### `reference_variants`（参考素材多视角 × 多通道变体，吸收自 Frame Set `tbl_ref_image` 并打通 3D 预演）
+- 用途：一条姿势/白模、角色或服装参考资产（`assets`）可挂载多个视角（`正面 / 侧面 / 背面 / 俯视 / 仰视 / 斜侧面`），且每个视角并存 `参考图 / 素体白模 / 深度图 / 法线图` 通道变体；合成台选槽可直接挑选具体视角与通道，场景 4 3D 预演导出的 Clay/Depth 亦直写本表。
+- 列：`id (uuid PK)`, `workspace_id (uuid FK)`, `asset_id (uuid FK -> assets(id) ON DELETE CASCADE)`, `view_angle (text NOT NULL)`（`front | side | back | top | low | three_quarter`）, `channel_kind (text NOT NULL)`（`reference | mannequin | depth | normal`）, `storage_driver (text NOT NULL)`, `storage_key (text NOT NULL)`, `mime_type (text NOT NULL)`, `width (integer NULL)`, `height (integer NULL)`, `sha256 (char(64) NOT NULL)`, `is_default (boolean NOT NULL DEFAULT false)`, `created_at`。
+- 唯一约束：`UNIQUE (asset_id, view_angle, channel_kind)`。
+
 #### `asset_comments`（Frame.io 帧/时间码批注）
 - 列：`id (uuid PK)`, `workspace_id (uuid FK)`, `asset_id (uuid FK)`, `author_id (uuid FK -> users(id))`, `timecode_ms (integer NULL)`（视频时间码毫秒）, `pin_xy (jsonb NULL)`（图片/3D 坐标 `{x, y}`）, `body (text NOT NULL)`, `resolved (boolean NOT NULL DEFAULT false)`, `created_at`。
 
@@ -174,10 +179,11 @@ erDiagram
 ### 3.4 灵感与提示词、批量采集与公开灵感馆（4 张）
 
 #### `inspiration_cases`
-- `id (uuid PK)`, `workspace_id (uuid FK)`, `kind (text NOT NULL)`（`visual_case | prompt_only | character_pack`）, `title (text NOT NULL)`, `status (text NOT NULL DEFAULT 'draft')`（`draft | pending_review | published | archived`，仅人工网页可将 `draft` 改为 `published`）, `target_model (text NULL)`, `tags (text[] DEFAULT '{}')`, `source_url (text NULL)`, `source_hash (char(64) NULL)`（去重键）, `summary_zh (text DEFAULT '')`, `created_by (uuid NULL)`, `created_at`, `updated_at`。
+- `id (uuid PK)`, `workspace_id (uuid FK)`, `kind (text NOT NULL)`（`visual_case | prompt_only | character_pack`）, `title (text NOT NULL)`, `status (text NOT NULL DEFAULT 'draft')`（`draft | pending_review | published | archived`，普通清单与 X 采集统一默认 `draft`，仅人工网页可核准 `published`）, `category (text NULL)`（未知留空，严禁盲目写死默认值）, `target_model (text NULL)`（未知留空）, `ai_suggested_category (text NULL)`, `ai_suggested_model (text NULL)`, `author (text NULL)`, `source_key (text NULL)`（如 `x` / `manual` / `studio`）, `external_id (text NULL)`（与 `source_key` 构成去重键）, `rights (jsonb NOT NULL DEFAULT '{}')`（`{license, evidenceUrl}`）, `tags (text[] DEFAULT '{}')`, `source_url (text NULL)`, `source_hash (char(64) NULL)`, `prompt_original (text NOT NULL DEFAULT '')`, `prompt_zh (text NOT NULL DEFAULT '')`, `prompt_language (text NULL)`, `summary_zh (text DEFAULT '')`, `created_by (uuid NULL)`, `created_at`, `updated_at`。
+- 去重唯一索引：`UNIQUE (workspace_id, source_key, external_id) WHERE source_key IS NOT NULL AND external_id IS NOT NULL`。
 
-#### `inspiration_items`（多图逐词拆解）
-- `id (uuid PK)`, `workspace_id (uuid FK)`, `case_id (uuid FK -> inspiration_cases(id) ON DELETE CASCADE)`, `order_index (integer NOT NULL)`, `asset_id (uuid NULL)`, `prompt_original (text NOT NULL DEFAULT '')`, `prompt_zh (text NOT NULL DEFAULT '')`, `observable_traits (jsonb NOT NULL DEFAULT '[]')`, `inferred_notes (jsonb NOT NULL DEFAULT '[]')`, `created_at`。
+#### `inspiration_items`（多图逐词拆解 + 远程 URL 轻量化 + AI 5 槽可替换模板）
+- `id (uuid PK)`, `workspace_id (uuid FK)`, `case_id (uuid FK -> inspiration_cases(id) ON DELETE CASCADE)`, `order_index (integer NOT NULL)`, `asset_id (uuid NULL)`（仅当本地缓存或本地导入时关联 CAS）, `external_image_url (text NULL)`（外部案例默认仅存远程 URL，零磁盘浪费，用于创作时按需拉入 CAS）, `width (integer NULL)`, `height (integer NULL)`, `alt (text NOT NULL DEFAULT '')`, `inherit_case_prompt (boolean NOT NULL DEFAULT true)`, `prompt_original (text NOT NULL DEFAULT '')`, `prompt_zh (text NOT NULL DEFAULT '')`, `observable_traits (jsonb NOT NULL DEFAULT '[]')`, `inferred_notes (jsonb NOT NULL DEFAULT '[]')`, `template_slots (jsonb NULL)`（AI 自动拆解出的 5 槽可替换模板：`{scene, subject, costume, pose_camera, lighting_style}`）, `created_at`。
 
 #### `collect_batches`（清单预检与 X/Twitter 批量采集）
 - `id (uuid PK)`, `workspace_id (uuid FK)`, `source_type (text NOT NULL)`（`manifest | x_urls`）, `status (text NOT NULL)`（`preview | running | paused | completed | failed`）, `total_count (integer)`, `imported_count (integer)`, `duplicate_count (integer)`, `failed_count (integer)`, `payload (jsonb NOT NULL)`, `created_by (uuid NULL)`, `created_at`, `updated_at`。
@@ -187,7 +193,11 @@ erDiagram
 
 ---
 
-### 3.5 四大创作台工程态、PG 任务队列与画布实时选区（4 张）
+### 3.5 四大创作台工程态、可复用配方库、PG 任务队列与画布实时选区（5 张）
+
+#### `studio_recipes`（可复用 4 槽角色/图像配方库，吸收自 Frame Set `tbl_user_recipe` + 版本派生）
+- 用途：收藏并版本化管理「主图 + 人像 + 服装 + 姿势视角/通道 + 画风 + 表情 + 蒙版 + 确定性编排顺序与提示词」组合，支持一键复用到图像合成台、派生新版本、复制配方供外部工具使用及 MCP 检索。
+- 列：`id (uuid PK)`, `workspace_id (uuid FK)`, `project_id (uuid NULL)`, `parent_recipe_id (uuid NULL REFERENCES studio_recipes(id))`, `name (text NOT NULL)`, `base_asset_id (uuid NULL)`, `portrait_asset_id (uuid NULL)`, `costume_asset_id (uuid NULL)`, `pose_asset_id (uuid NULL)`, `pose_variant_id (uuid NULL REFERENCES reference_variants(id))`, `style_preset (text NOT NULL DEFAULT 'cinematic')`, `expression_mode (text NOT NULL DEFAULT 'natural')`（`keep_base | natural | custom`）, `aspect_ratio (text NOT NULL DEFAULT '3:4')`, `resolution (text NOT NULL DEFAULT '2K')`, `keep_mask_enabled (boolean NOT NULL DEFAULT false)`, `reference_order (jsonb NOT NULL DEFAULT '[]')`（确定性排序后的参考图槽位序列）, `composed_prompt (text NOT NULL DEFAULT '')`, `manual_overrides (jsonb NOT NULL DEFAULT '{}')`（用户手动改过的段落，切画风时不覆盖）, `source_case_id (uuid NULL)`, `created_by (uuid NULL)`, `created_at`, `updated_at`。
 
 #### `studio_documents`（场景 3 `DocAST v1` 工程态）
 - `id (uuid PK)`, `workspace_id (uuid FK)`, `space_id (uuid FK)`, `title (text NOT NULL)`, `theme_id (text NOT NULL DEFAULT 'pro-blue')`, `ast (jsonb NOT NULL)`（严格符合 `specs/contracts/doc-ast-v1.schema.json`）, `published_asset_id (uuid NULL)`, `updated_by (uuid NULL)`, `created_at`, `updated_at`。
@@ -251,9 +261,9 @@ erDiagram
 #### `mcp_proposals`（Tier 2 默认待审提案）
 - `id (uuid PK)`, `workspace_id (uuid FK)`, `project_id (uuid NULL)`, `token_id (uuid FK)`, `target_studio (text NOT NULL)`（`image | video | doc | game3d`）, `title (text NOT NULL)`, `source_case_id (uuid NULL)`, `payload (jsonb NOT NULL)`（锁定槽位、参数锁、Prompt）, `status (text NOT NULL DEFAULT 'pending')`（`pending | sent_to_studio | adopted | rejected`）, `reviewed_by (uuid NULL)`, `reviewed_at (timestamptz NULL)`, `created_at`。
 
-#### `provider_credentials`
-- `id (uuid PK)`, `workspace_id (uuid FK)`, `provider_key (text NOT NULL)`（`gemini | openai | flux | veo | kling | tripo | meshy | comfyui | media_python`）, `display_name (text NOT NULL)`, `base_url (text NULL)`, `api_key_encrypted (text NULL)`, `api_key_masked (text NULL)`, `extra_config (jsonb NOT NULL DEFAULT '{}')`, `health_status (text NOT NULL DEFAULT 'unconfigured')`（`unconfigured | healthy | degraded | error`）, `last_checked_at (timestamptz NULL)`, `updated_at`。
-- 唯一约束：`UNIQUE (workspace_id, provider_key)`。
+#### `provider_credentials`（支持工作区统一托管 + 成员可选 BYOK 个人覆盖）
+- `id (uuid PK)`, `workspace_id (uuid FK)`, `user_id (uuid NULL REFERENCES users(id))`（`NULL` 表示工作区统一托管密钥；非 `NULL` 表示成员个人 BYOK 密钥覆盖）, `provider_key (text NOT NULL)`（`gemini | openai | flux | qwen | doubao | pixai | veo | kling | tripo | meshy | comfyui`）, `display_name (text NOT NULL)`, `base_url (text NULL)`, `api_key_encrypted (text NULL)`, `api_key_masked (text NULL)`, `extra_config (jsonb NOT NULL DEFAULT '{}')`, `health_status (text NOT NULL DEFAULT 'unconfigured')`（`unconfigured | healthy | degraded | error`）, `last_checked_at (timestamptz NULL)`, `updated_at`。
+- 唯一约束：`UNIQUE NULLS NOT DISTINCT (workspace_id, user_id, provider_key)`。
 
 #### `workspace_settings`
 - `workspace_id (uuid PK FK)`, `default_copyright_status (text NOT NULL DEFAULT 'needs_review')`, `sandbox_retention_days (integer NOT NULL DEFAULT 30)`, `allow_public_gallery (boolean NOT NULL DEFAULT false)`, `allowed_download_roots (text[] NOT NULL DEFAULT '{}')`（仅 `APP_MODE=local` 生效）, `updated_at`。

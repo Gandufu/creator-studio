@@ -76,6 +76,7 @@
 | `POST /api/v1/spaces/:spaceId/export.zip` | 整项目或多选资产流式 `.zip` 导出（body `{ assetIds?: string[] }`，内置 `manifest.json` 血缘与版权清单） | Viewer+ |
 | `POST /api/v1/assets/batch` | 批量操作：`move_space`（草稿转正移入项目）/ `queue_drive_sync` / `archive` | Editor+ |
 | `PATCH /api/v1/assets/:id/copyright` | **仅限网页人工会话**升级版权状态（显式拒绝 MCP Token，写 `audit_logs`） | Owner / Admin |
+| `GET/POST /api/v1/assets/:id/variants` | 读取/上传参考素材多视角（`front/side/back/top/low/three_quarter`）× 多通道（`reference/mannequin/depth/normal`）变体 | Viewer+ / Editor+ |
 | `POST /api/v1/assets/:id/comments` | 新增帧/时间码批注 | Editor+ |
 
 ### 2.4 灵感与提示词、采集与公开灵感馆（`modules/inspiration`）
@@ -83,7 +84,9 @@
 | :--- | :--- | :--- |
 | `GET /api/v1/inspiration/cases` / `POST` / `GET /:id` | 图文案例 / 纯提示词 / 角色专题管理与多图逐词拆解 | Viewer+ / Editor+ |
 | `POST /api/v1/inspiration/cases/:id/publish` | **仅限网页人工会话**将案例公开入馆（`published`） | Owner / Admin |
-| `POST /api/v1/collect/preview` / `POST /api/v1/collect/batches` | 清单预检去重与 X/Twitter 链接批量入队；支持暂停/重试 | Editor+ |
+| `POST /api/v1/inspiration/cases/:id/decompose-template` | **AI 自动拆解**任意外部案例为结构化 5 槽可替换模板（`scene/subject/costume/pose_camera/lighting_style`） | Editor+ |
+| `POST /api/v1/collect/manifest/preview` · `/import` | 标准 `catalog-manifest-v1.json` 预检去重与入库（默认 `draft`，远程图仅存 URL） | Editor+ |
+| `POST /api/v1/collect/x-urls` | `{ "urls": [...] }` 经 **FxTwitter** 批量解析 X 帖子，未知分类/模型留空 + AI 建议标签，统一入 `draft` | Editor+ |
 | `GET /api/v1/gallery/cases` | **公开灵感馆只读列表**（仅返回 `status='published'` 且工作区允许公开的条目） | 公开（按开关） |
 | `POST /api/v1/gallery/feedback` | 公开灵感馆访客反馈提交 | 公开 / 读者 |
 
@@ -92,7 +95,7 @@
 | :--- | :--- | :--- |
 | **通用任务总线** | `GET /api/v1/jobs` · `GET /api/v1/jobs/:id` · `POST /api/v1/jobs/:id/cancel` · `POST /api/v1/jobs/:id/retry` | 全平台异步任务查询与控制 |
 | **SSE 实时推送** | `GET /api/v1/events/stream` | 推送 `job.updated` / `drive.synced` / `selection.changed` / `proposal.created` |
-| **图像合成** | `POST /api/v1/studio/image/compose` · `/ortho-multiview` · `/matting` · `POST /api/v1/studio/image/commit` | 创建生图/三视图/抠图任务；`commit` 将候选版本正式落入当前空间 `Images/` |
+| **图像合成与配方** | `POST /api/v1/studio/image/compose-prompt`（零费用确定性参考图排序与提示词编排）· `/optimize-prompt`（可选压缩图多模态优化）· `/compose` · `/ortho-multiview` · `/matting` · `/commit` · `/save-as-case` · `GET/POST /api/v1/studio/recipes` | 4 槽（主图/人像/服装/姿势视角）合成、可复用配方库与成图反哺案例库 |
 | **视频生成与剪辑** | `POST /api/v1/studio/video/generate` · `/extend` · `GET/PUT /api/v1/studio/video/timelines/:id` · `POST /api/v1/studio/video/timelines/:id/render` · `/transcribe` | 支持 `first_last_frame / ingredients / text_to_video / extend_edit` 4 模式与 `TimelineProjectV2` 存取及 FFmpeg 渲染 |
 | **文档与排版** | `GET/POST/PUT /api/v1/studio/doc/documents/:id` · `POST /api/v1/studio/doc/documents/:id/compile` | 存取 `DocAST v1`；`compile` 触发零费用 6 端编译（可指定单格式实时预览或全 6 格式打包入库） |
 | **游戏 3D 与特效** | `POST /api/v1/studio/game3d/generate` · `/retopo-rig` · `POST /api/v1/studio/game3d/vfx` · `/pixel` · `/previs-export` | 3D 建模/重拓扑绑骨、Alpha VFX 序列帧 + Shader、2D 像素导出与 3D 预演通道推入场景 1 |

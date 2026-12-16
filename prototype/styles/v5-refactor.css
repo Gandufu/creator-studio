@@ -542,7 +542,10 @@
 }
 .lovart-float-bar {
   display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
+  max-width: 100%;
   gap: 4px;
   padding: 5px 8px;
   border-radius: 11px;

@@ -8,6 +8,7 @@ window.CS.views.openCaseDissectDialog = function openCaseDissectDialog(caseId, f
   if (!c) return;
   const f = c.frames[frameIdx] || c.frames[0];
   const lang = state.detailPromptLang || 'zh';
+  const showTpl = Boolean(state.detailTemplateDecomposed);
 
   openDialog({
     title: '案例详情',
@@ -19,7 +20,7 @@ window.CS.views.openCaseDissectDialog = function openCaseDissectDialog(caseId, f
             <img src="${f.img}" alt="" style="max-height:420px;border-radius:8px;object-fit:contain;">
           </div>
           <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-muted);margin:10px 0 8px;" class="num">
-            <span>图片 ${frameIdx + 1} / ${c.frames.length}</span>
+            <span>图片 ${frameIdx + 1} / ${c.frames.length} · 远程 URL 轻量引用</span>
             <span>2048 × 1536</span>
           </div>
           ${c.frames.length > 1 ? `<div class="case-strip">
@@ -31,17 +32,27 @@ window.CS.views.openCaseDissectDialog = function openCaseDissectDialog(caseId, f
             <span class="badge ${c.status === '已入馆' ? 'ok' : c.status === '待审' || c.status === '草稿' ? 'warn' : ''}"><span class="badge-dot"></span>${c.status}</span>
             <span class="mono muted" style="font-size:12px;">CS-${c.id.toUpperCase()} · v${c.edition}</span>
           </div>
-          <h2 style="font-size:21px;font-weight:700;margin-bottom:16px;">${c.title}</h2>
-          <dl class="meta-dl" style="padding-bottom:16px;border-bottom:1px solid var(--border-subtle);margin-bottom:16px;">
-            <div class="meta-dl-row"><dt>作品分类</dt><dd>${c.kind}</dd></div>
-            <div class="meta-dl-row"><dt>使用模型</dt><dd>Gemini / GPT Image</dd></div>
-            <div class="meta-dl-row"><dt>素材来源</dt><dd style="color:var(--accent);">${c.author}</dd></div>
+          <h2 style="font-size:21px;font-weight:700;margin-bottom:14px;">${c.title}</h2>
+          <dl class="meta-dl" style="padding-bottom:14px;border-bottom:1px solid var(--border-subtle);margin-bottom:14px;">
+            <div class="meta-dl-row"><dt>分类</dt><dd>${c.category || c.kind}${c.aiSuggestedCategory ? ` <span class="badge accent" style="height:20px;font-size:10.5px;">AI 建议：${c.aiSuggestedCategory}</span>` : ''}</dd></div>
+            <div class="meta-dl-row"><dt>模型</dt><dd>${c.model || '未知（待确认）'}</dd></div>
+            <div class="meta-dl-row"><dt>来源</dt><dd style="color:var(--accent);">${c.author}</dd></div>
             <div class="meta-dl-row"><dt>可观察特征</dt><dd>${f.observed}</dd></div>
             <div class="meta-dl-row"><dt>AI 推断</dt><dd class="sec-text">${f.inferred}</dd></div>
           </dl>
 
-          <div style="font-size:13px;font-weight:650;margin-bottom:10px;">图片提示词（第 ${frameIdx + 1} 张独立原词）</div>
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+            <span style="font-size:13px;font-weight:650;">图片提示词（第 ${frameIdx + 1} 张）</span>
+            <button class="btn btn-soft btn-sm" id="decomposeTplBtn" style="height:26px;">${showTpl ? '✓ 已拆解 5 槽模板' : '✦ AI 拆解为可替换模板'}</button>
+          </div>
+          ${showTpl ? `<div style="padding:10px 12px;border-radius:10px;border:1px solid var(--accent);background:var(--accent-soft);margin-bottom:10px;font-size:12px;display:grid;gap:4px;">
+            <div><b>场景环境</b>：雨夜霓虹湿润街景 · 冷青反光</div>
+            <div><b>人物特征</b>：可替换 → 绑定个人「人像槽」</div>
+            <div><b>服装穿搭</b>：可替换 → 绑定「服装槽」</div>
+            <div><b>姿势机位</b>：35mm 低机位斜侧 · 可替换「姿势/白模槽」</div>
+            <div><b>光影画风</b>：写实电影宽银幕 · 高反差轮廓光</div>
+          </div>` : ''}
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
             <div class="seg">
               <button class="${lang === 'zh' ? 'active' : ''}" data-plang="zh">中文译文</button>
               <button class="${lang === 'orig' ? 'active' : ''}" data-plang="orig">原文</button>
@@ -54,14 +65,14 @@ window.CS.views.openCaseDissectDialog = function openCaseDissectDialog(caseId, f
       </div>`,
     foot: `
       <div style="display:flex;align-items:center;gap:16px;">
-        <button class="btn btn-ghost btn-sm btn-danger" onclick="CS.closeDialog();CS.showToast('已移入回收站（保留历史可恢复）')">删除案例</button>
-        <button class="link-muted" onclick="CS.showToast('版本记录：v1 采集入库 → v2 人工校译')">操作记录</button>
-        <button class="link-muted" onclick="CS.closeDialog();CS.go({route:'inspiration',galleryPublicMode:true})">查看公开作品</button>
+        <button class="btn btn-ghost btn-sm btn-danger" onclick="CS.closeDialog();CS.showToast('已移入回收站')">删除</button>
+        <button class="link-muted" onclick="CS.showToast('版本记录：v1 采集入草稿 → v2 人工校译')">操作记录</button>
+        <button class="link-muted" onclick="CS.closeDialog();CS.go({route:'inspiration',galleryPublicMode:true})">公开视图</button>
       </div>
       <div style="display:flex;gap:8px;">
-        ${c.status === '待审' ? `<button class="btn btn-secondary btn-sm" id="approveCaseBtn">核准入馆</button>` : ''}
-        <button class="btn btn-secondary btn-sm" onclick="CS.showToast('已存为项目复用配方')">存为配方</button>
-        <button class="btn btn-primary btn-sm" id="useFrameInStudio">用第 ${frameIdx + 1} 张进合成台 →</button>
+        ${c.status === '待审' || c.status === '草稿' ? `<button class="btn btn-secondary btn-sm" id="approveCaseBtn">核准入馆</button>` : ''}
+        <button class="btn btn-secondary btn-sm" id="saveCaseAsRecipeBtn">存为配方</button>
+        <button class="btn btn-primary btn-sm" id="useFrameInStudio">作主图进合成台 →</button>
       </div>`,
   });
 
@@ -71,6 +82,27 @@ window.CS.views.openCaseDissectDialog = function openCaseDissectDialog(caseId, f
   $('dialogBody').querySelectorAll('[data-plang]').forEach((b) =>
     b.addEventListener('click', () => { state.detailPromptLang = b.dataset.plang; window.CS.views.openCaseDissectDialog(caseId, frameIdx); })
   );
+  const decBtn = $('decomposeTplBtn');
+  if (decBtn) {
+    decBtn.addEventListener('click', () => {
+      state.detailTemplateDecomposed = !state.detailTemplateDecomposed;
+      window.CS.views.openCaseDissectDialog(caseId, frameIdx);
+    });
+  }
+  const saveRecBtn = $('saveCaseAsRecipeBtn');
+  if (saveRecBtn) {
+    saveRecBtn.addEventListener('click', () => {
+      state.imgSavedRecipes.unshift({
+        id: 'rec_case_' + Date.now(),
+        name: `案例配方 · ${c.title.slice(0, 10)}`,
+        style: state.imgStyle,
+        expr: '自然重绘',
+        slotsSummary: '主图来自案例 · 可替换人像/服装/姿势',
+        updated: '刚刚',
+      });
+      showToast('已保存至可复用配方库');
+    });
+  }
   const approveBtn = $('approveCaseBtn');
   if (approveBtn) {
     approveBtn.addEventListener('click', () => {
@@ -81,13 +113,14 @@ window.CS.views.openCaseDissectDialog = function openCaseDissectDialog(caseId, f
     });
   }
   $('useFrameInStudio').addEventListener('click', () => {
-    state.imgPrompt = `参考「${c.title}」第 ${frameIdx + 1} 张：${f.zh}；替换主体为我锁定的人物与战甲服装`;
-    state.imgCandidates.unshift({ label: `案例拆解 · ${c.title.slice(0, 8)} #${frameIdx + 1}`, img: f.img, before: state.imgSlots.mannequin.img });
+    state.imgSlots.base = { id: `case_${c.id}_f${frameIdx}`, title: `${c.title.slice(0, 10)} #${frameIdx + 1}`, img: f.img, locked: true, enabled: true };
+    if (typeof window.CS.composeImageRecipePrompt === 'function') window.CS.composeImageRecipePrompt(true);
+    state.imgCandidates.unshift({ label: `案例主图 · ${c.title.slice(0, 8)} #${frameIdx + 1}`, img: f.img, before: f.img });
     state.imgCandidate = 0;
-    state.activeProposalBanner = `灵感案例拆解 · ${c.title} v${c.edition} 第 ${frameIdx + 1} 张`;
+    state.activeProposalBanner = `案例主图模板 · ${c.title} 第 ${frameIdx + 1} 张`;
     closeDialog();
     go({ mode: 'main', route: 'studio-image' });
-    showToast(`已将第 ${frameIdx + 1} 张构图与提示词载入图像合成台`);
+    showToast(`已将第 ${frameIdx + 1} 张填入主图槽并重排参考图序`);
   });
 };
 

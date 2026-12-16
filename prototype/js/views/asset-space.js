@@ -290,6 +290,8 @@ window.CS.openMultimodalInspector = function openMultimodalInspector(itemId) {
   let vfxView = 'anim';
   let docSub = 'wechat';
   let vidPos = 35;
+  let refAngle = '斜侧面';
+  let refChannel = '素体白模';
 
   function drawInspector() {
     $('inspectorTitle').textContent = item.title;
@@ -374,21 +376,30 @@ window.CS.openMultimodalInspector = function openMultimodalInspector(itemId) {
           </div>
         </div>`;
     } else {
+      const isRefPose = item.category === 'mannequin' || item.category === 'portrait' || item.category === 'costume';
+      const chFilter = isRefPose && refChannel === '深度图'
+        ? 'filter:grayscale(1) invert(1) contrast(1.45);'
+        : isRefPose && refChannel === '素体白模'
+          ? 'filter:grayscale(1) contrast(1.08);'
+          : '';
       leftStage = `
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <div style="display:flex;gap:6px;">
-            <button class="btn btn-secondary btn-sm ${alphaMode ? 'active' : ''}" id="insAlphaToggle" style="height:28px;">${alphaMode ? '✓ 棋盘格透明通道' : '棋盘格透明检视'}</button>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <button class="btn btn-secondary btn-sm ${alphaMode ? 'active' : ''}" id="insAlphaToggle" style="height:28px;">${alphaMode ? '✓ 透明通道' : '透明检视'}</button>
+            ${isRefPose ? `<div class="seg">${['正面', '侧面', '背面', '斜侧面', '俯视', '仰视'].map((a) => `<button class="${refAngle === a ? 'active' : ''}" data-ins-ang="${a}">${a}</button>`).join('')}</div>` : ''}
+            ${item.category === 'mannequin' ? `<div class="seg">${['参考图', '素体白模', '深度图'].map((ch) => `<button class="${refChannel === ch ? 'active' : ''}" data-ins-ch="${ch}">${ch}</button>`).join('')}</div>` : ''}
           </div>
           <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-muted);">
-            <span>对比滑块</span>
-            <input type="range" id="insCompRange" min="5" max="95" value="${comparePos}" style="width:110px;accent-color:var(--accent);">
+            <span>对比</span>
+            <input type="range" id="insCompRange" min="5" max="95" value="${comparePos}" style="width:100px;accent-color:var(--accent);">
           </div>
         </div>
         <div class="${alphaMode ? 'checker-bg' : ''}" style="flex:1;min-height:360px;border-radius:12px;border:1px solid var(--border-default);display:grid;place-items:center;padding:14px;overflow:hidden;">
           <div class="curtain-frame" style="width:100%;max-height:360px;">
-            <img src="${item.img}" alt="${item.title}">
-            <img src="assets/pose.png" alt="白模参考对照" style="clip-path:inset(0 ${100 - comparePos}% 0 0);opacity:${alphaMode ? 0.45 : 0.92};">
+            <img src="${item.img}" alt="${item.title}" style="${chFilter}">
+            <img src="assets/pose.png" alt="白模对照" style="clip-path:inset(0 ${100 - comparePos}% 0 0);opacity:${alphaMode ? 0.45 : 0.92};">
             <div class="curtain-handle" style="left:${comparePos}%;"><div class="curtain-knob">⇄</div></div>
+            ${isRefPose ? `<span class="ver-stack-pill">${refAngle}${item.category === 'mannequin' ? ` · ${refChannel}` : ''}</span>` : ''}
           </div>
         </div>`;
     }
@@ -467,6 +478,8 @@ window.CS.openMultimodalInspector = function openMultimodalInspector(itemId) {
     $('inspectorBody').querySelectorAll('[data-ins-dl]').forEach((b) => b.addEventListener('click', () => downloadArtifactLocal(item, b.dataset.insDl)));
     $('inspectorBody').querySelectorAll('[data-jump-lineage]').forEach((b) => b.addEventListener('click', () => window.CS.openMultimodalInspector(b.dataset.jumpLineage)));
 
+    $('inspectorBody').querySelectorAll('[data-ins-ang]').forEach((b) => b.addEventListener('click', () => { refAngle = b.dataset.insAng; drawInspector(); }));
+    $('inspectorBody').querySelectorAll('[data-ins-ch]').forEach((b) => b.addEventListener('click', () => { refChannel = b.dataset.insCh; drawInspector(); }));
     const alphaBtn = $('insAlphaToggle');
     if (alphaBtn) alphaBtn.addEventListener('click', () => { alphaMode = !alphaMode; drawInspector(); });
     const compR = $('insCompRange');
@@ -497,6 +510,10 @@ window.CS.openMultimodalInspector = function openMultimodalInspector(itemId) {
     $('inspectorFoot').querySelectorAll('[data-ins-push]').forEach((b) => {
       b.addEventListener('click', () => {
         $('inspectorBackdrop').classList.remove('open');
+        if (b.dataset.insPush === 'image' && item.category === 'mannequin') {
+          state.imgSlots.mannequin.viewAngle = refAngle;
+          state.imgSlots.mannequin.channel = refChannel;
+        }
         pushArtifactToStudio(item, b.dataset.insPush);
       });
     });
