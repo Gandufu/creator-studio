@@ -11,9 +11,11 @@ window.CS.state = {
   projViewTab: 'kanban', // 'kanban' | 'spec' | 'channels'
   projFilterId: 'valkyrie', // 'all' or projectId
 
-  // Asset Space Module (Playbook + Google Drive)
+  // Asset Space Module (4-Modality Vertical Libraries + Collections + Context-Aware Recipe Dock)
   spaceScope: 'all', // 'all' | 'sandbox' | 'global' | 'current'
-  spaceModality: '全部', // '全部' | 'portrait' | 'mannequin' | 'costume' | 'image' | 'video' | 'doc' | 'model3d' | 'vfx'
+  spaceModality: '全部', // '全部' | 'image' | 'video' | 'doc' | 'game3d'
+  spaceVerticalLib: 'all', // dynamic per modality
+  spaceShowKind: 'all', // 'all' | 'packs' | 'items'
   spaceFacet: '全部',
   spaceRightsFilter: [],
   spaceQuery: '',
@@ -21,6 +23,7 @@ window.CS.state = {
   spacePage: 1,
   spacePageSize: 12,
   selectedAssets: new Set(),
+  recipeDock: { image: {}, video: {}, doc: {}, game3d: {} },
 
   // Inspiration & Public Gallery (preserved Frame Set capability)
   inspSub: '案例库',
@@ -411,6 +414,60 @@ window.CS.composeImageRecipePrompt = function composeImageRecipePrompt(preserveM
   if (preserveManual && state.imgPromptManualNote) lines.push(state.imgPromptManualNote);
   state.imgPrompt = lines.join('');
   return order;
+};
+
+// Context-Aware Smart Recipe Dock Helpers (Works across all 4 modalities!)
+window.CS.addToRecipeDock = function addToRecipeDock(item, explicitSlot) {
+  const { state, showToast, render } = window.CS;
+  const mod = item.modalityGroup || (item.modality === 'video' ? 'video' : item.modality === 'doc' ? 'doc' : item.modality === 'model3d' || item.modality === 'vfx' ? 'game3d' : 'image');
+  let slotKey = explicitSlot;
+  if (!slotKey) {
+    if (mod === 'image') slotKey = item.verticalLibrary === 'portrait' ? 'portrait' : item.verticalLibrary === 'costume' ? 'costume' : item.verticalLibrary === 'pose' ? 'mannequin' : 'base';
+    else if (mod === 'video') slotKey = item.verticalLibrary === 'camera_motion' ? 'camera' : item.verticalLibrary === 'bgm_sfx' ? 'bgm' : 'firstFrame';
+    else if (mod === 'doc') slotKey = item.verticalLibrary === 'excel_model' ? 'table' : 'master';
+    else slotKey = item.modality === 'vfx' ? 'vfx' : 'mesh';
+  }
+  state.recipeDock[mod] = state.recipeDock[mod] || {};
+  state.recipeDock[mod][slotKey] = { id: item.id, title: item.title, img: item.img };
+  showToast(`已加入选料配方篮 · ${item.title}`);
+  render();
+};
+
+window.CS.sendRecipeDockToStudio = function sendRecipeDockToStudio(mod) {
+  const { DATA, state, go, showToast, composeImageRecipePrompt } = window.CS;
+  const slots = state.recipeDock[mod] || {};
+  const entries = Object.entries(slots);
+  if (!entries.length) return;
+  if (mod === 'image') {
+    entries.forEach(([k, v]) => {
+      if (state.imgSlots[k]) state.imgSlots[k] = { ...state.imgSlots[k], id: v.id, title: v.title, img: v.img, locked: true, enabled: true };
+    });
+    if (typeof composeImageRecipePrompt === 'function') composeImageRecipePrompt(true);
+    state.recipeDock.image = {};
+    go({ mode: 'main', route: 'studio-image' });
+    showToast(`已带入 ${entries.length} 个选料槽位至图像合成并重排参考图序`);
+  } else if (mod === 'video') {
+    if (slots.firstFrame) state.videoFirstFrame = slots.firstFrame;
+    if (slots.lastFrame) state.videoLastFrame = slots.lastFrame;
+    state.videoSubMode = 'gen';
+    state.recipeDock.video = {};
+    go({ mode: 'main', route: 'studio-video' });
+    showToast(`已带入 ${entries.length} 项视频素材至视频生成台`);
+  } else if (mod === 'doc') {
+    if (slots.cover) {
+      const imgBlk = DATA.docAst.blocks.find((b) => b.type === 'image');
+      if (imgBlk) { imgBlk.img = slots.cover.img; imgBlk.caption = slots.cover.title; }
+    }
+    state.recipeDock.doc = {};
+    go({ mode: 'main', route: 'studio-doc' });
+    showToast(`已载入 ${entries.length} 项母版与素材至文档排版台`);
+  } else {
+    if (slots.ref || slots.mesh) state.g3dRefAsset = slots.ref || slots.mesh;
+    state.gameSubMode = slots.vfx && !slots.mesh ? 'vfx' : '3d';
+    state.recipeDock.game3d = {};
+    go({ mode: 'main', route: 'studio-game3d' });
+    showToast(`已载入 ${entries.length} 项游戏资产至 3D & VFX 工作台`);
+  }
 };
 
 // Cross-Scene Push Router: Send ANY Asset Space item straight into any of the 4 Studios!

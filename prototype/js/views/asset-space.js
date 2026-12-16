@@ -524,21 +524,115 @@ window.CS.openMultimodalInspector = function openMultimodalInspector(itemId) {
 };
 
 /* =========================================================================
-   Module 02: Playbook × Google Drive Unified Asset Space View
+   Collection / Theme Pack Modal (Style Set, Character Pack, Shot Pack, Brand Kit, Game Unit Pack)
+   ========================================================================= */
+window.CS.openCollectionPackModal = function openCollectionPackModal(colId) {
+  const { $, DATA, openDialog, closeDialog, addToRecipeDock, pushArtifactToStudio, showToast } = window.CS;
+  const col = (DATA.assetCollections || []).find((c) => c.id === colId);
+  if (!col) return;
+  const modMeta = DATA.verticalTaxonomy[col.modalityGroup];
+
+  openDialog({
+    title: `${col.title}`,
+    wide: true,
+    body: `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <span class="badge accent">📦 ${col.kindLabel} · ${col.itemCount} 项</span>
+          <span class="badge">${modMeta ? modMeta.label : col.modalityGroup}</span>
+          <span class="badge ok">${col.rights}</span>
+          ${col.traits.map((t) => `<span class="badge">${t}</span>`).join('')}
+        </div>
+        <span class="muted" style="font-size:12px;">${col.spaceName} · ${col.updated}</span>
+      </div>
+      <div style="padding:10px 12px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border-default);font-size:12.5px;line-height:1.6;margin-bottom:14px;">
+        <b style="display:block;font-size:11.5px;color:var(--text-muted);margin-bottom:3px;">整套共享设定词 / 特征说明</b>
+        ${col.sharedPrompt}
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;">
+        ${col.items.map((sub, idx) => `<article class="asset-v5-card" style="cursor:default;">
+          <div class="asset-v5-thumb" style="aspect-ratio:4/3;">
+            <img src="${sub.img}" alt="${sub.role}">
+            <span class="ver-stack-pill">${sub.role}</span>
+          </div>
+          <div style="padding:8px;display:flex;flex-direction:column;gap:4px;">
+            <b style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${sub.role}</b>
+            <span class="muted" style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${sub.note}</span>
+            <div style="display:flex;gap:6px;margin-top:4px;">
+              <button class="btn btn-secondary btn-sm" style="height:24px;font-size:11px;" data-pack-dock="${idx}">+ 进配方</button>
+              <button class="btn btn-soft btn-sm" style="height:24px;font-size:11px;" data-pack-send="${idx}">进创作台</button>
+            </div>
+          </div>
+        </article>`).join('')}
+      </div>`,
+    foot: `
+      <button class="btn btn-secondary btn-sm" onclick="CS.showToast('已复制整套共享设定词')">⧉ 复制设定词</button>
+      <button class="btn btn-secondary btn-sm" onclick="CS.closeDialog()">关闭</button>
+      <button class="btn btn-primary btn-sm" id="packPushAllBtn">载入整套进创作台 →</button>`,
+  });
+
+  const makeMockAsset = (sub) => {
+    const found = DATA.spaceItems.find((x) => x.id === sub.id);
+    return found || {
+      id: sub.id, title: `${col.title.slice(0, 8)} · ${sub.role}`, img: sub.img,
+      modalityGroup: col.modalityGroup, verticalLibrary: col.verticalLibrary,
+      category: col.verticalLibrary === 'pose' ? 'mannequin' : col.verticalLibrary,
+    };
+  };
+
+  $('dialogBody').querySelectorAll('[data-pack-dock]').forEach((b) => b.addEventListener('click', () => {
+    const sub = col.items[Number(b.dataset.packDock)];
+    addToRecipeDock(makeMockAsset(sub));
+  }));
+  $('dialogBody').querySelectorAll('[data-pack-send]').forEach((b) => b.addEventListener('click', () => {
+    const sub = col.items[Number(b.dataset.packSend)];
+    closeDialog();
+    pushArtifactToStudio(makeMockAsset(sub), col.modalityGroup);
+  }));
+  $('packPushAllBtn')?.addEventListener('click', () => {
+    closeDialog();
+    pushArtifactToStudio(makeMockAsset(col.items[0]), col.modalityGroup);
+    showToast(`已将套包「${col.title}」载入对应创作台`);
+  });
+};
+
+/* =========================================================================
+   Module 02: Unified Asset Space × 4-Modality Vertical Libraries & Packs
    ========================================================================= */
 window.CS.views.getFilteredSpaceItems = function getFilteredSpaceItems() {
   const { DATA, state, getActiveSpaceMeta } = window.CS;
   const sp = getActiveSpaceMeta();
   return DATA.spaceItems.filter((item) => {
+    const mGroup = item.modalityGroup || (item.modality === 'video' ? 'video' : item.modality === 'doc' ? 'doc' : item.modality === 'model3d' || item.modality === 'vfx' ? 'game3d' : 'image');
     if (state.spaceScope === 'sandbox' && item.spaceId !== 'sandbox') return false;
     if (state.spaceScope === 'global' && item.spaceId !== 'global') return false;
     if (state.spaceScope === 'current' && item.spaceId !== sp.id) return false;
-    if (state.spaceModality !== '全部' && item.category !== state.spaceModality) return false;
+    if (state.spaceModality !== '全部' && mGroup !== state.spaceModality) return false;
+    if (state.spaceModality !== '全部' && state.spaceVerticalLib !== 'all' && item.verticalLibrary !== state.spaceVerticalLib) return false;
     if (state.spaceFacet !== '全部' && item.facet !== state.spaceFacet) return false;
     if (state.spaceRightsFilter.length && !state.spaceRightsFilter.includes(item.rights)) return false;
     if (state.spaceQuery) {
       const q = state.spaceQuery.toLowerCase();
-      if (!item.title.toLowerCase().includes(q) && !item.spaceName.toLowerCase().includes(q) && !item.catLabel.toLowerCase().includes(q)) return false;
+      if (!item.title.toLowerCase().includes(q) && !item.spaceName.toLowerCase().includes(q) && !item.catLabel.toLowerCase().includes(q) && !(item.facet || '').toLowerCase().includes(q)) return false;
+    }
+    return true;
+  });
+};
+
+window.CS.views.getFilteredCollections = function getFilteredCollections() {
+  const { DATA, state, getActiveSpaceMeta } = window.CS;
+  const sp = getActiveSpaceMeta();
+  return (DATA.assetCollections || []).filter((col) => {
+    if (state.spaceScope === 'sandbox' && col.spaceId !== 'sandbox') return false;
+    if (state.spaceScope === 'global' && col.spaceId !== 'global') return false;
+    if (state.spaceScope === 'current' && col.spaceId !== sp.id) return false;
+    if (state.spaceModality !== '全部' && col.modalityGroup !== state.spaceModality) return false;
+    if (state.spaceModality !== '全部' && state.spaceVerticalLib !== 'all' && col.verticalLibrary !== state.spaceVerticalLib) return false;
+    if (state.spaceFacet !== '全部' && col.facet !== state.spaceFacet && !col.traits.includes(state.spaceFacet)) return false;
+    if (state.spaceRightsFilter.length && !state.spaceRightsFilter.includes(col.rights)) return false;
+    if (state.spaceQuery) {
+      const q = state.spaceQuery.toLowerCase();
+      if (!col.title.toLowerCase().includes(q) && !col.traits.some((t) => t.toLowerCase().includes(q))) return false;
     }
     return true;
   });
@@ -553,21 +647,21 @@ window.CS.views.renderAssetSpace = function renderAssetSpace() {
   const { DATA, state, ICONS, getActiveSpaceMeta, renderPagination } = window.CS;
   const sp = getActiveSpaceMeta();
   const pg = window.CS.views.getCurrentPageAssets();
+  const collections = window.CS.views.getFilteredCollections();
+  const showPacks = state.spaceShowKind !== 'items' ? collections : [];
+  const showItems = state.spaceShowKind !== 'packs' ? pg.items : [];
 
   const modalities = [
     ['全部', '全部模态'],
-    ['portrait', '人像'],
-    ['mannequin', '白模姿态'],
-    ['costume', '服装'],
-    ['image', '图像'],
-    ['video', '视频'],
-    ['doc', '文档·6端'],
-    ['model3d', '3D 模型'],
-    ['vfx', 'VFX 特效'],
+    ['image', '🖼️ 图像库'],
+    ['video', '🎬 视频库'],
+    ['doc', '📑 文档母版'],
+    ['game3d', '🧊 游戏 3D/VFX'],
   ];
 
-  const facetMapKey = { portrait: '人像', mannequin: '白模姿态', costume: '服装', image: '图像' }[state.spaceModality];
-  const activeFacets = facetMapKey ? (DATA.facets[facetMapKey] || []) : [];
+  const activeTax = state.spaceModality !== '全部' ? DATA.verticalTaxonomy[state.spaceModality] : null;
+  const activeLibObj = activeTax ? (activeTax.libs.find((l) => l.key === state.spaceVerticalLib) || activeTax.libs[0]) : null;
+  const activeFacets = activeLibObj ? activeLibObj.facets : [];
 
   const renderCardVisual = (item) => {
     if (item.modality === 'doc') {
@@ -599,18 +693,41 @@ window.CS.views.renderAssetSpace = function renderAssetSpace() {
     }
     if (item.modality === 'model3d') {
       return `<img src="${item.img}" alt="${item.title}" style="filter:saturate(0.85) contrast(1.06);">
-        <span style="position:absolute;bottom:8px;right:8px;padding:2px 7px;border-radius:6px;background:rgba(15,18,24,0.86);color:#93c5fd;font-size:10px;font-family:var(--font-mono);border:1px solid rgba(109,148,255,0.35);">🧊 360° GLB · RIG</span>`;
+        <span style="position:absolute;bottom:8px;right:8px;padding:2px 7px;border-radius:6px;background:rgba(15,18,24,0.88);color:#93c5fd;font-size:10px;font-family:var(--font-mono);border:1px solid rgba(109,148,255,0.35);">🧊 360° GLB</span>`;
     }
     if (item.modality === 'video') {
       return `<img src="${item.img}" alt="${item.title}">
-        <span style="position:absolute;bottom:8px;right:8px;padding:2px 7px;border-radius:6px;background:rgba(15,18,24,0.84);color:#fde047;font-size:10px;font-family:var(--font-mono);">▶ 00:30 · MP4</span>`;
+        <span style="position:absolute;bottom:8px;right:8px;padding:2px 7px;border-radius:6px;background:rgba(15,18,24,0.84);color:#fde047;font-size:10px;font-family:var(--font-mono);">▶ MP4</span>`;
     }
     return `<img src="${item.img}" alt="${item.title}">`;
   };
 
+  const packCardsHtml = showPacks.map((col) => `
+    <article class="asset-v5-card" data-open-pack="${col.id}" style="border-color:var(--accent);box-shadow:0 0 0 1px rgba(109,148,255,0.18);">
+      <div class="asset-v5-thumb">
+        <img src="${col.coverImg}" alt="${col.title}">
+        <span class="ver-stack-pill" style="background:rgba(40,87,235,0.92);color:#fff;">📦 ${col.kindLabel} · ${col.itemCount} 项</span>
+        <span class="drive-sync-tag"><span style="width:6px;height:6px;border-radius:99px;background:#4ade80;"></span>${col.facet}</span>
+      </div>
+      <div class="asset-v5-body">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+          <b style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${col.title}</b>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--text-muted);">
+          <span>${col.spaceName}</span>
+          <span>${col.traits.slice(0, 2).join(' · ')}</span>
+        </div>
+      </div>
+      <div class="asset-v5-actions" onclick="event.stopPropagation()">
+        <button class="btn btn-secondary btn-sm" style="height:26px;font-size:11.5px;" data-open-pack="${col.id}">浏览套包 (${col.itemCount})</button>
+        <button class="btn btn-soft btn-sm" style="height:26px;font-size:11.5px;" data-pack-quick-dock="${col.id}">+ 进配方</button>
+      </div>
+    </article>`).join('');
+
   const cardsHtml = state.spaceView === 'grid'
     ? `<div class="space-grid">
-        ${pg.items.map((item) => {
+        ${packCardsHtml}
+        ${showItems.map((item) => {
           const checked = state.selectedAssets.has(item.id);
           return `<article class="asset-v5-card ${checked ? 'selected' : ''}" data-open-inspector="${item.id}" data-studio-node-id="space:${item.id}:card">
             <div class="asset-v5-thumb ${item.modality === 'vfx' ? 'checker-bg' : ''}">
@@ -619,7 +736,7 @@ window.CS.views.renderAssetSpace = function renderAssetSpace() {
               </label>
               ${renderCardVisual(item)}
               <span class="ver-stack-pill">${item.ver}${item.versionCount > 1 ? ` · ${item.versionCount}版` : ''}</span>
-              <span class="drive-sync-tag"><span style="width:6px;height:6px;border-radius:99px;background:#4ade80;"></span>Drive ${item.driveSubfolder}</span>
+              <span class="drive-sync-tag" style="max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><span style="width:6px;height:6px;border-radius:99px;background:#4ade80;flex-shrink:0;"></span>${item.driveSubfolder}</span>
             </div>
             <div class="asset-v5-body">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
@@ -627,19 +744,22 @@ window.CS.views.renderAssetSpace = function renderAssetSpace() {
                 <span class="badge ${item.modality === 'model3d' || item.modality === 'vfx' ? 'accent' : ''}" style="flex-shrink:0;">${item.catLabel}</span>
               </div>
               <div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--text-muted);">
-                <span>${item.spaceName}</span>
+                <span>${item.facet || item.spaceName}</span>
                 <span class="num">${item.fileSize} · ${item.updated}</span>
               </div>
             </div>
             <div class="asset-v5-actions" onclick="event.stopPropagation()">
-              <div class="menu-wrap">
-                <button class="btn btn-secondary btn-sm" style="height:26px;font-size:11.5px;" data-card-dl-btn="${item.id}">⬇️ 下载本地${(item.formats || []).length > 1 ? ' ▾' : ''}</button>
-                ${(item.formats || []).length > 1 ? `<div class="popover left up" id="dlPop_${item.id}" style="width:226px;">
-                  ${item.formats.map((f) => `<button class="pop-item" data-card-dl-fmt="${item.id}:${f.key}">${f.label}</button>`).join('')}
-                </div>` : ''}
+              <div style="display:flex;gap:5px;">
+                <div class="menu-wrap">
+                  <button class="btn btn-secondary btn-sm" style="height:26px;font-size:11.5px;" data-card-dl-btn="${item.id}">⬇️ 下载${(item.formats || []).length > 1 ? ' ▾' : ''}</button>
+                  ${(item.formats || []).length > 1 ? `<div class="popover left up" id="dlPop_${item.id}" style="width:226px;">
+                    ${item.formats.map((f) => `<button class="pop-item" data-card-dl-fmt="${item.id}:${f.key}">${f.label}</button>`).join('')}
+                  </div>` : ''}
+                </div>
+                <button class="btn btn-ghost btn-sm" style="height:26px;font-size:11.5px;padding:0 7px;" data-card-dock="${item.id}">+ 配方</button>
               </div>
               <div class="menu-wrap">
-                <button class="btn btn-soft btn-sm" style="height:26px;font-size:11.5px;" data-card-push-btn="${item.id}">🚀 推入场景 ▾</button>
+                <button class="btn btn-soft btn-sm" style="height:26px;font-size:11.5px;" data-card-push-btn="${item.id}">🚀 复用 ▾</button>
                 <div class="popover up" id="pushPop_${item.id}" style="width:196px;">
                   <button class="pop-item" data-card-push="${item.id}:image">🖼️ 推入图像合成</button>
                   <button class="pop-item" data-card-push="${item.id}:video">🎬 推入视频剪辑</button>
@@ -652,56 +772,68 @@ window.CS.views.renderAssetSpace = function renderAssetSpace() {
         }).join('')}
       </div>`
     : `<div class="table-wrap"><table class="data-table">
-        <thead><tr><th style="width:36px;"></th><th>资产名称</th><th>所属空间 / Drive 目录</th><th>模态</th><th>版本 / 大小</th><th>版权</th><th>操作</th></tr></thead>
+        <thead><tr><th style="width:36px;"></th><th>资产名称</th><th>垂直分库 / 特征</th><th>所属空间 / Drive</th><th>版本 / 大小</th><th>版权</th><th>操作</th></tr></thead>
         <tbody>
-          ${pg.items.map((item) => `<tr>
+          ${showItems.map((item) => `<tr>
             <td><input type="checkbox" data-space-chk="${item.id}" ${state.selectedAssets.has(item.id) ? 'checked' : ''}></td>
             <td style="font-weight:600;cursor:pointer;" data-open-inspector="${item.id}">${item.title}</td>
+            <td><span class="badge">${item.catLabel}</span> <span class="muted" style="font-size:11.5px;">${item.facet || ''}</span></td>
             <td class="mono" style="font-size:11.5px;color:var(--status-ok);">${item.spaceName}/${item.driveSubfolder}</td>
-            <td><span class="badge">${item.catLabel}</span></td>
             <td class="num">${item.ver} · ${item.fileSize}</td>
             <td><span class="badge ${item.rights === '待核对' ? 'warn' : 'ok'}">${item.rights}</span></td>
             <td>
               <div style="display:flex;gap:6px;">
+                <button class="btn btn-secondary btn-sm" style="height:26px;" data-card-dock="${item.id}">+ 配方</button>
                 <button class="btn btn-secondary btn-sm" style="height:26px;" data-card-dl-btn="${item.id}">⬇ 下载</button>
-                <button class="btn btn-soft btn-sm" style="height:26px;" data-open-inspector="${item.id}">检视</button>
               </div>
             </td>
           </tr>`).join('')}
         </tbody>
       </table></div>`;
 
-  return `<div class="page-wide">
+  // Context-Aware Zero-Footprint Floating Recipe Dock (mutually exclusive with Bulk Selection Bar)
+  const dockMod = state.spaceModality !== '全部'
+    ? state.spaceModality
+    : (['image', 'video', 'doc', 'game3d'].find((m) => Object.keys(state.recipeDock[m] || {}).length > 0) || null);
+  const dockEntries = dockMod ? Object.keys(state.recipeDock[dockMod] || {}) : [];
+  const dockTax = dockMod ? DATA.verticalTaxonomy[dockMod] : null;
+  const showRecipeDock = dockEntries.length > 0 && state.selectedAssets.size === 0 && dockTax;
+
+  return `<div class="page-wide" style="${showRecipeDock ? 'padding-bottom:76px;' : ''}">
     <div class="page-head">
       <div>
-        <h1 class="page-title">资料空间 (Google Drive Asset Space)</h1>
-        <p class="page-sub">本机流式 CAS 热缓存 × Google Drive 标准目录树 · 支持多模态在线检视（3D/VFX/6端文档/视频）、版本堆叠、跨场景复用与双通道本地直下。</p>
+        <h1 class="page-title">资料空间</h1>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:nowrap;">
         <button class="btn btn-secondary btn-sm" id="spaceDriveTreeBtn">🌲 Drive 目录树</button>
-        <button class="btn btn-secondary btn-sm" id="spaceZipAllBtn">📦 打包下载 (.zip)</button>
-        <button class="btn btn-primary btn-sm" id="spaceImportBtn">+ 导入 / Picker</button>
+        <button class="btn btn-secondary btn-sm" id="spaceZipAllBtn">📦 打包下载</button>
+        <button class="btn btn-primary btn-sm" id="spaceImportBtn">+ 导入</button>
       </div>
     </div>
 
-    <!-- Top Space Scope Tabs -->
-    <div class="tabs" style="margin-bottom:12px;">
-      <button class="tab ${state.spaceScope === 'all' ? 'active' : ''}" data-sscope="all">全部项目资料 <span class="tab-cnt">${DATA.spaceItems.length}</span></button>
-      <button class="tab ${state.spaceScope === 'current' ? 'active' : ''}" data-sscope="current">${sp.isSandbox ? '⚡ 当前草稿箱' : `📁 当前：${sp.name}`} <span class="tab-cnt">${DATA.spaceItems.filter((x) => x.spaceId === sp.id).length}</span></button>
-      <button class="tab ${state.spaceScope === 'sandbox' ? 'active' : ''}" data-sscope="sandbox">⚡ 自由草稿箱 (Quick_Drafts) <span class="tab-cnt">${DATA.spaceItems.filter((x) => x.spaceId === 'sandbox').length}</span></button>
-      <button class="tab ${state.spaceScope === 'global' ? 'active' : ''}" data-sscope="global">🌐 全局公共复用库 (Global) <span class="tab-cnt">${DATA.spaceItems.filter((x) => x.spaceId === 'global').length}</span></button>
+    <!-- Layer 1: Space Scope Tabs -->
+    <div class="tabs" style="margin-bottom:10px;">
+      <button class="tab ${state.spaceScope === 'all' ? 'active' : ''}" data-sscope="all">全部资料 <span class="tab-cnt">${DATA.spaceItems.length + (DATA.assetCollections || []).length}</span></button>
+      <button class="tab ${state.spaceScope === 'current' ? 'active' : ''}" data-sscope="current">${sp.isSandbox ? '⚡ 当前草稿箱' : `📁 ${sp.name}`} <span class="tab-cnt">${DATA.spaceItems.filter((x) => x.spaceId === sp.id).length}</span></button>
+      <button class="tab ${state.spaceScope === 'sandbox' ? 'active' : ''}" data-sscope="sandbox">⚡ 自由草稿箱 <span class="tab-cnt">${DATA.spaceItems.filter((x) => x.spaceId === 'sandbox').length}</span></button>
+      <button class="tab ${state.spaceScope === 'global' ? 'active' : ''}" data-sscope="global">🌐 全局复用库 <span class="tab-cnt">${DATA.spaceItems.filter((x) => x.spaceId === 'global').length}</span></button>
     </div>
 
-    <!-- Single-Row Filter Toolbar -->
-    <div class="toolbar">
-      <div class="toolbar-left">
-        <div class="search-wrap">
+    <!-- Layer 2: Modality & Search Toolbar (Zero clipping on narrow & wide viewports) -->
+    <div class="toolbar" style="flex-wrap:wrap;row-gap:8px;">
+      <div class="toolbar-left" style="flex-wrap:wrap;overflow:visible;">
+        <div class="search-wrap" style="min-width:190px;max-width:230px;flex:0 1 220px;">
           ${ICONS.search}
-          <input class="input" id="spaceSearchInput" placeholder="搜索资产名称、项目或模态…" value="${state.spaceQuery}">
+          <input class="input" id="spaceSearchInput" placeholder="搜索资产、套包或特征…" value="${state.spaceQuery}">
         </div>
-        ${modalities.map(([k, lbl]) => `<button class="chip ${state.spaceModality === k ? 'active' : ''}" data-smod="${k}">${lbl}</button>`).join('')}
+        ${modalities.map(([k, lbl]) => `<button class="chip ${state.spaceModality === k ? 'active' : ''}" style="white-space:nowrap;flex-shrink:0;" data-smod="${k}">${lbl}</button>`).join('')}
       </div>
       <div class="toolbar-right">
+        <div class="seg">
+          <button class="${state.spaceShowKind === 'all' ? 'active' : ''}" data-skind="all">全部</button>
+          <button class="${state.spaceShowKind === 'packs' ? 'active' : ''}" data-skind="packs">套包 (${collections.length})</button>
+          <button class="${state.spaceShowKind === 'items' ? 'active' : ''}" data-skind="items">单件</button>
+        </div>
         <div class="menu-wrap">
           <button class="btn btn-secondary btn-sm" id="spaceRightsBtn">${ICONS.filter} 版权${state.spaceRightsFilter.length ? ` (${state.spaceRightsFilter.length})` : ''}</button>
           <div class="popover" id="spaceRightsPop" style="width:190px;padding:8px;">
@@ -709,31 +841,56 @@ window.CS.views.renderAssetSpace = function renderAssetSpace() {
           </div>
         </div>
         <div class="seg">
-          <button class="${state.spaceView === 'grid' ? 'active' : ''}" data-sview="grid" title="Playbook 网格">${ICONS.grid}</button>
-          <button class="${state.spaceView === 'list' ? 'active' : ''}" data-sview="list" title="明细列表">${ICONS.list}</button>
+          <button class="${state.spaceView === 'grid' ? 'active' : ''}" data-sview="grid" title="网格">${ICONS.grid}</button>
+          <button class="${state.spaceView === 'list' ? 'active' : ''}" data-sview="list" title="列表">${ICONS.list}</button>
         </div>
       </div>
     </div>
 
-    ${activeFacets.length ? `<div class="facet-bar" style="margin-bottom:14px;">
-      <span class="facet-bar-label">Frame Set 分面标签</span>
-      <button class="facet-chip ${state.spaceFacet === '全部' ? 'active' : ''}" data-sfacet="全部">全部</button>
-      ${activeFacets.map((f) => `<button class="facet-chip ${state.spaceFacet === f ? 'active' : ''}" data-sfacet="${f}">${f}</button>`).join('')}
+    <!-- Layer 3: Dynamic Vertical Sub-Libraries & Facets (Expands per selected modality!) -->
+    ${activeTax ? `<div style="display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:11px;border:1px solid var(--border-default);background:var(--bg-subtle);margin-bottom:14px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span style="font-size:11.5px;font-weight:700;color:var(--text-muted);">${activeTax.label} · 垂直分库</span>
+          ${activeTax.libs.map((l) => `<button class="chip ${state.spaceVerticalLib === l.key ? 'active' : ''}" style="height:26px;font-size:12px;" data-svlib="${l.key}">${l.label}</button>`).join('')}
+        </div>
+        ${state.spaceModality === 'image' ? `<button class="btn btn-secondary btn-sm" style="height:26px;font-size:11.5px;" id="spaceXRefImportBtn">从 X 抓图入此分库</button>` : ''}
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+        <span style="font-size:11.5px;color:var(--text-muted);">特征分面</span>
+        <button class="facet-chip ${state.spaceFacet === '全部' ? 'active' : ''}" data-sfacet="全部">全部</button>
+        ${activeFacets.map((f) => `<button class="facet-chip ${state.spaceFacet === f ? 'active' : ''}" data-sfacet="${f}">${f}</button>`).join('')}
+      </div>
     </div>` : ''}
 
-    ${pg.items.length ? cardsHtml : `<div class="card" style="text-align:center;padding:48px 20px;color:var(--text-muted);">当前筛选下暂无资产<div style="margin-top:12px;"><button class="btn btn-secondary btn-sm" id="resetSpaceFiltersBtn">重置筛选</button></div></div>`}
+    ${(showPacks.length || showItems.length) ? cardsHtml : `<div class="card" style="text-align:center;padding:48px 20px;color:var(--text-muted);">暂无匹配资产<div style="margin-top:12px;"><button class="btn btn-secondary btn-sm" id="resetSpaceFiltersBtn">重置筛选</button></div></div>`}
 
     ${renderPagination({ id: 'space', ...pg, sizes: [12, 24] })}
+
+    ${showRecipeDock ? `<div style="position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:45;display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;background:var(--float-bg);color:var(--float-ink);box-shadow:var(--shadow-pop);border:1px solid rgba(255,255,255,0.14);max-width:calc(100vw - 24px);overflow-x:auto;">
+      <span style="font-size:12px;font-weight:700;padding-left:4px;white-space:nowrap;flex-shrink:0;">${dockTax.label}选料篮</span>
+      ${dockTax.dockSlots.map((sl) => {
+        const picked = (state.recipeDock[dockMod] || {})[sl.key];
+        return `<span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:11.5px;white-space:nowrap;flex-shrink:0;background:${picked ? 'rgba(109,148,255,0.28)' : 'rgba(255,255,255,0.08)'};border:1px solid ${picked ? 'var(--accent)' : 'transparent'};">
+          ${picked ? `<img src="${picked.img}" alt="" style="width:16px;height:16px;border-radius:99px;object-fit:cover;flex-shrink:0;">` : ''}
+          ${sl.label}${picked ? ' ✓' : ''}
+        </span>`;
+      }).join('')}
+      <button class="btn btn-primary btn-sm" style="height:28px;border-radius:999px;white-space:nowrap;flex-shrink:0;" id="recipeDockSendBtn" data-dock-mod="${dockMod}">${dockTax.studioLabel} →</button>
+      <button class="btn btn-ghost btn-sm" style="height:26px;padding:0 6px;color:inherit;flex-shrink:0;" id="recipeDockClearBtn" data-dock-mod="${dockMod}">✕</button>
+    </div>` : ''}
   </div>`;
 };
 
 window.CS.views.bindAssetSpace = function bindAssetSpace(stage) {
-  const { $, DATA, state, render, togglePopover, closeAllPopovers, downloadArtifactLocal, pushArtifactToStudio, openMultimodalInspector, openDriveTreeDialog, openImportWorkspace, selectCanvasNode, bindPagination } = window.CS;
+  const { $, DATA, state, render, togglePopover, closeAllPopovers, downloadArtifactLocal, pushArtifactToStudio, openMultimodalInspector, openCollectionPackModal, addToRecipeDock, sendRecipeDockToStudio, openDriveTreeDialog, openImportWorkspace, selectCanvasNode, bindPagination } = window.CS;
 
   const dtb = $('spaceDriveTreeBtn');
   if (dtb) dtb.addEventListener('click', openDriveTreeDialog);
   const imp = $('spaceImportBtn');
   if (imp) imp.addEventListener('click', () => openImportWorkspace('manifest'));
+  const xref = $('spaceXRefImportBtn');
+  if (xref) xref.addEventListener('click', () => openImportWorkspace('xbatch'));
   const zAll = $('spaceZipAllBtn');
   if (zAll) zAll.addEventListener('click', () => {
     const items = window.CS.views.getFilteredSpaceItems();
@@ -745,7 +902,9 @@ window.CS.views.bindAssetSpace = function bindAssetSpace(stage) {
   });
 
   stage.querySelectorAll('[data-sscope]').forEach((b) => b.addEventListener('click', () => { state.spaceScope = b.dataset.sscope; state.spacePage = 1; render(); }));
-  stage.querySelectorAll('[data-smod]').forEach((b) => b.addEventListener('click', () => { state.spaceModality = b.dataset.smod; state.spaceFacet = '全部'; state.spacePage = 1; render(); }));
+  stage.querySelectorAll('[data-smod]').forEach((b) => b.addEventListener('click', () => { state.spaceModality = b.dataset.smod; state.spaceVerticalLib = 'all'; state.spaceFacet = '全部'; state.spacePage = 1; render(); }));
+  stage.querySelectorAll('[data-svlib]').forEach((b) => b.addEventListener('click', () => { state.spaceVerticalLib = b.dataset.svlib; state.spaceFacet = '全部'; state.spacePage = 1; render(); }));
+  stage.querySelectorAll('[data-skind]').forEach((b) => b.addEventListener('click', () => { state.spaceShowKind = b.dataset.skind; state.spacePage = 1; render(); }));
   stage.querySelectorAll('[data-sfacet]').forEach((b) => b.addEventListener('click', () => { state.spaceFacet = b.dataset.sfacet; state.spacePage = 1; render(); }));
   stage.querySelectorAll('[data-sview]').forEach((b) => b.addEventListener('click', () => { state.spaceView = b.dataset.sview; render(); }));
 
@@ -765,7 +924,7 @@ window.CS.views.bindAssetSpace = function bindAssetSpace(stage) {
   });
 
   const resetBtn = $('resetSpaceFiltersBtn');
-  if (resetBtn) resetBtn.addEventListener('click', () => { state.spaceScope = 'all'; state.spaceModality = '全部'; state.spaceFacet = '全部'; state.spaceRightsFilter = []; state.spaceQuery = ''; render(); });
+  if (resetBtn) resetBtn.addEventListener('click', () => { state.spaceScope = 'all'; state.spaceModality = '全部'; state.spaceVerticalLib = 'all'; state.spaceShowKind = 'all'; state.spaceFacet = '全部'; state.spaceRightsFilter = []; state.spaceQuery = ''; render(); });
 
   stage.querySelectorAll('[data-space-chk]').forEach((chk) => {
     chk.addEventListener('change', () => {
@@ -775,12 +934,36 @@ window.CS.views.bindAssetSpace = function bindAssetSpace(stage) {
     });
   });
 
+  stage.querySelectorAll('[data-open-pack]').forEach((el) => {
+    el.addEventListener('click', () => openCollectionPackModal(el.dataset.openPack));
+  });
+  stage.querySelectorAll('[data-pack-quick-dock]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const col = (DATA.assetCollections || []).find((c) => c.id === b.dataset.packQuickDock);
+      if (col && col.items[0]) {
+        const first = DATA.spaceItems.find((x) => x.id === col.items[0].id) || { id: col.id, title: col.title, img: col.coverImg, modalityGroup: col.modalityGroup, verticalLibrary: col.verticalLibrary };
+        addToRecipeDock(first);
+      }
+    });
+  });
+  stage.querySelectorAll('[data-card-dock]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const item = DATA.spaceItems.find((x) => x.id === b.dataset.cardDock);
+      if (item) addToRecipeDock(item);
+    });
+  });
+
+  const dockSend = $('recipeDockSendBtn');
+  if (dockSend) dockSend.addEventListener('click', () => sendRecipeDockToStudio(dockSend.dataset.dockMod));
+  const dockClr = $('recipeDockClearBtn');
+  if (dockClr) dockClr.addEventListener('click', () => { state.recipeDock[dockClr.dataset.dockMod] = {}; render(); });
+
   stage.querySelectorAll('[data-open-inspector]').forEach((el) => {
     el.addEventListener('click', () => {
       const id = el.dataset.openInspector;
       const item = DATA.spaceItems.find((x) => x.id === id);
       if (item) {
-        selectCanvasNode({ studio: 'space', nodeId: `space:${item.id}:card`, label: item.title, type: item.modality, assetId: item.id, params: { ver: item.ver, driveSubfolder: item.driveSubfolder, formats: (item.formats || []).map((f) => f.key) } });
+        selectCanvasNode({ studio: 'space', nodeId: `space:${item.id}:card`, label: item.title, type: item.modality, assetId: item.id, params: { ver: item.ver, verticalLibrary: item.verticalLibrary, driveSubfolder: item.driveSubfolder } });
       }
       openMultimodalInspector(id);
     });

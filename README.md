@@ -1,7 +1,7 @@
 # Creator Studio v5.0（Figma 形态跨模态 AI 创作与资产平台）
 
 > **自由即兴创作 × 项目进度管理 × 统一资料空间 × 标准 MCP 开放服务。**
-> 本仓库采用 **Spec 驱动工程架构（Spec-Driven Development）**，已完备沉淀产品方案、全栈工程架构与目录规范、27 张 PostgreSQL 17 表 DDL、机器可读 JSON Schema 契约、GPT/Codex 分阶段开发手册以及零构建直开的高保真交互原型。
+> 本仓库采用 **Spec 驱动工程架构（Spec-Driven Development）**，已完备沉淀产品方案、全栈工程架构与目录规范、29 张 PostgreSQL 17 表 DDL、机器可读 JSON Schema 契约、GPT/Codex 分阶段开发手册以及零构建直开的高保真交互原型。
 
 ## 核心形态与锁定技术栈（B/S 架构）
 
@@ -22,7 +22,7 @@ creator-studio/
 ├── specs/                              # 唯一产品、工程架构、设计系统与契约事实源
 │   ├── DESIGN.md                       # 双主题 Design Tokens、四级容器与 data-studio-node-id 规范
 │   ├── 00-overview/                    # 产品全景、平行双模 IA 与四层架构图
-│   ├── 01-architecture/                # 工程架构总览与 ADR / Monorepo 目录规范 / PG17 27 表 DDL / API·SSE·MCP·.env 契约
+│   ├── 01-architecture/                # 工程架构总览与 ADR / Monorepo 目录规范 / PG17 29 表 DDL / API·SSE·MCP·.env 契约
 │   ├── 01-design-system/               # 视觉基础、布局网格、组件与反模式清零规范
 │   ├── 02-modules/                     # 项目管理 / 资料空间 / 4 大创作台 / MCP v3 / Drive / 系统治理
 │   ├── 03-implementation/              # 6 阶段实施路线图、GPT/Codex 分阶段开发手册与交付验收总门禁

@@ -22,8 +22,8 @@
           "description": "返回指定项目的锁定角色/白模/服装、Brand Kit、3D 面数规范及实时看板任务进度。"
         },
         {
-          "uriTemplate": "studio://space/assets?space={global|sandbox|project_id}&modality={modality}&q={q}",
-          "description": "列出资料空间（本地/云存储 + Google Drive 同步账本）中的可复用素材、版本堆叠、版权状态与 SHA-256。"
+          "uriTemplate": "studio://space/assets?space={global|sandbox|project_id}&modality={modality}&vertical_library={lib}&collection_id={id}&q={q}",
+          "description": "列出资料空间（本地/云存储 + Google Drive 同步账本）中的全模态垂直分库素材、主题套包、版本堆叠、版权状态与 SHA-256。"
         },
         {
           "uriTemplate": "studio://canvas/selection",
@@ -67,13 +67,17 @@
           "name": "space_search_assets",
           "tier": 0,
           "requiredScope": "read",
-          "description": "跨空间或按项目/模态/分面/版权检索资料空间资产与版本堆叠。",
+          "description": "跨空间按模态大类、垂直分库（颜值/服装/姿势/场景/运镜/PPT母版/PBR/VFX等）、动态特征分面、主题套包或版权检索资料空间资产。",
           "inputSchema": {
             "type": "object",
             "properties": {
               "spaceKind": { "type": "string", "enum": ["all", "global", "sandbox", "project"] },
               "projectId": { "type": "string", "format": "uuid" },
-              "modality": { "type": "string", "enum": ["portrait", "pose", "costume", "image", "video", "document", "model3d", "vfx", "audio"] },
+              "modality": { "type": "string", "enum": ["image", "video", "document", "model3d", "vfx", "audio"] },
+              "verticalLibrary": { "type": "string", "maxLength": 48 },
+              "collectionId": { "type": "string", "format": "uuid" },
+              "includeCollections": { "type": "boolean", "default": true },
+              "facets": { "type": "object", "additionalProperties": { "type": "array", "items": { "type": "string" } } },
               "copyrightStatus": { "type": "string", "enum": ["owned", "licensed", "open_reference", "needs_review"] },
               "query": { "type": "string", "maxLength": 200 },
               "limit": { "type": "integer", "minimum": 1, "maximum": 50, "default": 20 }

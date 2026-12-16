@@ -26,6 +26,8 @@ erDiagram
   projects ||--o{ project_tasks : contains
   projects ||--o{ channel_deliverables : publishes
   spaces ||--o{ asset_stacks : groups
+  spaces ||--o{ asset_collections : packs
+  asset_collections ||--o{ asset_collection_items : includes
   asset_stacks ||--o{ assets : versions
   assets ||--o{ asset_derivatives : compiles_to
   assets ||--o{ reference_variants : has_angles_channels
@@ -48,7 +50,7 @@ erDiagram
 
 ---
 
-## 3. 全量数据表详细规格（27 张核心表）
+## 3. 全量数据表详细规格（29 张核心表）
 
 ### 3.1 身份、团队与审计（5 张）
 
@@ -122,10 +124,15 @@ erDiagram
 
 ---
 
-### 3.3 统一资料空间、多版本堆叠、参考多视角变体、血缘与批注（6 张）
+### 3.3 统一资料空间、全模态垂直分库、版本堆叠、主题套包、多视角变体、血缘与批注（8 张）
 
-#### `asset_stacks`（Playbook 版本堆叠容器）
-- `id (uuid PK)`, `workspace_id (uuid FK)`, `space_id (uuid FK -> spaces(id))`, `title (text NOT NULL)`, `modality (text NOT NULL)`（`portrait | pose | costume | image | video | document | model3d | vfx | audio`）, `latest_asset_id (uuid NULL)`, `version_count (integer NOT NULL DEFAULT 1)`, `created_at`, `updated_at`。
+> **三大组织维度边界清晰，永不混淆**：
+> - `asset_stacks` = 同一资产的**纵向迭代版本**（`v1 → v2 → v3`）；
+> - `reference_variants` = 同一参考资产的**多视角 × 技术通道**（正/侧/背/斜侧/俯/仰 × 参考图/白模/深度/法线）；
+> - `asset_collections` = 一组同风格/同角色/同主题的**横向套包**（如「盛唐风 12 张穿搭」「角色立绘+三视图+壁纸」「发布会全套 PPT/公众号/小红书母版」「角色入引擎模型+PBR+VFX 整包」）。
+
+#### `asset_stacks`（Playbook 纵向版本堆叠容器）
+- `id (uuid PK)`, `workspace_id (uuid FK)`, `space_id (uuid FK -> spaces(id))`, `title (text NOT NULL)`, `modality (text NOT NULL)`（`image | video | document | model3d | vfx | audio`）, `latest_asset_id (uuid NULL)`, `version_count (integer NOT NULL DEFAULT 1)`, `created_at`, `updated_at`。
 
 #### `assets`（全平台统一资产事实源）
 | 列名 | 类型 | 约束 | 说明 |
@@ -136,8 +143,9 @@ erDiagram
 | `stack_id` | `uuid` | `FK -> asset_stacks(id) NOT NULL` | 所属版本堆叠 |
 | `version_no` | `integer` | `NOT NULL DEFAULT 1` | 堆叠内版本号（`v1, v2, v3...`） |
 | `name` | `text` | `NOT NULL` | 展示文件名 |
-| `modality` | `text` | `NOT NULL` | 同 `asset_stacks.modality` |
-| `drive_subdir` | `text` | `NOT NULL` | `Images | Videos | Docs_Publish | Game_3D_VFX | Root` |
+| `modality` | `text` | `NOT NULL` | 模态大类：`image | video | document | model3d | vfx | audio` |
+| `vertical_library` | `text` | `NOT NULL DEFAULT 'general'` | **全模态垂直分库标识**——图像：`portrait | costume | pose | scene`；视频：`camera_motion | shot_clip | bgm_sfx | subtitle_style`；文档：`ppt_master | xhs_skin | wechat_block | excel_model`；游戏：`mesh_character | pbr_material | vfx_fx | pixel_tileset`；通用：`general` |
+| `drive_subdir` | `text` | `NOT NULL` | `Images | Videos | Docs_Publish | Game_3D_VFX | Root`（Google Drive 物理目录保持 4 大类不拆碎） |
 | `mime_type` | `text` | `NOT NULL` | MIME（含 `model/gltf-binary`, `application/vnd.openxmlformats-officedocument.*` 等） |
 | `size_bytes` | `bigint` | `NOT NULL` | 字节大小（支持最大 `4 GiB`） |
 | `sha256` | `char(64)` | `NOT NULL` | 流式计算的 SHA-256 校验和 |
@@ -145,7 +153,7 @@ erDiagram
 | `storage_key` | `text` | `NOT NULL` | CAS 相对键或 S3 Object Key |
 | `thumb_storage_key` | `text` | `NULL` | 预览缩略图键（WebP/PNG） |
 | `copyright_status` | `text` | `NOT NULL DEFAULT 'needs_review'` | **`needs_review`（新建/导入强制默认）** \| `owned` \| `licensed` \| `open_reference` |
-| `facets` | `jsonb` | `NOT NULL DEFAULT '{}'` | Frame Set 分面标签（如 `{"hair_length":"long","style":"cyberpunk","action":"t_pose"}`） |
+| `facets` | `jsonb` | `NOT NULL DEFAULT '{}'` | 按 `vertical_library` 词典驱动的特征分面（如服装 `{"style":["realistic"],"category":["chinese-dynasties"],"garment":["tang"]}`、视频 `{"camera":["dolly_in"],"bpm":["120"]}`、文档 `{"scene":["launch"],"tone":["cyber"]}`、游戏 `{"rig":["unity_humanoid"],"poly_tier":["15k-25k"]}`） |
 | `tags` | `text[]` | `NOT NULL DEFAULT '{}'` | 自由标签数组（GIN 索引） |
 | `recipe` | `jsonb` | `NOT NULL DEFAULT '{}'` | 生成配方（Prompt、Model、Seed、槽位锁定参数、拓扑面数） |
 | `metadata` | `jsonb` | `NOT NULL DEFAULT '{}'` | 宽高、时长、FPS、面数/骨骼数、Sprite 网格、是否含 Alpha 通道等 |
@@ -155,9 +163,18 @@ erDiagram
 | `archived_at` | `timestamptz` | `NULL` | 软归档 |
 | `created_at` / `updated_at` | `timestamptz` | `NOT NULL` | 时间戳 |
 - 关键索引：
-  - `(workspace_id, space_id, modality, created_at DESC)`
+  - `(workspace_id, space_id, modality, vertical_library, created_at DESC)`
   - `(workspace_id, sha256)`
   - `GIN (facets)`、`GIN (tags)`
+
+#### `asset_collections`（全模态通用主题套包 / 风格组图 / 角色档案 / 母版整包）
+- 用途：将一组同风格、同角色或同任务的多个资产聚合为 1 张封面套包卡（不刷屏瀑布流），支持一键整包查看、单图加入选料篮、打包导出或供 MCP 整组检索。
+- 列：`id (uuid PK)`, `workspace_id (uuid FK)`, `space_id (uuid FK -> spaces(id))`, `modality (text NOT NULL)`（`image | video | document | game3d | mixed`）, `vertical_library (text NOT NULL DEFAULT 'general')`, `collection_kind (text NOT NULL)`（`style_set` 如盛唐风套图 | `character_pack` 角色立绘+三视图+壁纸 | `shot_pack` 分镜套组 | `brand_kit_pack` 文档全套母版 | `game_unit_pack` 角色入引擎整包）, `title (text NOT NULL)`, `subtitle (text NOT NULL DEFAULT '')`, `cover_asset_id (uuid NULL REFERENCES assets(id))`, `shared_prompt (text NOT NULL DEFAULT '')`, `shared_traits (jsonb NOT NULL DEFAULT '[]')`, `facets (jsonb NOT NULL DEFAULT '{}')`, `source_url (text NULL)`, `item_count (integer NOT NULL DEFAULT 0)`, `archived_at (timestamptz NULL)`, `created_by (uuid NULL)`, `created_at`, `updated_at`。
+- 索引：`(workspace_id, space_id, modality, vertical_library, created_at DESC)`、`GIN (facets)`。
+
+#### `asset_collection_items`（套包明细与角色定位）
+- 列：`id (uuid PK)`, `workspace_id (uuid FK)`, `collection_id (uuid FK -> asset_collections(id) ON DELETE CASCADE)`, `asset_id (uuid FK -> assets(id) ON DELETE CASCADE)`, `role_label (text NOT NULL DEFAULT '')`（如 `立绘 / 三视图 / 壁纸`、`唐装正面 / 背面细节`、`封面页 / KPI 页`、`高模 / 4K PBR / 刀光 VFX`）, `order_index (integer NOT NULL DEFAULT 0)`, `item_note (text NOT NULL DEFAULT '')`, `created_at`。
+- 唯一约束：`UNIQUE (collection_id, asset_id)`。
 
 #### `asset_derivatives`（同一资产的多格式可下载派生物）
 - 用途：例如一份 `document` 资产同时挂 6 个派生文件（`docx / pptx / xlsx / html / wechat_html / xhs_zip`）；一份 `model3d` 资产同时挂 `glb / unity_fbx_zip / ue5_fbx_zip`。
@@ -270,6 +287,6 @@ erDiagram
 #### `workspace_settings`
 - `workspace_id (uuid PK FK)`, `default_copyright_status (text NOT NULL DEFAULT 'needs_review')`, `sandbox_retention_days (integer NOT NULL DEFAULT 30)`, `allow_public_gallery (boolean NOT NULL DEFAULT false)`, `allowed_download_roots (text[] NOT NULL DEFAULT '{}')`（仅 `APP_MODE=local` 生效）, `updated_at`。
 
-#### `dictionaries`
-- `id (uuid PK)`, `workspace_id (uuid FK)`, `dict_type (text NOT NULL)`（`facet_portrait | facet_costume | facet_pose | platform_channel | rig_standard`）, `key (text NOT NULL)`, `label (text NOT NULL)`, `sort_order (integer NOT NULL DEFAULT 0)`, `enabled (boolean NOT NULL DEFAULT true)`。
-- 唯一约束：`UNIQUE (workspace_id, dict_type, key)`。
+#### `dictionaries`（全模态垂直分库动态特征词典，兼容 Frame Set CSV 词典导入）
+- `id (uuid PK)`, `workspace_id (uuid FK)`, `modality (text NOT NULL)`（`image | video | document | game3d | global`）, `vertical_library (text NOT NULL)`（如 `portrait | costume | pose | scene | camera_motion | ppt_master | mesh_character | vfx_fx`）, `facet_group (text NOT NULL)`（如 `style | category | garment | color | hair_length | hairstyle | body | action | camera | bpm | doc_scene | rig | poly_tier`）, `key (text NOT NULL)`, `label (text NOT NULL)`, `sort_order (integer NOT NULL DEFAULT 0)`, `sensitive (boolean NOT NULL DEFAULT false)`, `enabled (boolean NOT NULL DEFAULT true)`。
+- 唯一约束：`UNIQUE (workspace_id, modality, vertical_library, facet_group, key)`。

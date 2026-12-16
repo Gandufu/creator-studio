@@ -68,7 +68,9 @@
 | 方法与路径 | 说明 | 权限 |
 | :--- | :--- | :--- |
 | `GET /api/v1/spaces` | 获取当前工作区空间列表（含内置 `global` / `sandbox` 及所有项目空间） | Viewer+ |
-| `GET /api/v1/assets` | 资料空间统一查询（支持 `spaceId` / `spaceKind` / `modality` / `copyrightStatus` / `facet_*` / `q` / `stackOnly` / 分页） | Viewer+ |
+| `GET /api/v1/assets` | 资料空间统一查询（支持 `spaceId` / `spaceKind` / `modality` / `verticalLibrary` / `collectionId` / `copyrightStatus` / `facet_*` / `q` / `stackOnly` / 分页） | Viewer+ |
+| `POST /api/v1/assets/import-x` | 从 X 帖子链接抓取配图并勾选单张/多张直入指定垂直参考分库（如服装/姿势/颜值，默认 `copyright_status='needs_review'`） | Editor+ |
+| `GET/POST /api/v1/collections` · `GET/PATCH /api/v1/collections/:id` · `POST /:id/items` | 全模态主题套包 CRUD（风格套图如盛唐风、角色档案、分镜套组、文档品牌套版、游戏角色入引擎整包） | Viewer+ / Editor+ |
 | `POST /api/v1/assets/upload` | `multipart/form-data` 流式上传（支持 `4 GiB`），实时算 SHA-256、写 `BlobStorage`、落 `assets`（强制 `copyright_status='needs_review'`），若已开启自动同步则入队 `drive_sync_jobs` | Editor+ |
 | `GET /api/v1/assets/:id` | 资产详情（含版本堆叠列表、`derivatives` 多格式表、`lineage` 上下游图、Frame.io `comments`） | Viewer+ |
 | `GET /api/v1/assets/:id/content` | 在线预览流（支持 `Range` 字节头视频拖拽、缩略图 `?thumb=1`、ETag=SHA-256） | Viewer+ |
@@ -120,7 +122,7 @@
 | `GET /api/v1/mcp/proposals` · `POST /:id/decision` | AI 提案列表与人工三动作（`reject \| send_to_studio \| adopt`） | Editor+ |
 | `GET /api/v1/mcp/audit` | MCP 调用与预算账本扣费审计表 | Owner / Admin |
 | `GET/PUT /api/v1/settings/providers` · `POST /:providerKey/test` | 模型与本机/GPU 引擎连接配置（加密存 Key + 连通性测活） | Owner / Admin |
-| `GET/PUT /api/v1/settings/workspace` · `GET/POST /api/v1/settings/cas-verify` | 工作区配置与 CAS SHA-256 完整性/冷缓存核验 | Owner |
+| `GET/PUT /api/v1/settings/workspace` · `GET/POST /api/v1/settings/cas-verify` · `GET/POST /api/v1/settings/dictionaries` · `/import-csv` | 工作区配置、CAS SHA-256 完整性核验与全模态垂直词典维护（支持 CSV 批量导入） | Owner / Admin |
 
 ---
 

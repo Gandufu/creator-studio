@@ -16,7 +16,7 @@
 - **验收**：`make check && make test` 全绿；`make dev-db` PG 17 健康就绪。
 
 ## Phase 1 · PostgreSQL 17 `0001_initial` + 双模认证 + 4GiB 流式 CAS + Google Drive 目录树 + 双通道下载
-- 使用 SQLAlchemy 2 + Alembic 落地 [03-database-schema.md](../01-architecture/03-database-schema.md) 全部 27 张核心表（含参考多视角多通道 `reference_variants` 与可复用配方库 `studio_recipes`）与幂等 `seed.py`（默认 Workspace、`00_Global_Assets`、`01_Quick_Drafts` 与字典）；
+- 使用 SQLAlchemy 2 + Alembic 落地 [03-database-schema.md](../01-architecture/03-database-schema.md) 全部 29 张核心表（含全模态垂直分库 `vertical_library`、通用主题套包 `asset_collections`、多视角多通道 `reference_variants` 与可复用配方库 `studio_recipes`）与幂等 `seed.py`（默认 Workspace、`00_Global_Assets`、`01_Quick_Drafts` 与全模态分面词典）；
 - 实现 `APP_MODE=local | server` 双模鉴权、`AES-256-GCM` 凭据加密、`BlobStorage`（默认 `4 GiB` 异步流式 `LocalCasStorage`，预留 `S3BlobStorage`）、HTTP `Range` 在线预览、单文件多格式直下与 `zipstream-ng` 流式 `.zip` 整包导出；
 - 实现 PostgreSQL `studio_jobs`（`FOR UPDATE SKIP LOCKED` + `LISTEN/NOTIFY`）异步任务队列与 `GET /api/v1/events/stream` SSE 实时总线；
 - 实现 Google OAuth 2.0 + PKCE + `drive.file` 动态回调、`drive_folder_maps` 自动建树、8 MiB 分片 Resumable Upload 同步器（SHA-256 核验 + 5s 防抖 `.project_manifest.json`）及 Google Picker 导入。
@@ -24,7 +24,7 @@
 ## Phase 2 · Figma 形态前端壳、项目管理看板、统一资料空间与灵感馆
 - 落地 `apps/web` 设计系统原语（0 `<details>`、定宽按钮、Dark/Light 双主题、4 级容器定宽）、平行主侧栏、独立 `SettingsShell`、顶栏双模上下文切换器（`⚡ 自由草稿箱 ⇄ 📁 项目空间`）、Drive 目录树弹窗、全局资料空间滑出抽屉与 `⌘K`；
 - 落地 **项目管理**（项目卡片墙、Linear 5 列跨模态看板与进度、Frame.io 审阅态、Project Spec 设定锁、新建项目联动初始化 Drive 目录、CS-17 渠道运营与复盘）；
-- 落地 **统一资料空间**（Playbook 版本堆叠网格、Frame Set 动态分面、版权状态机、多模态在线 Inspector [图/视频/6 端文档/Three.js 3D/Alpha VFX]、双通道本地下载与推入 4 大场景复用）；
+- 落地 **统一资料空间**（全模态 4 大类垂直分库 + 动态特征分面词典 + 通用风格/角色/母版/引擎套包卡 + 模态自适应悬浮选料篮 Recipe Dock + 版权状态机 + 在线多模态 Inspector [图/视频/6 端文档/Three.js 3D/Alpha VFX] + 双通道本地下载与 X 帖子直采参考分库）；
 - 落地 **灵感与提示词**（图文案例逐词拆解、纯提示词、清单/X 采集批次、只读公开灵感馆 `/gallery` 与访客反馈）。
 
 ## Phase 3 · 场景 1 图像合成 + 场景 3 `DocAST v1` 6 端确定性编译闭环

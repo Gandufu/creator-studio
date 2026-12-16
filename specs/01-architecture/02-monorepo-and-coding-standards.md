@@ -50,7 +50,7 @@ creator-studio/
 │   │   ├── alembic/
 │   │   │   ├── env.py
 │   │   │   └── versions/
-│   │   │       └── 0001_initial.py     # 全新起步 27 张核心表迁移
+│   │   │       └── 0001_initial.py     # 全新起步 29 张核心表迁移
 │   │   ├── tests/                      # Pytest 单元与 FastAPI AsyncClient 集成测试
 │   │   └── app/
 │   │       ├── main.py                 # create_app() 工厂（挂载 /api/v1/* + /mcp + 生产静态前端 + lifespan 队列协程）

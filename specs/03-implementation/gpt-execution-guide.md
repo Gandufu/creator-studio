@@ -36,7 +36,7 @@
 ### 任务卡 `T1.1` · SQLAlchemy 2 模型、`0001_initial` Alembic 迁移与幂等 Seed
 - **必读契约**：[03-database-schema.md](../01-architecture/03-database-schema.md)
 - **交付物**：
-  - `apps/api/app/db/models/*.py` 落地全部 27 张核心表（含 `reference_variants` 参考多视角多通道表、`studio_recipes` 可复用角色配方表、`provider_credentials` 工作区托管/成员 BYOK 双层密钥）、外键、唯一索引、部分唯一索引（`global`/`sandbox` 每工作区唯一）与 GIN 索引；
+  - `apps/api/app/db/models/*.py` 落地全部 29 张核心表（含 `assets.vertical_library`、全模态通用套包 `asset_collections` + `asset_collection_items`、参考多视角多通道 `reference_variants`、可复用角色配方 `studio_recipes`、全模态动态词典 `dictionaries` 与双层密钥 `provider_credentials`）、外键、唯一索引、部分唯一索引（`global`/`sandbox` 每工作区唯一）与 GIN 索引；
   - `alembic revision --autogenerate -m "initial"` 生成并审校 `0001_initial.py`；
   - `apps/api/app/db/seed.py` 幂等初始化默认 Workspace、`00_Global_Assets`、`01_Quick_Drafts` 与默认字典。
 - **验收标准**：针对空 PG 测试库连续执行两次 `alembic upgrade head && uv run python -m app.cli seed` 均无错且无重复数据。
@@ -82,7 +82,7 @@
 ### 任务卡 `T2.3` · 统一资料空间、多模态在线 Inspector 与灵感馆（`/space` · `/inspiration` · `/gallery`）
 - **必读契约**：[02-assets-and-inspiration.md](../02-modules/02-assets-and-inspiration.md)、`prototype/js/views/asset-space.js`、`prototype/js/views/inspiration.js`
 - **交付物**：
-  - 统一资料空间：3 空间分段 + 1440px 单行过滤条 + Frame Set 动态分面 + Playbook 版本堆叠网格 + 浮动批量条（批量 `.zip` / 草稿转正移入项目）+ 多模态在线查看器（图卷帘/棋盘格 + **参考资产多视角×多通道切换**、视频 Range/批注、6 端文档预览、Three.js 360° 3D 查看器、VFX 透明循环播放 + 血缘图）；
+  - 统一资料空间：3 层渐进式垂直导航（空间归属 → 4 大模态大类 → 各模态专属垂直分库与动态词典分面 [图像：颜值/服装/姿势/场景；视频：运镜/分镜/BGM/字幕；文档：PPT 母版/小红书皮肤/公众号组件/Excel 模型；游戏：角色模型/PBR/VFX/像素]）+ 通用主题套包卡（如盛唐风套图/角色档案/品牌母版包/角色入引擎包）+ 模态自适应零占位悬浮选料篮（Recipe Dock）+ 浮动批量条 + 多模态在线查看器（含参考多视角×多通道切换）+ X 帖子直采进垂直参考分库；
   - 后端 `modules/inspiration/` + 前端 `features/inspiration/`（图文多图逐词拆解、远程图片默认仅存 URL、**✦ AI 自动拆解为可替换 5 槽模板**、纯提示词、`catalog-manifest-v1.json` 预检去重导入、`{urls}` 经 **FxTwitter** 解析 [未知分类/模型留空 + AI 建议 + 统一入 `draft`]、只读公开灵感馆 `/gallery` 与访客反馈转任务）。
 - **验收标准**：上传资产 → 资料空间可见 → 打开 Inspector 在线检视与多格式下载 → 勾选批量导出 `.zip` 全通。
 

@@ -78,12 +78,152 @@ window.CS = window.CS || {};
     { id: 't10', projId: 'ridge', title: '青松晨雾画册主封面定稿交付', stage: 'done', priority: 'low', studio: 'image', ver: 'v1', review: 'approved', notes: '不可变定稿，已云端备份', img: 'assets/ridge.png', assetId: 'sp_ridge_img1' },
   ];
 
+  // Unified 4-Modality Vertical Library Taxonomy & Dynamic Facet Dictionaries
+  const verticalTaxonomy = {
+    image: {
+      label: '图像库',
+      studioRoute: 'studio-image',
+      studioLabel: '去图像合成',
+      dockSlots: [
+        { key: 'base', label: '主图' },
+        { key: 'portrait', label: '颜值' },
+        { key: 'costume', label: '服装' },
+        { key: 'mannequin', label: '姿势' },
+      ],
+      libs: [
+        { key: 'all', label: '全部图像', facets: ['写实电影', '赛博机甲', '中国历代·唐', '逆光轮廓'] },
+        { key: 'portrait', label: '颜值 / 人像', facets: ['正脸参考', '造型氛围', '长发', '短发', '逆光轮廓'] },
+        { key: 'costume', label: '服装 / 风格', facets: ['中国历代·唐', '赛博机甲', '机能硬壳', '写实', '二次元'] },
+        { key: 'pose', label: '姿势 / 白模', facets: ['全身标准', 'T-Pose标准', '低角度跨步', '坐姿', '深度通道'] },
+        { key: 'scene', label: '场景 / 光影', facets: ['雨夜霓虹', '山脊晨雾', '棚拍暖光'] },
+      ],
+    },
+    video: {
+      label: '视频库',
+      studioRoute: 'studio-video',
+      studioLabel: '去视频生成/NLE',
+      dockSlots: [
+        { key: 'firstFrame', label: '首帧' },
+        { key: 'lastFrame', label: '尾帧' },
+        { key: 'camera', label: '运镜参考' },
+        { key: 'bgm', label: 'BGM' },
+      ],
+      libs: [
+        { key: 'all', label: '全部视频', facets: ['16:9', '9:16', '缓慢推镜', '原生音频', '120 BPM'] },
+        { key: 'camera_motion', label: '运镜参考', facets: ['缓慢推镜', '低机位跟拍', '360°环绕', '手持电影感'] },
+        { key: 'shot_clip', label: '分镜片段', facets: ['9:16 · 30s', '9:16 · 27.6s', '雨夜定场', '微距转场'] },
+        { key: 'bgm_sfx', label: 'BGM / 音效', facets: ['120 BPM', '赛博电子', '雨夜环境音'] },
+        { key: 'subtitle_style', label: '字幕 / 花字', facets: ['抖音爆款', '电影白字'] },
+      ],
+    },
+    doc: {
+      label: '文档母版库',
+      studioRoute: 'studio-doc',
+      studioLabel: '去文档与排版',
+      dockSlots: [
+        { key: 'master', label: '母版皮肤' },
+        { key: 'cover', label: '嵌图' },
+        { key: 'table', label: '公式表' },
+      ],
+      libs: [
+        { key: 'all', label: '全部文档', facets: ['发布会', '小红书 3:4', '公众号内联', '预算公式'] },
+        { key: 'ppt_master', label: 'PPT 母版', facets: ['专业深蓝', '暖纸深松', '发布会', 'BP 提案'] },
+        { key: 'xhs_skin', label: '小红书皮肤', facets: ['小红书 3:4', '暗黑科技', '极简留白'] },
+        { key: 'wechat_block', label: '公众号组件', facets: ['公众号内联', '对比卡片', '数据摘要'] },
+        { key: 'excel_model', label: 'Excel 公式模型', facets: ['预算公式', '投放 ROI'] },
+      ],
+    },
+    game3d: {
+      label: '游戏 3D / VFX 库',
+      studioRoute: 'studio-game3d',
+      studioLabel: '去游戏 3D/VFX',
+      dockSlots: [
+        { key: 'ref', label: '三视图' },
+        { key: 'mesh', label: '模型/材质' },
+        { key: 'vfx', label: 'VFX 叠加' },
+      ],
+      libs: [
+        { key: 'all', label: '全部游戏资产', facets: ['18k Quads', '4K PBR', 'Unity Humanoid', '4×4 Alpha'] },
+        { key: 'mesh_character', label: '角色 / 道具模型', facets: ['18k Quads', 'Unity Humanoid', 'UE5 Mannequin'] },
+        { key: 'pbr_material', label: 'PBR 材质球', facets: ['4K PBR', '金属压胶', '织物刺绣'] },
+        { key: 'vfx_fx', label: 'VFX 特效 / Shader', facets: ['4×4 Alpha', 'URP HLSL', '刀光斩击'] },
+        { key: 'pixel_tileset', label: '2D 像素 / 瓦片', facets: ['64px · 8向', 'Wang Tileset'] },
+      ],
+    },
+  };
+
+  // Universal Cross-Modal Theme Collections / Style & Character Packs (asset_collections)
+  const assetCollections = [
+    {
+      id: 'col_tang_costume', title: '盛唐齐胸襦裙穿搭套图（12 张）', spaceId: 'global', spaceName: '00_Global_Assets',
+      modalityGroup: 'image', verticalLibrary: 'costume', kindLabel: '风格套图包', itemCount: 12,
+      coverImg: 'assets/dawn.png', rights: '开源参考', facet: '中国历代·唐', updated: '今天 10:15',
+      sharedPrompt: '盛唐齐胸襦裙、织金团花大袖衫与披帛质感，暖金侧逆光写实人像穿搭参考，保持发髻与配饰形制准确。',
+      traits: ['中国历代', '唐装', '织金刺绣', '写实人像', '12 视角穿搭'],
+      items: [
+        { id: 'sp_global_tang1', role: '盛唐红金主套', img: 'assets/dawn.png', note: '正身全套齐胸襦裙' },
+        { id: 'sp_valk_c1', role: '刺绣袖口细节', img: 'assets/fabric.png', note: '平铺织金纹理与纹样' },
+        { id: 'sp_global_p2', role: '侧逆光造型氛围', img: 'assets/light.png', note: '披帛动态与头饰参考' },
+        { id: 'sp_global_m1', role: '对应执扇站姿白模', img: 'assets/pose.png', note: '斜侧面白模姿态' },
+      ],
+    },
+    {
+      id: 'col_valk_char', title: '赛博女武神完整角色档案（立绘 + 三视图 + 壁纸）', spaceId: 'valkyrie', spaceName: '赛博女武神新游宣发',
+      modalityGroup: 'image', verticalLibrary: 'portrait', kindLabel: '角色档案包', itemCount: 6,
+      coverImg: 'assets/rain.png', rights: '自有', facet: '逆光轮廓', updated: '12 分钟前',
+      sharedPrompt: '统一角色面部身份锁（FaceID 0.85）+ 碳纤维机能战甲 + 正交 T-Pose 三视图，可直接跨场景复用至视频与 3D 建模。',
+      traits: ['角色锁定', '立绘', 'T-Pose 三视图', '4K 壁纸', '跨模态通用'],
+      items: [
+        { id: 'sp_valk_img1', role: '主视觉立绘', img: 'assets/rain.png', note: '雨夜宽银幕定妆照' },
+        { id: 'sp_global_p1', role: '正脸 FaceID 锁', img: 'assets/dawn.png', note: '中性棚拍人像锁' },
+        { id: 'sp_global_m1', role: 'T-Pose 三视图', img: 'assets/pose.png', note: '无光影正交视图' },
+        { id: 'sp_valk_c1', role: '战甲平铺设定', img: 'assets/fabric.png', note: '压胶领口细节' },
+      ],
+    },
+    {
+      id: 'col_vid_rain_shots', title: '35mm 赛博雨夜推镜分镜套组（6 镜 + 卡点 BGM）', spaceId: 'valkyrie', spaceName: '赛博女武神新游宣发',
+      modalityGroup: 'video', verticalLibrary: 'camera_motion', kindLabel: '分镜套组', itemCount: 6,
+      coverImg: 'assets/light.png', rights: '自有', facet: '缓慢推镜', updated: '20 分钟前',
+      sharedPrompt: '35mm 低机位 Dolly In 缓慢推镜接微距环绕与 120 BPM 电子脉冲鼓点，适合 15–30s 新游宣发 PV。',
+      traits: ['缓慢推镜', '16:9 / 9:16', '120 BPM', '原生雨夜音'],
+      items: [
+        { id: 'sp_valk_vid1', role: 'Shot 01 定场推镜', img: 'assets/rain.png', note: '8s · Veo 3.1 原生音' },
+        { id: 'sp_rain_vid1', role: 'Shot 02 街拍初剪', img: 'assets/light.png', note: 'Descript 删气口版' },
+        { id: 'sp_global_cam1', role: '运镜节奏参考', img: 'assets/dawn.png', note: '35mm Dolly In 样片' },
+      ],
+    },
+    {
+      id: 'col_doc_launch_kit', title: '科技发布会 6 端全套发行母版（Brand Kit）', spaceId: 'global', spaceName: '00_Global_Assets',
+      modalityGroup: 'doc', verticalLibrary: 'ppt_master', kindLabel: '品牌母版包', itemCount: 6,
+      coverImg: 'assets/board.png', rights: '自有', facet: '发布会', updated: '昨天',
+      sharedPrompt: '专业深蓝 + 钴蓝高对比色板，同一份 DocAST 直出 Word / PPT / Excel ROI 表 / 公众号内联 / 小红书 3:4 封面。',
+      traits: ['PPT 16:9', '小红书 3:4', '公众号白名单', '动态公式表'],
+      items: [
+        { id: 'sp_valk_doc1', role: '6 端编译总案', img: 'assets/board.png', note: '完整宣发示例包' },
+        { id: 'sp_global_ppt1', role: '发布会 PPT 母版', img: 'assets/ridge.png', note: '12 页版式母版' },
+        { id: 'sp_draft_2', role: '小红书 3:4 皮肤', img: 'assets/dawn.png', note: '黄金字号卡片模板' },
+      ],
+    },
+    {
+      id: 'col_game_valk_unit', title: '女武神 Unity / UE5 入引擎完整包（模型 + PBR + VFX）', spaceId: 'valkyrie', spaceName: '赛博女武神新游宣发',
+      modalityGroup: 'game3d', verticalLibrary: 'mesh_character', kindLabel: '入引擎整包', itemCount: 4,
+      coverImg: 'assets/pose.png', rights: '自有', facet: 'Unity Humanoid', updated: '14 分钟前',
+      sharedPrompt: '18k 四边面重拓扑 + Unity Humanoid 65 根骨骼 + 4K PBR 贴图 + 4×4 透明刀光 VFX 与 URP HLSL Shader。',
+      traits: ['18k Quads', '4K PBR', 'Unity Humanoid', '4×4 Alpha VFX'],
+      items: [
+        { id: 'sp_valk_3d1', role: '18k 绑骨角色模型', img: 'assets/pose.png', note: '.glb / Unity FBX' },
+        { id: 'sp_valk_vfx1', role: '青蓝斩击 VFX', img: 'assets/mark.png', note: '4×4 透明序列帧' },
+        { id: 'sp_valk_img1', role: '上游 T-Pose 三视图', img: 'assets/rain.png', note: '建模基准图' },
+      ],
+    },
+  ];
+
   // Unified Multimodal Asset Space Items (Global + Quick_Drafts + Projects)
   const spaceItems = [
     // --- 00_Global_Assets (全局公共复用库) ---
     {
       id: 'sp_global_p1', title: '御用女模肖像 · 冷调高辨识度 FaceID', spaceId: 'global', spaceName: '00_Global_Assets',
-      category: 'portrait', catLabel: '人像', modality: 'image', facet: 'lighting:逆光轮廓',
+      category: 'portrait', catLabel: '颜值/人像', modality: 'image', modalityGroup: 'image', verticalLibrary: 'portrait', facet: '逆光轮廓',
       rights: '自有', size: '2048 × 2560', fileSize: '4.8 MB', ver: 'v2', versionCount: 2,
       driveSynced: true, driveSubfolder: '00_Global_Assets', img: 'assets/dawn.png',
       sha: '8f3c91a2e4b07d651c209f88e1d4a7c3a109f4c2', updated: '今天 09:20',
@@ -92,8 +232,18 @@ window.CS = window.CS || {};
       usages: ['赛博女武神新游宣发 · 主视觉定妆 v3', '山脊户外画册 · 封面参考'],
     },
     {
+      id: 'sp_global_tang1', title: '盛唐织金齐胸襦裙 · 汉服穿搭参考', spaceId: 'global', spaceName: '00_Global_Assets',
+      category: 'costume', catLabel: '服装/风格', modality: 'image', modalityGroup: 'image', verticalLibrary: 'costume', facet: '中国历代·唐',
+      rights: '开源参考', size: '1920 × 2560', fileSize: '3.6 MB', ver: 'v1', versionCount: 1,
+      driveSynced: true, driveSubfolder: '00_Global_Assets', img: 'assets/dawn.png',
+      sha: '5a71cc8920fe11223344556677889900aabbccdd', updated: '今天 10:15',
+      formats: [{ key: 'png', label: '服装参考图 (.png)', ext: 'png' }],
+      lineage: { studio: '服装垂直库 · 盛唐套图包', model: 'Costume Reference', prompt: '盛唐齐胸襦裙、大袖织金团花与半透披帛，写实人像穿搭参考。', inputs: [] },
+      usages: ['盛唐齐胸襦裙穿搭套图 (12 张)'],
+    },
+    {
       id: 'sp_global_m1', title: '标准女性人台白模 · T-Pose / 三分跨步', spaceId: 'global', spaceName: '00_Global_Assets',
-      category: 'mannequin', catLabel: '白模姿态', modality: 'image', facet: 'action:T-Pose标准',
+      category: 'mannequin', catLabel: '姿势/白模', modality: 'image', modalityGroup: 'image', verticalLibrary: 'pose', facet: 'T-Pose标准',
       rights: '开源参考', size: '1600 × 1200', fileSize: '2.4 MB', ver: 'v3', versionCount: 3,
       driveSynced: true, driveSubfolder: '00_Global_Assets', img: 'assets/pose.png',
       sha: '6d90ef4312ac8812bc745011e8a2c319f02a11c0', updated: '昨天 19:40',
@@ -102,8 +252,8 @@ window.CS = window.CS || {};
       usages: ['赛博女武神新游宣发 · 定妆姿态锁', '雨夜霓虹短片 · 35mm 低机位预演'],
     },
     {
-      id: 'sp_global_p2', title: '棚拍侧逆光人像 · 暖调参考', spaceId: 'global', spaceName: '00_Global_Assets',
-      category: 'portrait', catLabel: '人像', modality: 'image', facet: 'angle:侧颜',
+      id: 'sp_global_p2', title: '棚拍侧逆光人像 · 暖调氛围参考', spaceId: 'global', spaceName: '00_Global_Assets',
+      category: 'portrait', catLabel: '颜值/人像', modality: 'image', modalityGroup: 'image', verticalLibrary: 'portrait', facet: '造型氛围',
       rights: '自有', size: '2048 × 1365', fileSize: '3.9 MB', ver: 'v1', versionCount: 1,
       driveSynced: true, driveSubfolder: '00_Global_Assets', img: 'assets/light.png',
       sha: '4e82bd1900ff4231ac891234d5e6f7a988123c4e', updated: '2 天前',
@@ -112,8 +262,8 @@ window.CS = window.CS || {};
       usages: ['雨夜霓虹短片 · 人物锁'],
     },
     {
-      id: 'sp_global_m2', title: '动态低机位奔跑白模姿态', spaceId: 'global', spaceName: '00_Global_Assets',
-      category: 'mannequin', catLabel: '白模姿态', modality: 'image', facet: 'action:低角度跨步',
+      id: 'sp_global_m2', title: '动态低机位奔跑白模姿态（6 视角 + 深度）', spaceId: 'global', spaceName: '00_Global_Assets',
+      category: 'mannequin', catLabel: '姿势/白模', modality: 'image', modalityGroup: 'image', verticalLibrary: 'pose', facet: '低角度跨步',
       rights: '开源参考', size: '1600 × 1200', fileSize: '2.1 MB', ver: 'v1', versionCount: 1,
       driveSynced: true, driveSubfolder: '00_Global_Assets', img: 'assets/pose.png',
       sha: '1c77ea4509bc1123de456789f0a1b2c3771122aa', updated: '3 天前',
@@ -121,11 +271,31 @@ window.CS = window.CS || {};
       lineage: { studio: '开源姿态库', model: 'Clay Mannequin', prompt: '35mm 低机位动态跨步重心前倾白模。', inputs: [] },
       usages: ['雨夜霓虹短片 · 镜头 01 预演'],
     },
+    {
+      id: 'sp_global_cam1', title: '35mm 低机位缓慢推镜 · 影视运镜参考', spaceId: 'global', spaceName: '00_Global_Assets',
+      category: 'video', catLabel: '运镜参考', modality: 'video', modalityGroup: 'video', verticalLibrary: 'camera_motion', facet: '缓慢推镜',
+      rights: '自有', size: '1920 × 1080 · 24fps', fileSize: '18.2 MB', ver: 'v1', versionCount: 1,
+      driveSynced: true, driveSubfolder: '00_Global_Assets', img: 'assets/dawn.png',
+      sha: '7c99bb0123456789abcdef0123456789aabbcc11', updated: '2 天前',
+      formats: [{ key: 'mp4', label: '运镜样片 (.mp4)', ext: 'mp4' }],
+      lineage: { studio: '视频运镜参考库', model: 'Veo 3.1 Dolly Preset', prompt: '35mm 低机位缓推运镜节奏参考，可直接复用到视频生成台。', inputs: [] },
+      usages: ['35mm 赛博雨夜推镜分镜套组'],
+    },
+    {
+      id: 'sp_global_ppt1', title: '专业深蓝科技发布会 PPT 母版（12 版式）', spaceId: 'global', spaceName: '00_Global_Assets',
+      category: 'doc', catLabel: 'PPT 母版', modality: 'doc', modalityGroup: 'doc', verticalLibrary: 'ppt_master', facet: '发布会',
+      rights: '自有', size: '16:9 · 12 页母版', fileSize: '6.4 MB', ver: 'v2', versionCount: 2,
+      driveSynced: true, driveSubfolder: '00_Global_Assets', img: 'assets/board.png',
+      sha: '8d11aa2233445566778899001122334455667788', updated: '3 天前',
+      formats: [{ key: 'pptx', label: 'PPT 母版 (.pptx)', ext: 'pptx' }, { key: 'html', label: '网页版式预览 (.html)', ext: 'html' }],
+      lineage: { studio: '文档母版库', model: 'DocAST Brand Kit', prompt: '封面 / 指标卡 / 对比页 / 路线图 12 套原生可编辑版式。', inputs: [] },
+      usages: ['科技发布会 6 端全套发行母版'],
+    },
 
     // --- 赛博女武神新游宣发 (Flagship Cross-Modal Project) ---
     {
       id: 'sp_valk_img1', title: '赛博女武神 · 雨夜主视觉定妆照', spaceId: 'valkyrie', spaceName: '赛博女武神新游宣发',
-      category: 'image', catLabel: '图像', modality: 'image', facet: 'scene:雨夜霓虹',
+      category: 'image', catLabel: '场景/图像', modality: 'image', modalityGroup: 'image', verticalLibrary: 'scene', facet: '雨夜霓虹',
       rights: '自有', size: '2560 × 1440', fileSize: '6.2 MB', ver: 'v3', versionCount: 3,
       driveSynced: true, driveSubfolder: 'Images', img: 'assets/rain.png',
       sha: '9a2b3c4d5e6f708192a3b4c5d6e7f80911223344', updated: '6 分钟前',
@@ -148,7 +318,7 @@ window.CS = window.CS || {};
     },
     {
       id: 'sp_valk_c1', title: '碳纤维压胶机能战甲外套 · 平铺图', spaceId: 'valkyrie', spaceName: '赛博女武神新游宣发',
-      category: 'costume', catLabel: '服装', modality: 'image', facet: 'style:赛博机甲',
+      category: 'costume', catLabel: '服装/风格', modality: 'image', modalityGroup: 'image', verticalLibrary: 'costume', facet: '赛博机甲',
       rights: '已获许可', size: '1920 × 1440', fileSize: '3.4 MB', ver: 'v2', versionCount: 2,
       driveSynced: true, driveSubfolder: 'Images', img: 'assets/fabric.png',
       sha: '2a14c70e98bd3145f6012a99c4e7b81209876543', updated: '25 分钟前',
@@ -158,7 +328,7 @@ window.CS = window.CS || {};
     },
     {
       id: 'sp_valk_vid1', title: '女武神 30s 实机宣发 PV（含节拍卡点与字幕）', spaceId: 'valkyrie', spaceName: '赛博女武神新游宣发',
-      category: 'video', catLabel: '视频', modality: 'video', facet: '9:16 · 30s',
+      category: 'video', catLabel: '分镜片段', modality: 'video', modalityGroup: 'video', verticalLibrary: 'shot_clip', facet: '9:16 · 30s',
       rights: '自有', size: '1080 × 1920 · 30fps', fileSize: '42.6 MB', ver: 'v2', versionCount: 2,
       driveSynced: true, driveSubfolder: 'Videos', img: 'assets/dawn.png',
       sha: 'b7e4c19a88d0f2134567890abcdef12345678901', updated: '18 分钟前',
@@ -169,7 +339,7 @@ window.CS = window.CS || {};
       ],
       lineage: {
         studio: '视频剪辑 (Video Studio)',
-        model: 'Veo 3.1 I2V + FFmpeg 9.0 + Whisper',
+        model: 'Veo 3.1 I2V + FFmpeg + Whisper',
         prompt: '基于定妆照首尾帧生成 3 段低机位运镜，BGM 鼓点自动 Beat-Snap 吸附并烧录抖音爆款黄字字幕。',
         inputs: [{ id: 'sp_valk_img1', role: '首帧参考图', img: 'assets/rain.png' }],
       },
@@ -177,7 +347,7 @@ window.CS = window.CS || {};
     },
     {
       id: 'sp_valk_doc1', title: '赛博女武神新游宣发总案（6 端全格式编译包）', spaceId: 'valkyrie', spaceName: '赛博女武神新游宣发',
-      category: 'doc', catLabel: '文档与排版', modality: 'doc', facet: 'Word · PPT · Excel · 公众号 · 小红书',
+      category: 'doc', catLabel: 'PPT 母版', modality: 'doc', modalityGroup: 'doc', verticalLibrary: 'ppt_master', facet: '发布会',
       rights: '自有', size: '6 种格式已就绪', fileSize: '11.4 MB', ver: 'v4', versionCount: 4,
       driveSynced: true, driveSubfolder: 'Docs_Publish', img: 'assets/board.png',
       sha: 'c4128d99a0b1e2f3c4d5e6f7a8b9c0d1e2f3a4b5', updated: '10 分钟前',
@@ -191,7 +361,7 @@ window.CS = window.CS || {};
       ],
       lineage: {
         studio: '文档与排版 (Doc & Publish)',
-        model: 'DocAST v1 → docx / PptxGenJS / ExcelJS / Juice / Playwright',
+        model: 'DocAST v1 → python-docx / python-pptx / openpyxl / css-inline / Playwright',
         prompt: '统一结构化块文档一次编译 6 端成品，继承项目 Brand Kit 色板与主视觉定妆配图。',
         inputs: [{ id: 'sp_valk_img1', role: '主视觉配图', img: 'assets/rain.png' }],
       },
@@ -199,7 +369,7 @@ window.CS = window.CS || {};
     },
     {
       id: 'sp_valk_3d1', title: '赛博女武神角色 3D 模型（18k 四边面 + Humanoid 绑骨）', spaceId: 'valkyrie', spaceName: '赛博女武神新游宣发',
-      category: 'model3d', catLabel: '3D 模型', modality: 'model3d', facet: '18k Quads · 4K PBR · Rigged',
+      category: 'model3d', catLabel: '3D 模型', modality: 'model3d', modalityGroup: 'game3d', verticalLibrary: 'mesh_character', facet: 'Unity Humanoid',
       rights: '自有', size: '18,240 Quads · 65 Bones', fileSize: '68.5 MB', ver: 'v3', versionCount: 3,
       driveSynced: true, driveSubfolder: 'Game_3D_VFX', img: 'assets/pose.png',
       sha: 'd5567e89a1b2c3d4e5f60718293a4b5c6d7e8f90', updated: '14 分钟前',
@@ -211,14 +381,14 @@ window.CS = window.CS || {};
       lineage: {
         studio: '游戏 3D 与特效 (3D & VFX Studio)',
         model: 'Tripo3D v2.5 + Headless Blender QuadriFlow & Auto-Rig',
-        prompt: '由女武神 T-Pose 正侧背三视图重建高模，服务端 Blender 自动执行 18k 四边面重拓扑、4K PBR 烘焙与 Unity Humanoid 绑骨。',
+        prompt: '由女武神 T-Pose 正侧背三视图重建高模，服务端自动执行 18k 四边面重拓扑、4K PBR 烘焙与 Unity Humanoid 绑骨。',
         inputs: [{ id: 'sp_valk_img1', role: 'T-Pose 三视图', img: 'assets/rain.png' }],
       },
       usages: ['Unity 客户端 Assets/Models/Valkyrie/'],
     },
     {
       id: 'sp_valk_vfx1', title: '青蓝脉冲斩击 · 4×4 Alpha 透明 VFX 序列帧', spaceId: 'valkyrie', spaceName: '赛博女武神新游宣发',
-      category: 'vfx', catLabel: 'VFX 特效', modality: 'vfx', facet: '4×4 Atlas · RGBA Alpha · URP HLSL',
+      category: 'vfx', catLabel: 'VFX 特效', modality: 'vfx', modalityGroup: 'game3d', verticalLibrary: 'vfx_fx', facet: '4×4 Alpha',
       rights: '自有', size: '2048 × 2048 (16 Frames)', fileSize: '8.7 MB', ver: 'v2', versionCount: 2,
       driveSynced: true, driveSubfolder: 'Game_3D_VFX', img: 'assets/mark.png',
       sha: 'e9081f2a3b4c5d6e7f8091a2b3c4d5e6f708192a', updated: '32 分钟前',
@@ -238,7 +408,7 @@ window.CS = window.CS || {};
     // --- 01_Quick_Drafts (自由草稿箱 — 无需建项目即兴生产) ---
     {
       id: 'sp_draft_1', title: '即兴换装试拍 · 霓虹机能卫衣草稿', spaceId: 'sandbox', spaceName: '01_Quick_Drafts',
-      category: 'image', catLabel: '图像', modality: 'image', facet: 'scene:雨夜霓虹',
+      category: 'image', catLabel: '场景/图像', modality: 'image', modalityGroup: 'image', verticalLibrary: 'scene', facet: '雨夜霓虹',
       rights: '待核对', size: '2048 × 2560', fileSize: '4.1 MB', ver: 'v1', versionCount: 1,
       driveSynced: true, driveSubfolder: '01_Quick_Drafts', img: 'assets/light.png',
       sha: 'f11223344556677889900aabbccddeeff0011223', updated: '45 分钟前',
@@ -252,8 +422,8 @@ window.CS = window.CS || {};
       usages: ['位于自由草稿箱，尚未归属项目'],
     },
     {
-      id: 'sp_draft_2', title: '临时小红书爆款排版测试稿（3:4 切片）', spaceId: 'sandbox', spaceName: '01_Quick_Drafts',
-      category: 'doc', catLabel: '文档与排版', modality: 'doc', facet: '小红书 · 公众号',
+      id: 'sp_draft_2', title: '小红书 3:4 爆款呼吸感卡片皮肤', spaceId: 'sandbox', spaceName: '01_Quick_Drafts',
+      category: 'doc', catLabel: '小红书皮肤', modality: 'doc', modalityGroup: 'doc', verticalLibrary: 'xhs_skin', facet: '小红书 3:4',
       rights: '自有', size: '4 张 3:4 卡片', fileSize: '5.2 MB', ver: 'v1', versionCount: 1,
       driveSynced: true, driveSubfolder: '01_Quick_Drafts', img: 'assets/dawn.png',
       sha: 'aa11bb22cc33dd44ee55ff667788990011223344', updated: '1 小时前',
@@ -268,7 +438,7 @@ window.CS = window.CS || {};
     // --- 雨夜霓虹短片 & 山脊户外画册 ---
     {
       id: 'sp_rain_img1', title: '雨夜机能面料压胶微距定妆', spaceId: 'rain', spaceName: '雨夜霓虹短片',
-      category: 'image', catLabel: '图像', modality: 'image', facet: 'style:机能硬壳',
+      category: 'image', catLabel: '服装/风格', modality: 'image', modalityGroup: 'image', verticalLibrary: 'costume', facet: '机能硬壳',
       rights: '自有', size: '2048 × 1536', fileSize: '5.1 MB', ver: 'v2', versionCount: 2,
       driveSynced: true, driveSubfolder: 'Images', img: 'assets/fabric.png',
       sha: '7a55cf8812de3456ab789012c3d4e5f612345678', updated: '昨天 16:10',
@@ -278,7 +448,7 @@ window.CS = window.CS || {};
     },
     {
       id: 'sp_rain_c1', title: '深灰防风硬壳雨衣平铺素材', spaceId: 'rain', spaceName: '雨夜霓虹短片',
-      category: 'costume', catLabel: '服装', modality: 'image', facet: 'style:机能硬壳',
+      category: 'costume', catLabel: '服装/风格', modality: 'image', modalityGroup: 'image', verticalLibrary: 'costume', facet: '机能硬壳',
       rights: '已获许可', size: '1920 × 1440', fileSize: '2.9 MB', ver: 'v1', versionCount: 1,
       driveSynced: true, driveSubfolder: 'Images', img: 'assets/fabric.png',
       sha: '3f11ab9987cd6543ef210987a6b5c4d322110099', updated: '2 天前',
@@ -288,7 +458,7 @@ window.CS = window.CS || {};
     },
     {
       id: 'sp_rain_vid1', title: '雨夜街拍 30s 初剪短片（Descript 删气口版）', spaceId: 'rain', spaceName: '雨夜霓虹短片',
-      category: 'video', catLabel: '视频', modality: 'video', facet: '9:16 · 27.6s',
+      category: 'video', catLabel: '分镜片段', modality: 'video', modalityGroup: 'video', verticalLibrary: 'shot_clip', facet: '9:16 · 27.6s',
       rights: '自有', size: '1080 × 1920 · 30fps', fileSize: '36.8 MB', ver: 'v1', versionCount: 1,
       driveSynced: true, driveSubfolder: 'Videos', img: 'assets/light.png',
       sha: '5544332211ffeeddccbbaa998877665544332211', updated: '昨天 14:20',
@@ -298,7 +468,7 @@ window.CS = window.CS || {};
     },
     {
       id: 'sp_ridge_img1', title: '青松晨雾山脊长焦主视觉', spaceId: 'ridge', spaceName: '山脊户外画册',
-      category: 'image', catLabel: '图像', modality: 'image', facet: 'scene:山脊晨雾',
+      category: 'image', catLabel: '场景/图像', modality: 'image', modalityGroup: 'image', verticalLibrary: 'scene', facet: '山脊晨雾',
       rights: '自有', size: '2400 × 1600', fileSize: '7.4 MB', ver: 'v1', versionCount: 1,
       driveSynced: true, driveSubfolder: 'Images', img: 'assets/ridge.png',
       sha: '9b01fa6671cd2388ef910234a5b6c7d800998877', updated: '2 天前',
@@ -308,7 +478,7 @@ window.CS = window.CS || {};
     },
     {
       id: 'sp_ridge_doc1', title: '山脊户外 Q4 品牌画册提案 & 预算公式表', spaceId: 'ridge', spaceName: '山脊户外画册',
-      category: 'doc', catLabel: '文档与排版', modality: 'doc', facet: 'Word · PPT · Excel',
+      category: 'doc', catLabel: 'Excel 公式', modality: 'doc', modalityGroup: 'doc', verticalLibrary: 'excel_model', facet: '预算公式',
       rights: '自有', size: '3 种办公格式', fileSize: '9.1 MB', ver: 'v2', versionCount: 2,
       driveSynced: true, driveSubfolder: 'Docs_Publish', img: 'assets/ridge.png',
       sha: '77889900aabbccddeeff11223344556677889900', updated: '3 天前',
@@ -317,7 +487,7 @@ window.CS = window.CS || {};
         { key: 'xlsx', label: '预算公式表 (.xlsx)', ext: 'xlsx' },
         { key: 'docx', label: 'Word 方案书 (.docx)', ext: 'docx' },
       ],
-      lineage: { studio: '文档与排版', model: 'DocAST v1 → PptxGenJS + ExcelJS', prompt: '暖纸深松母版 + Q4 预算汇总公式表。', inputs: [{ id: 'sp_ridge_img1', role: '封面图', img: 'assets/ridge.png' }] },
+      lineage: { studio: '文档与排版', model: 'DocAST v1 → python-pptx + openpyxl', prompt: '暖纸深松母版 + Q4 预算汇总公式表。', inputs: [{ id: 'sp_ridge_img1', role: '封面图', img: 'assets/ridge.png' }] },
       usages: ['客户交付归档 #ch6'],
     },
   ];
@@ -543,6 +713,8 @@ requires_mcp: creator-studio (>=3.0)
     projects,
     tasks,
     spaceItems,
+    assetCollections,
+    verticalTaxonomy,
     assets: spaceItems, // seamless alias for any legacy lookup
     docAst,
     mcpTools,
@@ -596,7 +768,7 @@ requires_mcp: creator-studio (>=3.0)
       { time: '1 小时前', tool: 'Codex 文档多端排版助手', project: '山脊户外画册', op: 'READ resource studio://projects/ridge/spec' },
     ],
     driveConfig: {
-      callback: 'http://127.0.0.1:4391/api/google/callback',
+      callback: 'http://127.0.0.1:4390/api/v1/drive/oauth/callback',
       clientId: '482910384712-k9a7x2m1p4q8.apps.googleusercontent.com',
       configured: true,
       readerGoogleLogin: true,
