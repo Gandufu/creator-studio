@@ -73,10 +73,10 @@
 2. **顶栏全局上下文总线（`56px`）**：
    - 左：`侧栏折叠 + 上下文切换器 [⚡ 自由草稿箱 ⇄ 📁 具体项目] + Google Drive 同步树胶囊`
    - 右：`全局搜索 ⌘K + 异步任务气泡 + [🔌 MCP 状态] + [📦 资料空间抽屉] + 深浅主题切换`
-3. **四级定宽容器 + 专业画布主角**：
-   - `.page-wide`：`max-width: 1600px`（项目管理、资料空间、灵感与提示词）
-   - `.page-medium`：`max-width: 1160px`（MCP & Skills 中心、Google 云盘交付队列、全局配置）
-   - `.page-narrow`：`max-width: 840px`（账号、模型与引擎连接、数据核验、旧库迁移）
+3. **四级宽屏容器 + 专业画布主角（适配 1440 / 1920 / 2560 真实 Chrome 大屏）**：
+   - `.page-wide`：**`100%` 全宽流式（`max-width: none; margin: 0` + `auto-fill` 自适应网格）**（项目管理、资料空间含 238px 左侧特征树、灵感与提示词），严禁 2K/4K 屏居中漂浮产生左侧黑洞留白
+   - `.page-medium`：`max-width: 1160px; margin: 0`（贴左对齐：MCP & Skills 中心、Google 云盘交付队列、全局配置）
+   - `.page-narrow`：`max-width: 840px; margin: 0`（贴左对齐：账号、模型与引擎连接、数据核验、旧库迁移）
    - `.page-canvas`：`100%`（四大全视口创作台——画布绝对主角，AI 副驾驶与资料空间抽屉按需展开，禁止强制左侧钉死静态聊天条）
 4. **反模式与反 GPT「说明书 / 免责体」文案清零**（黑名单与正反例见 [06-anti-gpt-copy.md](.agents/rules/06-anti-gpt-copy.md)）：
    - 全站 **0 原生 `<details>` / `<summary>`**；
@@ -109,4 +109,4 @@
 任何 UI 或业务改动交付前必须通过 [04-delivery-qa.md](.agents/rules/04-delivery-qa.md) 与 [specs/03-implementation/acceptance-checklist.md](specs/03-implementation/acceptance-checklist.md)：
 1. `make check && make test` 全绿（静态扫描 `0 <details>`、`0 GPT 说明书/免责体黑名单命中`、无拉伸按钮、无双份上下文下拉框、控制台 `0 Error`）；
 2. 跨模块端到端联动实测（4 大场景存入资料空间 → 资料空间立即可见/在线多模态查看/多格式下载/推入场景复用 + MCP 选中态联动 + Google Drive 目录树联动）；
-3. **多视口双主题视觉巡检**：`1440×900` 桌面 + `390×844` 移动，Dark + Light 双主题实拍核验。
+3. **真实 Google Chrome 大屏多视口双主题视觉巡检**：`2560×1440`（2K 宽屏）+ `1920×1080`（FHD）+ `1440×900` + `390×844` 移动，Dark + Light 双主题实拍核验（禁止仅凭窄分屏内置浏览器验收）。

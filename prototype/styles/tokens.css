@@ -1,5 +1,6 @@
 /* Design Tokens v5.0 — Linear × Figma × Playbook × Frame Set (Dark Pro Default + Crisp Light) */
 :root {
+  color-scheme: light;
   --bg-canvas: #ffffff;
   --bg-app: #ffffff;
   --bg-sidebar: #f6f7fa;
@@ -68,6 +69,7 @@
 }
 
 [data-theme="dark"] {
+  color-scheme: dark;
   --bg-canvas: #0f1218;
   --bg-app: #141821;
   --bg-sidebar: #171b24;

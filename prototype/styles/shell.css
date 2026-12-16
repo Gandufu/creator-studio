@@ -270,9 +270,9 @@
 
 /* Main Stage & Container Widths */
 .stage { flex: 1; overflow-y: auto; overflow-x: hidden; background: var(--bg-canvas); position: relative; min-width: 0; max-width: 100%; }
-.page-wide { max-width: 1600px; margin: 0 auto; padding: 18px 28px 80px; position: relative; }
-.page-medium { max-width: 1160px; margin: 0 auto; padding: 20px 28px 80px; position: relative; }
-.page-narrow { max-width: 840px; margin: 0 auto; padding: 22px 28px 80px; position: relative; }
+.page-wide { width: 100%; max-width: none; margin: 0; padding: 18px 28px 96px; position: relative; }
+.page-medium { width: 100%; max-width: 1160px; margin: 0; padding: 20px 28px 96px; position: relative; }
+.page-narrow { width: 100%; max-width: 840px; margin: 0; padding: 22px 28px 96px; position: relative; }
 .page-canvas { height: calc(100vh - var(--topbar-h)); width: 100%; max-width: 100%; display: flex; flex-direction: column; overflow: hidden; position: relative; background: var(--bg-app); }
 
 /* Spec Overlay Annotations */

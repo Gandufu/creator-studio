@@ -231,7 +231,7 @@
 /* ===== 2. Module 01: Projects Cards + Linear × Frame.io Kanban ===== */
 .proj-card-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
   gap: 14px;
   margin-bottom: 20px;
 }
@@ -296,7 +296,7 @@
 /* ===== 3. Module 02: Playbook Asset Space & Multi-modal Inspector ===== */
 .space-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(256px, 1fr));
   gap: 14px;
 }
 .asset-v5-card {
@@ -334,7 +334,11 @@
   display: grid;
   place-items: center;
   backdrop-filter: blur(6px);
+  opacity: 0;
+  transition: opacity 0.14s ease;
 }
+.asset-v5-card:hover .asset-v5-chk,
+.asset-v5-card.selected .asset-v5-chk { opacity: 1; }
 .asset-v5-chk input { width: 14px; height: 14px; accent-color: var(--accent); cursor: pointer; }
 .ver-stack-pill {
   position: absolute;
@@ -779,6 +783,98 @@
 }
 .drive-tree-row:hover { border-color: var(--border-strong); }
 
+/* In-Page Collapsible Vertical Taxonomy & Multi-Facet Tree inside Asset Space */
+.space-layout-v5 {
+  display: grid;
+  grid-template-columns: 238px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.space-layout-v5.tree-collapsed {
+  grid-template-columns: minmax(0, 1fr);
+}
+.space-tree-pane {
+  position: sticky;
+  top: 12px;
+  max-height: calc(100vh - 88px);
+  overflow-y: auto;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-card);
+  background: var(--bg-app);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.tree-sec-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  letter-spacing: 0.02em;
+  padding: 2px 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.tree-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.tree-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  text-align: left;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+.tree-row:hover { background: var(--bg-hover); color: var(--text-primary); }
+.tree-row.active { background: var(--accent-soft); color: var(--accent); font-weight: 650; }
+.tree-row.sub { padding-left: 24px; font-size: 12px; }
+.tree-row-cnt { font-size: 11px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.tree-row.active .tree-row-cnt { color: var(--accent); }
+.tree-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 10px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  transition: transform 0.14s ease;
+}
+.tree-chevron.open { transform: rotate(90deg); }
+.tree-divider { height: 1px; background: var(--border-subtle); margin: 2px 0; }
+.tree-facet-group { display: flex; flex-direction: column; gap: 6px; padding: 2px 2px 6px; }
+.tree-facet-chips { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 4px; }
+.tree-facet-tag {
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  border: 1px solid var(--border-default);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  transition: all 0.12s ease;
+}
+.tree-facet-tag:hover { border-color: var(--border-strong); color: var(--text-primary); }
+.tree-facet-tag.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.space-main-pane { min-width: 0; display: flex; flex-direction: column; }
+.space-layout-v5:not(.tree-collapsed) .space-grid { grid-template-columns: repeat(auto-fill, minmax(252px, 1fr)); }
+@media (max-width: 1180px) {
+  .space-layout-v5 { grid-template-columns: 216px minmax(0, 1fr); gap: 12px; }
+}
+@media (max-width: 860px) {
+  .space-layout-v5 { grid-template-columns: 1fr; }
+  .space-tree-pane { position: static; max-height: 300px; }
+}
+
 /* Responsive guards (1049px split-pane & 390px mobile zero overlap) */
 @media (max-width: 1380px) {
   .ctx-switcher-path { display: none; }
@@ -799,7 +895,6 @@
   #specMenuBtn { display: none; }
   .kanban-board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .proj-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .space-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .img-studio-grid { grid-template-columns: 300px minmax(0, 1fr); }
   .doc-studio-grid { grid-template-columns: 330px minmax(0, 1fr); }
   .game3d-grid { grid-template-columns: 290px minmax(0, 1fr); }

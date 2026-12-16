@@ -78,9 +78,10 @@ window.CS = window.CS || {};
     { id: 't10', projId: 'ridge', title: '青松晨雾画册主封面定稿交付', stage: 'done', priority: 'low', studio: 'image', ver: 'v1', review: 'approved', notes: '不可变定稿，已云端备份', img: 'assets/ridge.png', assetId: 'sp_ridge_img1' },
   ];
 
-  // Unified 4-Modality Vertical Library Taxonomy & Dynamic Facet Dictionaries
+  // Unified 4-Modality Vertical Library Taxonomy & Multi-Group Facet Dictionaries (scales to 500+ tags cleanly in left tree)
   const verticalTaxonomy = {
     image: {
+      icon: '🖼️',
       label: '图像库',
       studioRoute: 'studio-image',
       studioLabel: '去图像合成',
@@ -91,14 +92,48 @@ window.CS = window.CS || {};
         { key: 'mannequin', label: '姿势' },
       ],
       libs: [
-        { key: 'all', label: '全部图像', facets: ['写实电影', '赛博机甲', '中国历代·唐', '逆光轮廓'] },
-        { key: 'portrait', label: '颜值 / 人像', facets: ['正脸参考', '造型氛围', '长发', '短发', '逆光轮廓'] },
-        { key: 'costume', label: '服装 / 风格', facets: ['中国历代·唐', '赛博机甲', '机能硬壳', '写实', '二次元'] },
-        { key: 'pose', label: '姿势 / 白模', facets: ['全身标准', 'T-Pose标准', '低角度跨步', '坐姿', '深度通道'] },
-        { key: 'scene', label: '场景 / 光影', facets: ['雨夜霓虹', '山脊晨雾', '棚拍暖光'] },
+        {
+          key: 'all', label: '全部图像',
+          facetGroups: [
+            { key: 'theme', label: '高频主题', items: ['中国历代·唐', '赛博机甲', '机能硬壳', '雨夜霓虹', '山脊晨雾', '逆光轮廓', 'T-Pose标准', '写实'] },
+          ],
+        },
+        {
+          key: 'portrait', label: '颜值 / 人像',
+          facetGroups: [
+            { key: 'type', label: '人像类型', items: ['正脸参考', '造型氛围', '逆光轮廓'] },
+            { key: 'hair_len', label: '发长', items: ['短发', '中发', '中长发', '长发'] },
+            { key: 'hairstyle', label: '细分发型 (10)', items: ['层次波波头', '狼尾头', '韩式轻羽剪', '空气刘海', '一刀切直发', '螺旋卷烫', '法式手刷染', '蝴蝶剪', '挽耳短发', '自然微卷'] },
+          ],
+        },
+        {
+          key: 'costume', label: '服装 / 风格',
+          facetGroups: [
+            { key: 'style', label: '画风', items: ['写实', '二次元'] },
+            { key: 'category', label: '朝代与主题 (12)', items: ['中国历代', '赛博机甲', '机能硬壳', '通勤职场', '洛丽塔', '和服', '奇幻', '礼服派对', '校园制服', '运动户外', '偶像舞台', '居家睡衣'] },
+            { key: 'garment', label: '朝代与单品细节 (12)', items: ['中国历代·唐', '汉', '魏晋', '宋', '明', '清', '民国', '婚服', '织金刺绣', '防风硬壳', '百褶裙', '皮质夹克'] },
+            { key: 'color', label: '色系', items: ['炭黑', '绯红', '鎏金', '象牙白', '藏青', '松绿'] },
+          ],
+        },
+        {
+          key: 'pose', label: '姿势 / 白模',
+          facetGroups: [
+            { key: 'body', label: '取景', items: ['全身标准', '上半身单人', '双人互动'] },
+            { key: 'action', label: '动作 (8)', items: ['T-Pose标准', '低角度跨步', '站姿', '坐姿', '蹲姿', '跪立', '侧坐', '后仰'] },
+            { key: 'channel', label: '可用通道', items: ['参考图', '素体白模', '深度通道'] },
+          ],
+        },
+        {
+          key: 'scene', label: '场景 / 光影',
+          facetGroups: [
+            { key: 'env', label: '环境', items: ['雨夜霓虹', '山脊晨雾', '棚拍暖光', '古风建筑', '科幻室内'] },
+            { key: 'lens', label: '景别与光位', items: ['35mm 宽银幕', '135mm 长焦', '逆光轮廓', '柔和漫射'] },
+          ],
+        },
       ],
     },
     video: {
+      icon: '🎬',
       label: '视频库',
       studioRoute: 'studio-video',
       studioLabel: '去视频生成/NLE',
@@ -109,14 +144,41 @@ window.CS = window.CS || {};
         { key: 'bgm', label: 'BGM' },
       ],
       libs: [
-        { key: 'all', label: '全部视频', facets: ['16:9', '9:16', '缓慢推镜', '原生音频', '120 BPM'] },
-        { key: 'camera_motion', label: '运镜参考', facets: ['缓慢推镜', '低机位跟拍', '360°环绕', '手持电影感'] },
-        { key: 'shot_clip', label: '分镜片段', facets: ['9:16 · 30s', '9:16 · 27.6s', '雨夜定场', '微距转场'] },
-        { key: 'bgm_sfx', label: 'BGM / 音效', facets: ['120 BPM', '赛博电子', '雨夜环境音'] },
-        { key: 'subtitle_style', label: '字幕 / 花字', facets: ['抖音爆款', '电影白字'] },
+        {
+          key: 'all', label: '全部视频',
+          facetGroups: [
+            { key: 'cam', label: '运镜与格式', items: ['缓慢推镜', '低机位跟拍', '360°环绕', '手持电影感', '9:16 · 30s', '16:9', '原生音频', '120 BPM'] },
+          ],
+        },
+        {
+          key: 'camera_motion', label: '运镜参考',
+          facetGroups: [
+            { key: 'move', label: '运镜类型', items: ['缓慢推镜', '低机位跟拍', '360°环绕', '拉远定场', '手持电影感', '固定微动'] },
+            { key: 'ratio', label: '画幅', items: ['16:9', '9:16', '1:1'] },
+          ],
+        },
+        {
+          key: 'shot_clip', label: '分镜片段',
+          facetGroups: [
+            { key: 'shot', label: '镜别与时长', items: ['9:16 · 30s', '9:16 · 27.6s', '雨夜定场', '微距转场', '原生音频'] },
+          ],
+        },
+        {
+          key: 'bgm_sfx', label: 'BGM / 音效',
+          facetGroups: [
+            { key: 'audio', label: '节奏与风格', items: ['120 BPM', '赛博电子', '国风弦乐', '雨夜环境音'] },
+          ],
+        },
+        {
+          key: 'subtitle_style', label: '字幕 / 花字',
+          facetGroups: [
+            { key: 'sub', label: '预设样式', items: ['抖音爆款', '电影白字', '极简底框'] },
+          ],
+        },
       ],
     },
     doc: {
+      icon: '📑',
       label: '文档母版库',
       studioRoute: 'studio-doc',
       studioLabel: '去文档与排版',
@@ -126,15 +188,42 @@ window.CS = window.CS || {};
         { key: 'table', label: '公式表' },
       ],
       libs: [
-        { key: 'all', label: '全部文档', facets: ['发布会', '小红书 3:4', '公众号内联', '预算公式'] },
-        { key: 'ppt_master', label: 'PPT 母版', facets: ['专业深蓝', '暖纸深松', '发布会', 'BP 提案'] },
-        { key: 'xhs_skin', label: '小红书皮肤', facets: ['小红书 3:4', '暗黑科技', '极简留白'] },
-        { key: 'wechat_block', label: '公众号组件', facets: ['公众号内联', '对比卡片', '数据摘要'] },
-        { key: 'excel_model', label: 'Excel 公式模型', facets: ['预算公式', '投放 ROI'] },
+        {
+          key: 'all', label: '全部文档',
+          facetGroups: [
+            { key: 'doc_scene', label: '场景与格式', items: ['发布会', '小红书 3:4', '公众号内联', '预算公式', '专业深蓝', '暖纸深松'] },
+          ],
+        },
+        {
+          key: 'ppt_master', label: 'PPT 母版',
+          facetGroups: [
+            { key: 'scene', label: '业务场景', items: ['发布会', '项目复盘', '商业 BP', '季度汇报'] },
+            { key: 'theme', label: '品牌皮肤', items: ['专业深蓝', '极简纯白', '暖纸深松', '赛博暗金'] },
+          ],
+        },
+        {
+          key: 'xhs_skin', label: '小红书皮肤',
+          facetGroups: [
+            { key: 'xhs', label: '卡片风格', items: ['小红书 3:4', '暗黑科技', '极简留白', '杂志封面'] },
+          ],
+        },
+        {
+          key: 'wechat_block', label: '公众号组件',
+          facetGroups: [
+            { key: 'wc', label: '组件类型', items: ['公众号内联', '标题栏', 'KPI 指标卡', '对比卡片'] },
+          ],
+        },
+        {
+          key: 'excel_model', label: 'Excel 公式模型',
+          facetGroups: [
+            { key: 'xl', label: '模型类型', items: ['预算公式', '投放 ROI', '排期甘特'] },
+          ],
+        },
       ],
     },
     game3d: {
-      label: '游戏 3D / VFX 库',
+      icon: '🧊',
+      label: '游戏 3D / VFX',
       studioRoute: 'studio-game3d',
       studioLabel: '去游戏 3D/VFX',
       dockSlots: [
@@ -143,11 +232,37 @@ window.CS = window.CS || {};
         { key: 'vfx', label: 'VFX 叠加' },
       ],
       libs: [
-        { key: 'all', label: '全部游戏资产', facets: ['18k Quads', '4K PBR', 'Unity Humanoid', '4×4 Alpha'] },
-        { key: 'mesh_character', label: '角色 / 道具模型', facets: ['18k Quads', 'Unity Humanoid', 'UE5 Mannequin'] },
-        { key: 'pbr_material', label: 'PBR 材质球', facets: ['4K PBR', '金属压胶', '织物刺绣'] },
-        { key: 'vfx_fx', label: 'VFX 特效 / Shader', facets: ['4×4 Alpha', 'URP HLSL', '刀光斩击'] },
-        { key: 'pixel_tileset', label: '2D 像素 / 瓦片', facets: ['64px · 8向', 'Wang Tileset'] },
+        {
+          key: 'all', label: '全部游戏资产',
+          facetGroups: [
+            { key: 'game_spec', label: '核心规格', items: ['Unity Humanoid', 'UE5 Mannequin', '18k Quads', '4K PBR', '4×4 Alpha', '64px · 8向'] },
+          ],
+        },
+        {
+          key: 'mesh_character', label: '角色 / 道具模型',
+          facetGroups: [
+            { key: 'rig', label: '骨骼标准', items: ['Unity Humanoid', 'UE5 Mannequin', 'Godot Humanoid'] },
+            { key: 'poly', label: '四边面预算', items: ['5k–10k', '18k Quads', '30k–50k'] },
+          ],
+        },
+        {
+          key: 'pbr_material', label: 'PBR 材质球',
+          facetGroups: [
+            { key: 'pbr', label: '材质与精度', items: ['4K PBR', '2K PBR', '金属压胶', '织物刺绣'] },
+          ],
+        },
+        {
+          key: 'vfx_fx', label: 'VFX 特效 / Shader',
+          facetGroups: [
+            { key: 'vfx', label: '序列帧与引擎', items: ['4×4 Alpha', '8×8 Alpha', 'URP HLSL', 'UE5 Material', '刀光斩击'] },
+          ],
+        },
+        {
+          key: 'pixel_tileset', label: '2D 像素 / 瓦片',
+          facetGroups: [
+            { key: 'px', label: '规格', items: ['32px · 4向', '64px · 8向', 'Wang Tileset'] },
+          ],
+        },
       ],
     },
   };
@@ -234,6 +349,7 @@ window.CS = window.CS || {};
     {
       id: 'sp_global_tang1', title: '盛唐织金齐胸襦裙 · 汉服穿搭参考', spaceId: 'global', spaceName: '00_Global_Assets',
       category: 'costume', catLabel: '服装/风格', modality: 'image', modalityGroup: 'image', verticalLibrary: 'costume', facet: '中国历代·唐',
+      facets: ['写实', '中国历代', '中国历代·唐', '织金刺绣', '绯红', '鎏金'],
       rights: '开源参考', size: '1920 × 2560', fileSize: '3.6 MB', ver: 'v1', versionCount: 1,
       driveSynced: true, driveSubfolder: '00_Global_Assets', img: 'assets/dawn.png',
       sha: '5a71cc8920fe11223344556677889900aabbccdd', updated: '今天 10:15',
@@ -319,6 +435,7 @@ window.CS = window.CS || {};
     {
       id: 'sp_valk_c1', title: '碳纤维压胶机能战甲外套 · 平铺图', spaceId: 'valkyrie', spaceName: '赛博女武神新游宣发',
       category: 'costume', catLabel: '服装/风格', modality: 'image', modalityGroup: 'image', verticalLibrary: 'costume', facet: '赛博机甲',
+      facets: ['写实', '赛博机甲', '机能硬壳', '防风硬壳', '炭黑'],
       rights: '已获许可', size: '1920 × 1440', fileSize: '3.4 MB', ver: 'v2', versionCount: 2,
       driveSynced: true, driveSubfolder: 'Images', img: 'assets/fabric.png',
       sha: '2a14c70e98bd3145f6012a99c4e7b81209876543', updated: '25 分钟前',

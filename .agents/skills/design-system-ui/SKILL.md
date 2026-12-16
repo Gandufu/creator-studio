@@ -13,10 +13,10 @@ description: 按 Linear × Figma × Playbook × Frame Set 视觉与交互基准�
 
 ## 强制设计检查清单（写代码前逐条对照）
 
-1. **四级容器定宽（v5.0 统一数值）**：
-   - 画廊/看板/列表页 → `.page-wide`（`max-width: 1600px`）
-   - 含队列/列表的治理页（MCP & Skills、Google 云盘、全局配置）→ `.page-medium`（`max-width: 1160px`）
-   - 单列表单/连接/迁移页（原工作台资料、模型连接、账号、字典、数据核验）→ `.page-narrow`（`max-width: 840px`）
+1. **四级宽屏容器规范（v5.0 统一数值，适配 1440 / 1920 / 2560 真实 Chrome 大屏）**：
+   - 画廊/看板/列表页 → `.page-wide`（**`100%` 全宽流式 `max-width: none; margin: 0`** + `repeat(auto-fill, minmax(252px, 1fr))` 网格，**严禁 `margin: 0 auto` 在 2K/4K 屏产生侧栏右侧黑洞留白**）
+   - 含队列/列表的治理页（MCP & Skills、Google 云盘、全局配置）→ `.page-medium`（`max-width: 1160px; margin: 0` 贴左对齐）
+   - 单列表单/连接/迁移页（原工作台资料、模型连接、账号、字典、数据核验）→ `.page-narrow`（`max-width: 840px; margin: 0` 贴左对齐）
    - 四大自由创作台 → `.page-canvas`（`100%`，占满 `calc(100vh - 56px)`，画布占绝对主角，右侧 `420px` 资料空间抽屉与 AI 副驾驶按需展开）
 2. **外壳与控件密度铁律**：
    - 左侧平行导航展开 `224px` / 折叠 `64px`（0 折叠树）；顶栏固定 `56px`（左上下文切换器 + Drive 胶囊；右 `⌘K` + 任务气泡 + MCP 状态 + 资料空间抽屉 + 双主题切换）。

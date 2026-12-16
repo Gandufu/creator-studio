@@ -597,11 +597,18 @@ window.CS.openCollectionPackModal = function openCollectionPackModal(colId) {
 };
 
 /* =========================================================================
-   Module 02: Unified Asset Space × 4-Modality Vertical Libraries & Packs
+   Module 02: Unified Asset Space × Collapsible 238px Vertical Taxonomy & Multi-Facet Tree
    ========================================================================= */
+function getItemAllFacets(item) {
+  const arr = Array.isArray(item.facets) ? item.facets.slice() : [];
+  if (item.facet && !arr.includes(item.facet)) arr.push(item.facet);
+  return arr;
+}
+
 window.CS.views.getFilteredSpaceItems = function getFilteredSpaceItems() {
   const { DATA, state, getActiveSpaceMeta } = window.CS;
   const sp = getActiveSpaceMeta();
+  const selFacets = Array.from(state.spaceSelectedFacets || []);
   return DATA.spaceItems.filter((item) => {
     const mGroup = item.modalityGroup || (item.modality === 'video' ? 'video' : item.modality === 'doc' ? 'doc' : item.modality === 'model3d' || item.modality === 'vfx' ? 'game3d' : 'image');
     if (state.spaceScope === 'sandbox' && item.spaceId !== 'sandbox') return false;
@@ -609,11 +616,15 @@ window.CS.views.getFilteredSpaceItems = function getFilteredSpaceItems() {
     if (state.spaceScope === 'current' && item.spaceId !== sp.id) return false;
     if (state.spaceModality !== '全部' && mGroup !== state.spaceModality) return false;
     if (state.spaceModality !== '全部' && state.spaceVerticalLib !== 'all' && item.verticalLibrary !== state.spaceVerticalLib) return false;
-    if (state.spaceFacet !== '全部' && item.facet !== state.spaceFacet) return false;
+    if (selFacets.length) {
+      const fList = getItemAllFacets(item);
+      const hit = selFacets.some((sf) => fList.includes(sf) || (item.title || '').includes(sf) || (item.size || '').includes(sf));
+      if (!hit) return false;
+    }
     if (state.spaceRightsFilter.length && !state.spaceRightsFilter.includes(item.rights)) return false;
     if (state.spaceQuery) {
       const q = state.spaceQuery.toLowerCase();
-      if (!item.title.toLowerCase().includes(q) && !item.spaceName.toLowerCase().includes(q) && !item.catLabel.toLowerCase().includes(q) && !(item.facet || '').toLowerCase().includes(q)) return false;
+      if (!item.title.toLowerCase().includes(q) && !item.spaceName.toLowerCase().includes(q) && !item.catLabel.toLowerCase().includes(q) && !getItemAllFacets(item).join(' ').toLowerCase().includes(q)) return false;
     }
     return true;
   });
@@ -622,13 +633,17 @@ window.CS.views.getFilteredSpaceItems = function getFilteredSpaceItems() {
 window.CS.views.getFilteredCollections = function getFilteredCollections() {
   const { DATA, state, getActiveSpaceMeta } = window.CS;
   const sp = getActiveSpaceMeta();
+  const selFacets = Array.from(state.spaceSelectedFacets || []);
   return (DATA.assetCollections || []).filter((col) => {
     if (state.spaceScope === 'sandbox' && col.spaceId !== 'sandbox') return false;
     if (state.spaceScope === 'global' && col.spaceId !== 'global') return false;
     if (state.spaceScope === 'current' && col.spaceId !== sp.id) return false;
     if (state.spaceModality !== '全部' && col.modalityGroup !== state.spaceModality) return false;
     if (state.spaceModality !== '全部' && state.spaceVerticalLib !== 'all' && col.verticalLibrary !== state.spaceVerticalLib) return false;
-    if (state.spaceFacet !== '全部' && col.facet !== state.spaceFacet && !col.traits.includes(state.spaceFacet)) return false;
+    if (selFacets.length) {
+      const hit = selFacets.some((sf) => col.facet === sf || (col.traits || []).some((t) => t.includes(sf) || sf.includes(t)));
+      if (!hit) return false;
+    }
     if (state.spaceRightsFilter.length && !state.spaceRightsFilter.includes(col.rights)) return false;
     if (state.spaceQuery) {
       const q = state.spaceQuery.toLowerCase();
@@ -650,18 +665,140 @@ window.CS.views.renderAssetSpace = function renderAssetSpace() {
   const collections = window.CS.views.getFilteredCollections();
   const showPacks = state.spaceShowKind !== 'items' ? collections : [];
   const showItems = state.spaceShowKind !== 'packs' ? pg.items : [];
+  const selFacets = Array.from(state.spaceSelectedFacets || []);
+  const treeQ = (state.spaceTreeQuery || '').trim().toLowerCase();
 
-  const modalities = [
-    ['全部', '全部模态'],
-    ['image', '🖼️ 图像库'],
-    ['video', '🎬 视频库'],
-    ['doc', '📑 文档母版'],
-    ['game3d', '🧊 游戏 3D/VFX'],
-  ];
+  const taxOrder = ['image', 'video', 'doc', 'game3d'];
+  const countByMod = (mod) => DATA.spaceItems.filter((x) => (x.modalityGroup || 'image') === mod).length;
+  const countByLib = (mod, libKey) => DATA.spaceItems.filter((x) => (x.modalityGroup || 'image') === mod && x.verticalLibrary === libKey).length;
 
-  const activeTax = state.spaceModality !== '全部' ? DATA.verticalTaxonomy[state.spaceModality] : null;
-  const activeLibObj = activeTax ? (activeTax.libs.find((l) => l.key === state.spaceVerticalLib) || activeTax.libs[0]) : null;
-  const activeFacets = activeLibObj ? activeLibObj.facets : [];
+  // Resolve dynamic facet groups for active modality + vertical library
+  let activeFacetGroups = [];
+  let activeFacetTitle = '高频跨模态特征';
+  if (state.spaceModality !== '全部' && DATA.verticalTaxonomy[state.spaceModality]) {
+    const tax = DATA.verticalTaxonomy[state.spaceModality];
+    const libObj = tax.libs.find((l) => l.key === state.spaceVerticalLib) || tax.libs[0];
+    activeFacetGroups = libObj.facetGroups || [];
+    activeFacetTitle = `${tax.label} · ${libObj.label}`;
+  } else {
+    activeFacetGroups = [
+      { key: 'global_img', label: '图像高频特征', items: ['中国历代·唐', '赛博机甲', '机能硬壳', '逆光轮廓', 'T-Pose标准', '写实'] },
+      { key: 'global_other', label: '视频 / 文档 / 3D', items: ['缓慢推镜', '发布会', '小红书 3:4', 'Unity Humanoid', '4K PBR', '4×4 Alpha'] },
+    ];
+  }
+
+  // If user searches inside the tree, surface matching facets across ALL libraries so 500+ tags stay 1-second reachable!
+  let renderedFacetGroups = activeFacetGroups;
+  if (treeQ) {
+    const matchedGroups = [];
+    taxOrder.forEach((mKey) => {
+      const tax = DATA.verticalTaxonomy[mKey];
+      tax.libs.forEach((lib) => {
+        if (lib.key === 'all') return;
+        (lib.facetGroups || []).forEach((grp) => {
+          const hits = grp.items.filter((it) => it.toLowerCase().includes(treeQ) || grp.label.toLowerCase().includes(treeQ) || lib.label.toLowerCase().includes(treeQ));
+          if (hits.length) matchedGroups.push({ key: `${mKey}_${lib.key}_${grp.key}`, label: `${tax.icon} ${lib.label} · ${grp.label}`, items: hits });
+        });
+      });
+    });
+    renderedFacetGroups = matchedGroups;
+  }
+
+  const treePaneHtml = state.spaceTreeOpen ? `
+    <aside class="space-tree-pane" aria-label="资料空间目录与特征树">
+      <div class="search-wrap" style="width:100%;">
+        ${ICONS.search}
+        <input class="input" id="spaceTreeSearchInput" style="height:30px;font-size:12px;" placeholder="过滤分类或特征…" value="${state.spaceTreeQuery || ''}">
+      </div>
+
+      <!-- A. Space Scope -->
+      <div>
+        <div class="tree-sec-label"><span>空间归属</span></div>
+        <div class="tree-list">
+          ${[
+            ['all', '全部资料', DATA.spaceItems.length + (DATA.assetCollections || []).length],
+            ['current', sp.isSandbox ? '⚡ 当前草稿箱' : `📁 ${sp.name}`, DATA.spaceItems.filter((x) => x.spaceId === sp.id).length],
+            ['sandbox', '⚡ 自由草稿箱', DATA.spaceItems.filter((x) => x.spaceId === 'sandbox').length],
+            ['global', '🌐 全局公共库', DATA.spaceItems.filter((x) => x.spaceId === 'global').length],
+          ].map(([k, lbl, cnt]) => `
+            <button class="tree-row ${state.spaceScope === k ? 'active' : ''}" data-sscope="${k}">
+              <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${lbl}</span>
+              <span class="tree-row-cnt">${cnt}</span>
+            </button>`).join('')}
+        </div>
+      </div>
+
+      <div class="tree-divider"></div>
+
+      <!-- B. 4-Modality Vertical Libraries Directory Tree (Custom Chevron) -->
+      <div>
+        <div class="tree-sec-label">
+          <span>垂直分库目录</span>
+          ${state.spaceModality !== '全部' ? `<button class="link-quiet" style="font-size:11px;" data-smod="全部">全部</button>` : ''}
+        </div>
+        <div class="tree-list">
+          <button class="tree-row ${state.spaceModality === '全部' ? 'active' : ''}" data-smod="全部">
+            <span>📦 全部模态资产</span>
+            <span class="tree-row-cnt">${DATA.spaceItems.length}</span>
+          </button>
+          ${taxOrder.map((mKey) => {
+            const tax = DATA.verticalTaxonomy[mKey];
+            const isOpen = Boolean(state.spaceTreeExpandedMods[mKey]);
+            const isModActive = state.spaceModality === mKey && state.spaceVerticalLib === 'all';
+            const subLibs = tax.libs.filter((l) => l.key !== 'all');
+            return `
+              <div style="display:flex;align-items:center;">
+                <button class="tree-chevron ${isOpen ? 'open' : ''}" data-tree-toggle-mod="${mKey}" aria-label="展开或收起${tax.label}">▸</button>
+                <button class="tree-row ${isModActive ? 'active' : ''}" style="flex:1;padding-left:4px;" data-smod="${mKey}">
+                  <span>${tax.icon} ${tax.label}</span>
+                  <span class="tree-row-cnt">${countByMod(mKey)}</span>
+                </button>
+              </div>
+              ${isOpen ? subLibs.map((lib) => {
+                const isLibActive = state.spaceModality === mKey && state.spaceVerticalLib === lib.key;
+                return `<button class="tree-row sub ${isLibActive ? 'active' : ''}" data-tree-lib="${mKey}:${lib.key}">
+                  <span>${lib.label}</span>
+                  <span class="tree-row-cnt">${countByLib(mKey, lib.key)}</span>
+                </button>`;
+              }).join('') : ''}`;
+          }).join('')}
+        </div>
+      </div>
+
+      <div class="tree-divider"></div>
+
+      <!-- C. Multi-Facet Dynamic Filter Groups (Collapsible >6 items + Multi-select) -->
+      <div>
+        <div class="tree-sec-label">
+          <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${treeQ ? `搜索命中 (${renderedFacetGroups.length} 组)` : `特征 · ${activeFacetTitle}`}</span>
+          ${selFacets.length ? `<button class="link-quiet" style="font-size:11px;flex-shrink:0;" id="treeClearFacetsBtn">清空 (${selFacets.length})</button>` : ''}
+        </div>
+        ${renderedFacetGroups.length ? renderedFacetGroups.map((grp) => {
+          const gKey = `${state.spaceModality}_${state.spaceVerticalLib}_${grp.key}`;
+          const expanded = Boolean(state.spaceFacetExpandedGroups[gKey]) || Boolean(treeQ);
+          const visibleItems = expanded ? grp.items : grp.items.slice(0, 6);
+          const remain = grp.items.length - visibleItems.length;
+          return `<div class="tree-facet-group">
+            <div style="font-size:11px;font-weight:600;color:var(--text-muted);padding:0 4px;">${grp.label}</div>
+            <div class="tree-facet-chips">
+              ${visibleItems.map((tag) => `<button class="tree-facet-tag ${state.spaceSelectedFacets.has(tag) ? 'active' : ''}" data-toggle-facet="${tag}">${tag}</button>`).join('')}
+            </div>
+            ${remain > 0 ? `<button class="link-muted" style="font-size:11px;text-align:left;padding:0 4px;" data-expand-fgrp="${gKey}">+ 展开其余 ${remain} 项</button>`
+              : (grp.items.length > 6 && !treeQ ? `<button class="link-muted" style="font-size:11px;text-align:left;padding:0 4px;" data-expand-fgrp="${gKey}">收起</button>` : '')}
+          </div>`;
+        }).join('') : `<div class="muted" style="font-size:11.5px;padding:6px 6px;">未匹配到“${state.spaceTreeQuery}”</div>`}
+      </div>
+
+      <div class="tree-divider"></div>
+
+      <!-- D. Rights Status Multi-Select -->
+      <div>
+        <div class="tree-sec-label"><span>版权状态</span></div>
+        <div style="display:flex;flex-direction:column;gap:2px;padding:0 4px;">
+          ${['自有', '已获许可', '开源参考', '待核对'].map((r) => `<label class="check-row" style="padding:3px 4px;font-size:12px;"><input type="checkbox" data-srights="${r}" ${state.spaceRightsFilter.includes(r) ? 'checked' : ''}><span>${r}</span></label>`).join('')}
+        </div>
+      </div>
+    </aside>` : '';
 
   const renderCardVisual = (item) => {
     if (item.modality === 'doc') {
@@ -702,10 +839,25 @@ window.CS.views.renderAssetSpace = function renderAssetSpace() {
     return `<img src="${item.img}" alt="${item.title}">`;
   };
 
-  const packCardsHtml = showPacks.map((col) => `
+  const packCardsHtml = showPacks.map((col) => {
+    const packVisual = col.modalityGroup === 'doc'
+      ? `<div style="width:100%;height:100%;background:linear-gradient(155deg,#182442,#0f1526);padding:34px 12px 30px;display:flex;flex-direction:column;justify-content:space-between;color:#eef1f8;">
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span style="width:18px;height:18px;border-radius:5px;background:#2857eb;"></span>
+            <span style="width:18px;height:18px;border-radius:5px;background:#6d94ff;"></span>
+            <span style="width:18px;height:18px;border-radius:5px;background:#fbbf24;"></span>
+            <span style="width:18px;height:18px;border-radius:5px;background:#4ade80;"></span>
+            <span style="font-size:10.5px;color:#93c5fd;font-family:var(--font-mono);margin-left:auto;">Brand Kit</span>
+          </div>
+          <div style="display:flex;gap:4px;flex-wrap:wrap;">
+            ${['DOCX', 'PPTX 16:9', 'XLSX 公式', '公众号', '小红书 3:4', 'HTML'].map((t) => `<span style="padding:2px 6px;border-radius:4px;background:rgba(109,148,255,0.22);color:#c7d9ff;font-size:9.5px;font-family:var(--font-mono);">${t}</span>`).join('')}
+          </div>
+        </div>`
+      : `<img src="${col.coverImg}" alt="${col.title}">`;
+    return `
     <article class="asset-v5-card" data-open-pack="${col.id}" style="border-color:var(--accent);box-shadow:0 0 0 1px rgba(109,148,255,0.18);">
       <div class="asset-v5-thumb">
-        <img src="${col.coverImg}" alt="${col.title}">
+        ${packVisual}
         <span class="ver-stack-pill" style="background:rgba(40,87,235,0.92);color:#fff;">📦 ${col.kindLabel} · ${col.itemCount} 项</span>
         <span class="drive-sync-tag"><span style="width:6px;height:6px;border-radius:99px;background:#4ade80;"></span>${col.facet}</span>
       </div>
@@ -722,7 +874,8 @@ window.CS.views.renderAssetSpace = function renderAssetSpace() {
         <button class="btn btn-secondary btn-sm" style="height:26px;font-size:11.5px;" data-open-pack="${col.id}">浏览套包 (${col.itemCount})</button>
         <button class="btn btn-soft btn-sm" style="height:26px;font-size:11.5px;" data-pack-quick-dock="${col.id}">+ 进配方</button>
       </div>
-    </article>`).join('');
+    </article>`;
+  }).join('');
 
   const cardsHtml = state.spaceView === 'grid'
     ? `<div class="space-grid">
@@ -791,7 +944,10 @@ window.CS.views.renderAssetSpace = function renderAssetSpace() {
         </tbody>
       </table></div>`;
 
-  // Context-Aware Zero-Footprint Floating Recipe Dock (mutually exclusive with Bulk Selection Bar)
+  // Active filter summary chips (0 footprint when nothing selected)
+  const hasActiveFilters = selFacets.length > 0 || state.spaceRightsFilter.length > 0 || state.spaceModality !== '全部';
+
+  // Context-Aware Zero-Footprint Floating Recipe Dock
   const dockMod = state.spaceModality !== '全部'
     ? state.spaceModality
     : (['image', 'video', 'doc', 'game3d'].find((m) => Object.keys(state.recipeDock[m] || {}).length > 0) || null);
@@ -799,73 +955,59 @@ window.CS.views.renderAssetSpace = function renderAssetSpace() {
   const dockTax = dockMod ? DATA.verticalTaxonomy[dockMod] : null;
   const showRecipeDock = dockEntries.length > 0 && state.selectedAssets.size === 0 && dockTax;
 
-  return `<div class="page-wide" style="${showRecipeDock ? 'padding-bottom:76px;' : ''}">
-    <div class="page-head">
-      <div>
+  return `<div class="page-wide" style="${showRecipeDock ? 'padding-bottom:112px;' : ''}">
+    <div class="page-head" style="margin-bottom:14px;">
+      <div style="display:flex;align-items:center;gap:10px;">
         <h1 class="page-title">资料空间</h1>
+        <span class="badge">${showPacks.length} 套包 · ${pg.total} 资产</span>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:nowrap;">
-        <button class="btn btn-secondary btn-sm" id="spaceDriveTreeBtn">🌲 Drive 目录树</button>
+        ${state.spaceModality === 'image' ? `<button class="btn btn-secondary btn-sm" id="spaceXRefImportBtn">从 X 抓图入库</button>` : ''}
+        <button class="btn btn-secondary btn-sm" id="spaceDriveTreeBtn">🌲 Drive 树</button>
         <button class="btn btn-secondary btn-sm" id="spaceZipAllBtn">📦 打包下载</button>
         <button class="btn btn-primary btn-sm" id="spaceImportBtn">+ 导入</button>
       </div>
     </div>
 
-    <!-- Layer 1: Space Scope Tabs -->
-    <div class="tabs" style="margin-bottom:10px;">
-      <button class="tab ${state.spaceScope === 'all' ? 'active' : ''}" data-sscope="all">全部资料 <span class="tab-cnt">${DATA.spaceItems.length + (DATA.assetCollections || []).length}</span></button>
-      <button class="tab ${state.spaceScope === 'current' ? 'active' : ''}" data-sscope="current">${sp.isSandbox ? '⚡ 当前草稿箱' : `📁 ${sp.name}`} <span class="tab-cnt">${DATA.spaceItems.filter((x) => x.spaceId === sp.id).length}</span></button>
-      <button class="tab ${state.spaceScope === 'sandbox' ? 'active' : ''}" data-sscope="sandbox">⚡ 自由草稿箱 <span class="tab-cnt">${DATA.spaceItems.filter((x) => x.spaceId === 'sandbox').length}</span></button>
-      <button class="tab ${state.spaceScope === 'global' ? 'active' : ''}" data-sscope="global">🌐 全局复用库 <span class="tab-cnt">${DATA.spaceItems.filter((x) => x.spaceId === 'global').length}</span></button>
-    </div>
+    <div class="space-layout-v5 ${state.spaceTreeOpen ? '' : 'tree-collapsed'}">
+      ${treePaneHtml}
 
-    <!-- Layer 2: Modality & Search Toolbar (Zero clipping on narrow & wide viewports) -->
-    <div class="toolbar" style="flex-wrap:wrap;row-gap:8px;">
-      <div class="toolbar-left" style="flex-wrap:wrap;overflow:visible;">
-        <div class="search-wrap" style="min-width:190px;max-width:230px;flex:0 1 220px;">
-          ${ICONS.search}
-          <input class="input" id="spaceSearchInput" placeholder="搜索资产、套包或特征…" value="${state.spaceQuery}">
-        </div>
-        ${modalities.map(([k, lbl]) => `<button class="chip ${state.spaceModality === k ? 'active' : ''}" style="white-space:nowrap;flex-shrink:0;" data-smod="${k}">${lbl}</button>`).join('')}
-      </div>
-      <div class="toolbar-right">
-        <div class="seg">
-          <button class="${state.spaceShowKind === 'all' ? 'active' : ''}" data-skind="all">全部</button>
-          <button class="${state.spaceShowKind === 'packs' ? 'active' : ''}" data-skind="packs">套包 (${collections.length})</button>
-          <button class="${state.spaceShowKind === 'items' ? 'active' : ''}" data-skind="items">单件</button>
-        </div>
-        <div class="menu-wrap">
-          <button class="btn btn-secondary btn-sm" id="spaceRightsBtn">${ICONS.filter} 版权${state.spaceRightsFilter.length ? ` (${state.spaceRightsFilter.length})` : ''}</button>
-          <div class="popover" id="spaceRightsPop" style="width:190px;padding:8px;">
-            ${['自有', '已获许可', '开源参考', '待核对'].map((r) => `<label class="check-row"><input type="checkbox" data-srights="${r}" ${state.spaceRightsFilter.includes(r) ? 'checked' : ''}><span>${r}</span></label>`).join('')}
+      <div class="space-main-pane">
+        <!-- Single-Row Ultra-Clean Right Toolbar (Zero overlap at narrow or 2K/4K viewports) -->
+        <div class="toolbar" style="margin-bottom:12px;flex-wrap:wrap;row-gap:8px;">
+          <div class="toolbar-left" style="flex:1 1 260px;min-width:0;">
+            <button class="btn btn-secondary btn-sm ${state.spaceTreeOpen ? 'active' : ''}" id="toggleSpaceTreeBtn" style="white-space:nowrap;flex-shrink:0;" title="收起或展开左侧特征目录树">${state.spaceTreeOpen ? '◧ 收起目录树' : '◧ 展开目录树'}</button>
+            <div class="search-wrap" style="min-width:140px;max-width:300px;flex:1 1 160px;">
+              ${ICONS.search}
+              <input class="input" id="spaceSearchInput" placeholder="搜索资产、套包或特征…" value="${state.spaceQuery}">
+            </div>
+          </div>
+          <div class="toolbar-right" style="flex-shrink:0;">
+            <div class="seg">
+              <button class="${state.spaceShowKind === 'all' ? 'active' : ''}" data-skind="all">全部</button>
+              <button class="${state.spaceShowKind === 'packs' ? 'active' : ''}" data-skind="packs">套包 (${collections.length})</button>
+              <button class="${state.spaceShowKind === 'items' ? 'active' : ''}" data-skind="items">单件</button>
+            </div>
+            <div class="seg">
+              <button class="${state.spaceView === 'grid' ? 'active' : ''}" data-sview="grid" title="网格">${ICONS.grid}</button>
+              <button class="${state.spaceView === 'list' ? 'active' : ''}" data-sview="list" title="列表">${ICONS.list}</button>
+            </div>
           </div>
         </div>
-        <div class="seg">
-          <button class="${state.spaceView === 'grid' ? 'active' : ''}" data-sview="grid" title="网格">${ICONS.grid}</button>
-          <button class="${state.spaceView === 'list' ? 'active' : ''}" data-sview="list" title="列表">${ICONS.list}</button>
-        </div>
+
+        <!-- Zero-Footprint Active Filter Chips Bar -->
+        ${hasActiveFilters ? `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
+          ${state.spaceModality !== '全部' ? `<span class="badge accent">${activeFacetTitle}</span>` : ''}
+          ${selFacets.map((f) => `<button class="tree-facet-tag active" data-toggle-facet="${f}">${f} ✕</button>`).join('')}
+          ${state.spaceRightsFilter.map((r) => `<button class="tree-facet-tag active" data-remove-right="${r}">版权:${r} ✕</button>`).join('')}
+          <button class="link-quiet" style="font-size:12px;margin-left:4px;" id="clearAllSpaceFiltersBtn">清空筛选</button>
+        </div>` : ''}
+
+        ${(showPacks.length || showItems.length) ? cardsHtml : `<div class="card" style="text-align:center;padding:48px 20px;color:var(--text-muted);">暂无匹配资产<div style="margin-top:12px;"><button class="btn btn-secondary btn-sm" id="resetSpaceFiltersBtn">重置筛选</button></div></div>`}
+
+        ${renderPagination({ id: 'space', ...pg, sizes: [12, 24] })}
       </div>
     </div>
-
-    <!-- Layer 3: Dynamic Vertical Sub-Libraries & Facets (Expands per selected modality!) -->
-    ${activeTax ? `<div style="display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:11px;border:1px solid var(--border-default);background:var(--bg-subtle);margin-bottom:14px;">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-          <span style="font-size:11.5px;font-weight:700;color:var(--text-muted);">${activeTax.label} · 垂直分库</span>
-          ${activeTax.libs.map((l) => `<button class="chip ${state.spaceVerticalLib === l.key ? 'active' : ''}" style="height:26px;font-size:12px;" data-svlib="${l.key}">${l.label}</button>`).join('')}
-        </div>
-        ${state.spaceModality === 'image' ? `<button class="btn btn-secondary btn-sm" style="height:26px;font-size:11.5px;" id="spaceXRefImportBtn">从 X 抓图入此分库</button>` : ''}
-      </div>
-      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-        <span style="font-size:11.5px;color:var(--text-muted);">特征分面</span>
-        <button class="facet-chip ${state.spaceFacet === '全部' ? 'active' : ''}" data-sfacet="全部">全部</button>
-        ${activeFacets.map((f) => `<button class="facet-chip ${state.spaceFacet === f ? 'active' : ''}" data-sfacet="${f}">${f}</button>`).join('')}
-      </div>
-    </div>` : ''}
-
-    ${(showPacks.length || showItems.length) ? cardsHtml : `<div class="card" style="text-align:center;padding:48px 20px;color:var(--text-muted);">暂无匹配资产<div style="margin-top:12px;"><button class="btn btn-secondary btn-sm" id="resetSpaceFiltersBtn">重置筛选</button></div></div>`}
-
-    ${renderPagination({ id: 'space', ...pg, sizes: [12, 24] })}
 
     ${showRecipeDock ? `<div style="position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:45;display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;background:var(--float-bg);color:var(--float-ink);box-shadow:var(--shadow-pop);border:1px solid rgba(255,255,255,0.14);max-width:calc(100vw - 24px);overflow-x:auto;">
       <span style="font-size:12px;font-weight:700;padding-left:4px;white-space:nowrap;flex-shrink:0;">${dockTax.label}选料篮</span>
@@ -885,6 +1027,87 @@ window.CS.views.renderAssetSpace = function renderAssetSpace() {
 window.CS.views.bindAssetSpace = function bindAssetSpace(stage) {
   const { $, DATA, state, render, togglePopover, closeAllPopovers, downloadArtifactLocal, pushArtifactToStudio, openMultimodalInspector, openCollectionPackModal, addToRecipeDock, sendRecipeDockToStudio, openDriveTreeDialog, openImportWorkspace, selectCanvasNode, bindPagination } = window.CS;
 
+  const toggleTree = $('toggleSpaceTreeBtn');
+  if (toggleTree) toggleTree.addEventListener('click', () => { state.spaceTreeOpen = !state.spaceTreeOpen; render(); });
+
+  const treeSearch = $('spaceTreeSearchInput');
+  if (treeSearch) {
+    treeSearch.addEventListener('input', (e) => {
+      state.spaceTreeQuery = e.target.value;
+      const pos = e.target.selectionStart;
+      render();
+      const next = $('spaceTreeSearchInput');
+      if (next) { next.focus(); next.setSelectionRange(pos, pos); }
+    });
+  }
+
+  stage.querySelectorAll('[data-tree-toggle-mod]').forEach((b) => {
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const k = b.dataset.treeToggleMod;
+      state.spaceTreeExpandedMods[k] = !state.spaceTreeExpandedMods[k];
+      render();
+    });
+  });
+
+  stage.querySelectorAll('[data-tree-lib]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const [mKey, libKey] = b.dataset.treeLib.split(':');
+      state.spaceModality = mKey;
+      state.spaceVerticalLib = libKey;
+      state.spaceTreeExpandedMods[mKey] = true;
+      state.spaceSelectedFacets.clear();
+      state.spacePage = 1;
+      render();
+    });
+  });
+
+  stage.querySelectorAll('[data-toggle-facet]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const tag = b.dataset.toggleFacet;
+      if (state.spaceSelectedFacets.has(tag)) state.spaceSelectedFacets.delete(tag);
+      else state.spaceSelectedFacets.add(tag);
+      state.spacePage = 1;
+      render();
+    });
+  });
+
+  stage.querySelectorAll('[data-expand-fgrp]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const k = b.dataset.expandFgrp;
+      state.spaceFacetExpandedGroups[k] = !state.spaceFacetExpandedGroups[k];
+      render();
+    });
+  });
+
+  stage.querySelectorAll('[data-remove-right]').forEach((b) => {
+    b.addEventListener('click', () => {
+      state.spaceRightsFilter = state.spaceRightsFilter.filter((x) => x !== b.dataset.removeRight);
+      state.spacePage = 1;
+      render();
+    });
+  });
+
+  const clrFacets = $('treeClearFacetsBtn');
+  if (clrFacets) clrFacets.addEventListener('click', () => { state.spaceSelectedFacets.clear(); state.spacePage = 1; render(); });
+
+  const resetAll = () => {
+    state.spaceScope = 'all';
+    state.spaceModality = '全部';
+    state.spaceVerticalLib = 'all';
+    state.spaceShowKind = 'all';
+    state.spaceSelectedFacets.clear();
+    state.spaceRightsFilter = [];
+    state.spaceQuery = '';
+    state.spaceTreeQuery = '';
+    state.spacePage = 1;
+    render();
+  };
+  const clrAll = $('clearAllSpaceFiltersBtn');
+  if (clrAll) clrAll.addEventListener('click', resetAll);
+  const resetBtn = $('resetSpaceFiltersBtn');
+  if (resetBtn) resetBtn.addEventListener('click', resetAll);
+
   const dtb = $('spaceDriveTreeBtn');
   if (dtb) dtb.addEventListener('click', openDriveTreeDialog);
   const imp = $('spaceImportBtn');
@@ -902,17 +1125,30 @@ window.CS.views.bindAssetSpace = function bindAssetSpace(stage) {
   });
 
   stage.querySelectorAll('[data-sscope]').forEach((b) => b.addEventListener('click', () => { state.spaceScope = b.dataset.sscope; state.spacePage = 1; render(); }));
-  stage.querySelectorAll('[data-smod]').forEach((b) => b.addEventListener('click', () => { state.spaceModality = b.dataset.smod; state.spaceVerticalLib = 'all'; state.spaceFacet = '全部'; state.spacePage = 1; render(); }));
-  stage.querySelectorAll('[data-svlib]').forEach((b) => b.addEventListener('click', () => { state.spaceVerticalLib = b.dataset.svlib; state.spaceFacet = '全部'; state.spacePage = 1; render(); }));
+  stage.querySelectorAll('[data-smod]').forEach((b) => b.addEventListener('click', () => {
+    const m = b.dataset.smod;
+    state.spaceModality = m;
+    state.spaceVerticalLib = 'all';
+    if (m !== '全部') state.spaceTreeExpandedMods[m] = true;
+    state.spaceSelectedFacets.clear();
+    state.spacePage = 1;
+    render();
+  }));
   stage.querySelectorAll('[data-skind]').forEach((b) => b.addEventListener('click', () => { state.spaceShowKind = b.dataset.skind; state.spacePage = 1; render(); }));
-  stage.querySelectorAll('[data-sfacet]').forEach((b) => b.addEventListener('click', () => { state.spaceFacet = b.dataset.sfacet; state.spacePage = 1; render(); }));
   stage.querySelectorAll('[data-sview]').forEach((b) => b.addEventListener('click', () => { state.spaceView = b.dataset.sview; render(); }));
 
   const search = $('spaceSearchInput');
-  if (search) search.addEventListener('input', (e) => { state.spaceQuery = e.target.value; state.spacePage = 1; render(); });
+  if (search) {
+    search.addEventListener('input', (e) => {
+      state.spaceQuery = e.target.value;
+      state.spacePage = 1;
+      const pos = e.target.selectionStart;
+      render();
+      const next = $('spaceSearchInput');
+      if (next) { next.focus(); next.setSelectionRange(pos, pos); }
+    });
+  }
 
-  const rb = $('spaceRightsBtn');
-  if (rb) rb.addEventListener('click', (e) => { e.stopPropagation(); togglePopover('spaceRightsPop'); });
   stage.querySelectorAll('[data-srights]').forEach((chk) => {
     chk.addEventListener('change', () => {
       const val = chk.dataset.srights;
@@ -922,9 +1158,6 @@ window.CS.views.bindAssetSpace = function bindAssetSpace(stage) {
       render();
     });
   });
-
-  const resetBtn = $('resetSpaceFiltersBtn');
-  if (resetBtn) resetBtn.addEventListener('click', () => { state.spaceScope = 'all'; state.spaceModality = '全部'; state.spaceVerticalLib = 'all'; state.spaceShowKind = 'all'; state.spaceFacet = '全部'; state.spaceRightsFilter = []; state.spaceQuery = ''; render(); });
 
   stage.querySelectorAll('[data-space-chk]').forEach((chk) => {
     chk.addEventListener('change', () => {

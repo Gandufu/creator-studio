@@ -223,5 +223,27 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  // Support optional URL query params for deep links & Chrome multi-viewport QA
+  const params = new URLSearchParams(window.location.search);
+  const qTheme = params.get('theme');
+  if (qTheme === 'light') document.documentElement.dataset.theme = '';
+  else if (qTheme === 'dark') document.documentElement.dataset.theme = 'dark';
+  const qRoute = params.get('route');
+  if (qRoute) {
+    state.route = qRoute;
+    state.mode = qRoute.startsWith('set-') ? 'settings' : 'main';
+  }
+  const qMod = params.get('mod');
+  if (qMod && ['全部', 'image', 'video', 'doc', 'game3d'].includes(qMod)) {
+    state.spaceModality = qMod;
+    if (qMod !== '全部' && state.spaceTreeExpandedMods) state.spaceTreeExpandedMods[qMod] = true;
+  }
+  const qLib = params.get('lib');
+  if (qLib) state.spaceVerticalLib = qLib;
+  const qFacet = params.get('facet');
+  if (qFacet && state.spaceSelectedFacets) {
+    qFacet.split(',').filter(Boolean).forEach((f) => state.spaceSelectedFacets.add(f));
+  }
+
   render();
 });

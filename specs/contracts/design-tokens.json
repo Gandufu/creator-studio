@@ -80,8 +80,9 @@
     "topbar-height": "56px",
     "control-height": "36px",
     "control-height-sm": "32px",
-    "container-wide": "1600px",
+    "container-wide": "100%",
     "container-medium": "1160px",
-    "container-narrow": "840px"
+    "container-narrow": "840px",
+    "space-tree-width": "238px"
   }
 }

@@ -11,12 +11,16 @@ window.CS.state = {
   projViewTab: 'kanban', // 'kanban' | 'spec' | 'channels'
   projFilterId: 'valkyrie', // 'all' or projectId
 
-  // Asset Space Module (4-Modality Vertical Libraries + Collections + Context-Aware Recipe Dock)
+  // Asset Space Module (In-Page 238px Vertical Taxonomy Tree + Multi-Facet Filter + Collections + Recipe Dock)
+  spaceTreeOpen: true,
+  spaceTreeQuery: '',
+  spaceTreeExpandedMods: { image: true, video: true, doc: false, game3d: false },
+  spaceFacetExpandedGroups: {},
   spaceScope: 'all', // 'all' | 'sandbox' | 'global' | 'current'
   spaceModality: '全部', // '全部' | 'image' | 'video' | 'doc' | 'game3d'
   spaceVerticalLib: 'all', // dynamic per modality
   spaceShowKind: 'all', // 'all' | 'packs' | 'items'
-  spaceFacet: '全部',
+  spaceSelectedFacets: new Set(),
   spaceRightsFilter: [],
   spaceQuery: '',
   spaceView: 'grid', // 'grid' | 'list'
