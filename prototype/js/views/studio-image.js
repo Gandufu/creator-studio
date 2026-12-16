@@ -111,7 +111,7 @@ window.CS.views.renderImageStudio = function renderImageStudio() {
   let stageInner = '';
   if (state.imgMode === 'multiview') {
     stageInner = `
-      <div style="width:min(760px,95%);display:grid;grid-template-columns:repeat(3,1fr);gap:12px;" data-studio-node-id="img:${sp.id}:tpose-sheet" class="${selId.includes('tpose') ? 'node-selected' : ''}">
+      <div style="width:min(1040px,94%);display:grid;grid-template-columns:repeat(3,1fr);gap:14px;" data-studio-node-id="img:${sp.id}:tpose-sheet" class="${selId.includes('tpose') ? 'node-selected' : ''}">
         ${[['正面 正交 (Front)', 'assets/rain.png'], ['侧面 正交 (Side)', 'assets/pose.png'], ['背面 正交 (Back)', 'assets/dawn.png']].map(([lbl, src]) => `
           <div style="border-radius:12px;border:1px solid var(--border-default);background:var(--bg-app);overflow:hidden;">
             <div style="aspect-ratio:3/4;background:var(--bg-subtle);position:relative;">
@@ -257,7 +257,7 @@ window.CS.views.renderImageStudio = function renderImageStudio() {
                 <button class="link-quiet" id="imgAiOptPromptBtn" style="font-size:11px;">✦ AI 优化</button>
               </div>
             </div>
-            <textarea class="textarea" id="imgPromptInput" rows="4" style="width:100%;font-size:12px;line-height:1.5;">${state.imgPrompt}</textarea>
+            <textarea class="textarea" id="imgPromptInput" rows="5" style="width:100%;font-size:12.5px;line-height:1.55;">${state.imgPrompt}</textarea>
           </div>
 
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
@@ -290,7 +290,9 @@ window.CS.views.renderImageStudio = function renderImageStudio() {
             </select>
           </div>
 
-          <button class="btn btn-primary" id="imgGenerateBtn" style="width:100%;margin-top:auto;">✦ 生成候选图</button>
+          <div style="position:sticky;bottom:0;background:var(--bg-app);padding:12px 0 14px;margin-top:auto;border-top:1px solid var(--border-subtle);z-index:2;">
+            <button class="btn btn-primary" id="imgGenerateBtn" style="width:100%;">✦ 生成候选图</button>
+          </div>
         </aside>
 
         <section class="infinite-canvas-stage">${stageInner}</section>

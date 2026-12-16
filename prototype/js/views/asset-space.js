@@ -1009,7 +1009,7 @@ window.CS.views.renderAssetSpace = function renderAssetSpace() {
       </div>
     </div>
 
-    ${showRecipeDock ? `<div style="position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:45;display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;background:var(--float-bg);color:var(--float-ink);box-shadow:var(--shadow-pop);border:1px solid rgba(255,255,255,0.14);max-width:calc(100vw - 24px);overflow-x:auto;">
+    ${showRecipeDock ? `<div style="position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:45;display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;background:var(--float-bg);color:var(--float-ink);box-shadow:var(--shadow-pop);border:1px solid rgba(255,255,255,0.14);max-width:calc(100vw - 24px);overflow-x:auto;overflow-y:hidden;scrollbar-width:none;">
       <span style="font-size:12px;font-weight:700;padding-left:4px;white-space:nowrap;flex-shrink:0;">${dockTax.label}选料篮</span>
       ${dockTax.dockSlots.map((sl) => {
         const picked = (state.recipeDock[dockMod] || {})[sl.key];

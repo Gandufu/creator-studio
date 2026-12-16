@@ -112,6 +112,7 @@
   gap: 6px;
   min-width: 0;
   overflow-x: auto;
+  overflow-y: hidden;
   scrollbar-width: none;
 }
 .toolbar-left::-webkit-scrollbar { display: none; }
@@ -125,17 +126,17 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 368px minmax(0, 1fr);
+  grid-template-columns: clamp(440px, 30vw, 540px) minmax(0, 1fr);
   overflow: hidden;
 }
 .vidgen-controls {
   border-right: 1px solid var(--border-default);
   background: var(--bg-app);
-  padding: 14px;
+  padding: 16px 18px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 12px;
 }
 .vidgen-stage {
   background: var(--bg-stage);
@@ -158,7 +159,7 @@
 .vidgen-canvas-box {
   position: relative;
   width: 100%;
-  height: 360px;
+  height: clamp(380px, 46vh, 560px);
   background: #07090e;
   overflow: hidden;
   display: grid;
@@ -201,7 +202,7 @@
 /* NLE Top 3-Pane clean width balance */
 .nle-v4-wrap { min-width: 0; grid-template-columns: minmax(0, 1fr); }
 .nle-v4-top {
-  grid-template-columns: 256px minmax(0, 1fr) 256px !important;
+  grid-template-columns: clamp(320px, 22vw, 400px) minmax(0, 1fr) clamp(300px, 20vw, 380px) !important;
   min-width: 0;
 }
 .nle-v4-panel.right { width: auto !important; min-width: 0; }
@@ -298,6 +299,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(256px, 1fr));
   gap: 14px;
+  margin-bottom: 20px;
 }
 .asset-v5-card {
   border: 1px solid var(--border-default);
@@ -462,17 +464,17 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 348px minmax(0, 1fr);
+  grid-template-columns: clamp(440px, 31vw, 560px) minmax(0, 1fr);
   overflow: hidden;
 }
 .img-slots-panel {
   border-right: 1px solid var(--border-default);
   background: var(--bg-app);
-  padding: 14px;
+  padding: 16px 18px 0;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 13px;
 }
 .slot-2x2 {
   display: grid;
@@ -509,7 +511,8 @@
 }
 .curtain-frame {
   position: relative;
-  width: min(680px, 92%);
+  width: min(980px, 90%);
+  max-height: calc(100vh - 220px);
   aspect-ratio: 16 / 10;
   border-radius: 12px;
   overflow: hidden;
@@ -577,13 +580,13 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 420px minmax(0, 1fr);
+  grid-template-columns: clamp(460px, 36vw, 640px) minmax(0, 1fr);
   overflow: hidden;
 }
 .doc-editor-pane {
   border-right: 1px solid var(--border-default);
   background: var(--bg-app);
-  padding: 16px;
+  padding: 18px 20px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -615,8 +618,11 @@
   align-items: center;
   gap: 6px;
   overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
   flex-shrink: 0;
 }
+.doc-format-tabs::-webkit-scrollbar { display: none; }
 .doc-format-tab {
   height: 30px;
   padding: 0 11px;
@@ -682,13 +688,13 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 330px minmax(0, 1fr);
+  grid-template-columns: clamp(420px, 28vw, 520px) minmax(0, 1fr);
   overflow: hidden;
 }
 .game3d-controls {
   border-right: 1px solid var(--border-default);
   background: var(--bg-app);
-  padding: 14px;
+  padding: 16px 18px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -785,17 +791,24 @@
 
 /* In-Page Collapsible Vertical Taxonomy & Multi-Facet Tree inside Asset Space */
 .space-layout-v5 {
+  flex: 1;
   display: grid;
   grid-template-columns: 238px minmax(0, 1fr);
   gap: 16px;
-  align-items: start;
+  align-items: stretch;
 }
 .space-layout-v5.tree-collapsed {
   grid-template-columns: minmax(0, 1fr);
 }
+.space-main-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
 .space-tree-pane {
   position: sticky;
   top: 12px;
+  align-self: start;
   max-height: calc(100vh - 88px);
   overflow-y: auto;
   border: 1px solid var(--border-default);

@@ -413,7 +413,7 @@ window.CS.views.renderPixelStudio = function renderPixelStudio(mode) {
           </div>
         </div>
 
-        <div class="sprite-stage-grid" style="grid-template-columns:220px minmax(0,1fr) 216px;">
+        <div class="sprite-stage-grid" style="grid-template-columns:clamp(260px,20vw,320px) minmax(0,1fr) clamp(240px,18vw,300px);">
           <!-- Left: Wang Tileset Real World Test + Skeleton Rig Pose Controls -->
           <div style="display:flex;flex-direction:column;gap:10px;">
             <div class="sprite-hud-card">

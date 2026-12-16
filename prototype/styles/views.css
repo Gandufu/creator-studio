@@ -93,6 +93,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(252px, 1fr));
   gap: 20px 16px;
+  margin-bottom: 20px;
 }
 .media-card {
   position: relative;
@@ -202,7 +203,8 @@
   background: var(--bg-app);
   flex-shrink: 0;
 }
-.studio-modes { display: flex; align-items: center; gap: 4px; overflow-x: auto; }
+.studio-modes { display: flex; align-items: center; gap: 4px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.studio-modes::-webkit-scrollbar { display: none; }
 .proposal-banner {
   padding: 8px 22px;
   background: var(--accent-soft);
@@ -564,6 +566,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(268px, 1fr));
   gap: 14px;
+  margin-bottom: 20px;
 }
 .prompt-card {
   border: 1px solid var(--border-default);
@@ -1686,7 +1689,10 @@
   gap: 3px;
   min-width: 0;
   overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
 }
+.pipeline-stepper::-webkit-scrollbar { display: none; }
 .pipe-step {
   height: 28px;
   padding: 0 9px 0 6px;
