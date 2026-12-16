@@ -1,0 +1,25 @@
+window.CS = window.CS || {};
+
+window.CS.ICONS = {
+  home: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2.5 7.2L8 2.5l5.5 4.7v6a.8.8 0 01-.8.8H3.3a.8.8 0 01-.8-.8v-6z"/></svg>',
+  project: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2.5" width="3.2" height="11" rx="0.9"/><rect x="6.4" y="2.5" width="3.2" height="7.5" rx="0.9"/><rect x="10.8" y="2.5" width="3.2" height="9.2" rx="0.9"/></svg>',
+  space: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 4.5a1.2 1.2 0 011.2-1.2h3.1l1.4 1.4h5.1A1.2 1.2 0 0114 5.9v5.9a1.2 1.2 0 01-1.2 1.2H3.2A1.2 1.2 0 012 11.8V4.5z"/></svg>',
+  asset: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2.5" width="12" height="11" rx="1.8"/><circle cx="5.6" cy="6" r="1.1"/><path d="M2.5 11.5l3.2-3 2.5 2.2 2.1-1.8 3.2 2.8"/></svg>',
+  insp: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2.2l1.6 3.7 3.9.4-2.9 2.6.9 3.8L8 10.7 4.5 12.7l.9-3.8-2.9-2.6 3.9-.4L8 2.2z"/></svg>',
+  video: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1.8" y="3.2" width="9.2" height="9.6" rx="1.6"/><path d="M11 6.4l3.2-2v7.2l-3.2-2"/></svg>',
+  doc: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 2.2h5.2L12.8 5.8v8a1 1 0 01-1 1H4a1 1 0 01-1-1V3.2a1 1 0 011-1z"/><path d="M9 2.4v3.6h3.6M5.4 8.2h5.2M5.4 10.8h3.6"/></svg>',
+  cube3d: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 1.8L13.5 5v6L8 14.2 2.5 11V5L8 1.8z"/><path d="M2.6 5.1L8 8.2l5.4-3.1M8 8.2v6"/></svg>',
+  mcp: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8.8 1.8L3.4 9h4.2l-.4 5.2L12.6 7H8.4l.4-5.2z"/></svg>',
+  studio: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 13l6.8-6.8m0 0l2.2-2.2 1.4 1.4-2.2 2.2m-1.4-1.4l1.4 1.4M6 3v2M5 4h2M12.5 10v2M11.5 11h2"/></svg>',
+  gallery: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6.5 3.5H3.5a1 1 0 00-1 1v8a1 1 0 001 1h8a1 1 0 001-1v-3M9.5 2.5h4v4M13.3 2.7L7.5 8.5"/></svg>',
+  settings: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="2.2"/><path d="M8 2v1.5M8 12.5V14M2 8h1.5M12.5 8H14M3.7 3.7l1.1 1.1M11.2 11.2l1.1 1.1M12.3 3.7l-1.1 1.1M4.8 11.2l-1.1 1.1"/></svg>',
+  back: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 3.5L5.5 8 10 12.5"/></svg>',
+  search: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="4.5"/><line x1="10.5" y1="10.5" x2="14" y2="14"/></svg>',
+  chevDown: '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg>',
+  filter: '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2.5 4h11M4.5 8h7M6.5 12h3"/></svg>',
+  grid: '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></svg>',
+  list: '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="3" y1="4.5" x2="13" y2="4.5"/><line x1="3" y1="8" x2="13" y2="8"/><line x1="3" y1="11.5" x2="13" y2="11.5"/></svg>',
+  lock: '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5.2a2.5 2.5 0 015 0V7"/></svg>',
+  cloud: '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4.5 12h7.2a2.8 2.8 0 00.4-5.6A4 4 0 004.3 5.5 2.8 2.8 0 004.5 12z"/></svg>',
+  download: '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2.5v7.5m0 0L5.2 7.2M8 10l2.8-2.8M3 13h10"/></svg>',
+};

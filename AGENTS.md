@@ -1,0 +1,83 @@
+# Creator Studio — AGENTS.md（v5.0 平行双模架构工程总宪章）
+
+> 本文档对所有参与本项目的 AI 编程助手（Antigravity / GPT / Codex / Claude）与工程师具有最高约束力。**任何代码开发前，必须先阅读本文件、[specs/DESIGN.md](specs/DESIGN.md)、`.agents/rules/` 及对应模块 `specs/` 文档，并以 `prototype/` 为高保真交互基准。**
+
+---
+
+## 1. 仓库结构与唯一事实源
+
+| 目录 | 定位 | 读写权限 |
+| :--- | :--- | :--- |
+| `specs/` | **唯一产品、设计系统、数据库契约与 MCP 协议事实源** | 变更需求先改 Spec，评审通过后再写代码 |
+| `specs/DESIGN.md` | **视觉 Token、容器网格与 `data-studio-node-id` 节点规范** | 前端组件与原型开发必须严格遵守 |
+| `prototype/` | **全功能联动高保真可交互原型（零构建直开验证）** | 与 `specs/` 严格同步，供视觉、交互与跨场景联动验收 |
+| `.agents/rules/` | **强制工程、设计与安全红线** | 全程强制遵守，不得绕过 |
+| `.agents/skills/` | **按领域装配的专业技能** | 处理对应领域任务前必须先阅读其 `SKILL.md` |
+| `library/` | **用户真实项目、素材与密码数据（本地忽略，不入库）** | **严禁任何脚本或 AI 直接读取、修改、复制或删除** |
+| `.studio-local/` | **本机运行时状态与本地库（本地忽略，不入库）** | **严禁任何脚本或 AI 直接读取、修改、复制或删除** |
+
+---
+
+## 2. 核心产品范式：平行双模 × 跨模态资产总线
+
+1. **平行双模（自由创作 + 项目归档并存）**：
+   - 彻底取消“必须先建项目才能进工具”的强绑定。
+   - **模式 A（自由草稿模式 · Quick Sandbox）**：随时单开四大自由创作场景（图像合成 / 视频剪辑 / 文档与排版 / 游戏 3D 与特效），产物默认归入系统草稿空间 `01_Quick_Drafts`，满意后一键下载本地或转正移入正式项目。
+   - **模式 B（项目驱动模式 · Project Mode）**：顶栏上下文切换器选定具体项目（或从项目管理看板任务直达），所有产物默认存入该项目目录及对应的 Google Drive 项目子树，右侧资料空间抽屉自动加载该项目的锁定角色、Brand Kit、白模与母稿资产。
+2. **本机 CAS 权威存储 + Google Drive 标准目录树镜像 + 双通道本地下载**：
+   - 写路径始终先原子写入本机流式 CAS（支持最大 `4 GiB` 与 `.glb/.fbx/.mp4/.docx/.zip`）与 PostgreSQL 事务，保证 10ms 跨场景复用与离线可用；
+   - 后台采用 `drive.file` 最小权限 + 8 MiB 流式分片 Resumable Upload + Google Picker 导入外部文件，自动维护 `/CreatorStudio_Workspace/{00_Global_Assets, 01_Quick_Drafts, Projects/<slug>/{Images,Videos,Docs_Publish,Game_3D_VFX}}` 及 `.project_manifest.json` 与 SHA-256 校验；
+   - 资料空间内置多模态在线查看器（图/视频/6 端文档/Three.js 3D/VFX 透明序列帧）与双通道本地直下（单文件多格式 / 多选与整项目流式 `.zip`）。
+3. **无 Spec 不写代码 & 诚实标注阶段边界**：
+   - 所有新增能力必须完整映射至 [specs/00-overview/01-product-vision.md](specs/00-overview/01-product-vision.md) 与 [specs/03-implementation/roadmap.md](specs/03-implementation/roadmap.md) 的 6 个生产实施阶段，严格区分“原型验证”与“实机引擎接通”。
+
+---
+
+## 3. 设计与 UI 铁律（Linear × Figma × Playbook × Frame Set）
+
+完整规范见 [specs/DESIGN.md](specs/DESIGN.md) 与 `.agents/rules/02-design-system.md`，不可违背的红线：
+
+1. **统一平行导航（零折叠树）**：
+   - **管理与资产**：`项目管理` · `资料空间`（合并原素材库与参考图库分面） · `灵感与提示词`
+   - **四大自由创作台**：`图像合成` · `视频剪辑` · `文档与排版` · `游戏 3D 与特效`
+   - **底部固定**：`MCP & Skills 中心` · `公开灵感馆 ↗` · `系统设置 ⚙`（独立后台治理子壳）
+2. **顶栏全局上下文总线（`56px`）**：
+   - 左：`侧栏折叠 + 上下文切换器 [⚡ 自由草稿箱 ⇄ 📁 具体项目] + Google Drive 同步树胶囊`
+   - 右：`全局搜索 ⌘K + 异步任务气泡 + [🔌 MCP 状态] + [📦 资料空间抽屉] + 深浅主题切换`
+3. **四级定宽容器 + 专业画布主角**：
+   - `.page-wide`：`max-width: 1600px`（项目管理、资料空间、灵感与提示词）
+   - `.page-medium`：`max-width: 1160px`（MCP & Skills 中心、Google 云盘交付队列、全局配置）
+   - `.page-narrow`：`max-width: 840px`（账号、模型与引擎连接、数据核验、旧库迁移）
+   - `.page-canvas`：`100%`（四大全视口创作台——画布绝对主角，AI 副驾驶与资料空间抽屉按需展开，禁止强制左侧钉死静态聊天条）
+4. **反模式清零**：
+   - 全站 **0 原生 `<details>` / `<summary>`**；
+   - 表单/卡片按钮必须内容定宽（`width: fit-content; justify-self: start`），严禁通栏拉伸；
+   - 列表统一 4 段式结构，**未勾选时批量条 0 占位**，勾选后底部居中浮现；
+   - 弹窗底部严格遵守 `1 主按钮 + 最多 2 次按钮 + ··· 更多菜单`；
+   - 禁止正文贴实现口径、免责墙或环境变量 README（技术文档一律收入 `?` 抽屉）。
+5. **可寻址画布节点（`data-studio-node-id`）**：
+   - 四大创作台所有核心画布对象、时间轴片段、文档块与 3D 网格均绑定标准 `data-studio-node-id`，选中态实时同步至 MCP Resource `studio://canvas/selection`。
+
+---
+
+## 4. 安全、成本与人工确认红线（分级治理）
+
+完整守则见 `.agents/rules/03-security-boundaries.md` 与 [specs/02-modules/04-mcp-collaboration.md](specs/02-modules/04-mcp-collaboration.md)：
+
+- **Tier 0（只读检索）与 Tier 1（零费用确定性本地工具）**：文档 6 端编译、纯本地 FFmpeg 渲染、本地 Blender 重拓扑、受白名单约束的本地下载落盘（`space_download_local`）在令牌授权后可直接执行；
+- **Tier 2（产生外部付费云端模型费用）**：默认走 **待审提案（`mode="propose"`）** 由创作者网页 1 键确认；仅当 Owner 为特定 Token 显式开启 `paid_exec` 且设置每日金额/次数硬顶后，方可在 `mcp_budget_ledger` 原子扣减下执行；
+- **Tier 3（永久网页人工确认边界，严禁 MCP 直写）**：
+  1. 素材版权/使用范围升级（`待核对` → `自有` / `已获许可`）；
+  2. 案例或作品对外公开入馆（`draft` → `published`）；
+  3. 外部自媒体平台发布；
+  4. 签发/撤销 MCP 令牌、开启云盘自动同步或断开云盘连接。
+- **凭据隔离**：严禁把 `CREATOR_STUDIO_PROJECT_TOKEN`、OAuth Secret、Cookie 或密码写入聊天、源码、文档、测试快照或提示词；测试一律使用临时隔离目录，绝不触碰 `library/` 与 `.studio-local/`。
+
+---
+
+## 5. 交付前必过门禁
+
+任何 UI 或业务改动交付前必须通过 `.agents/rules/04-delivery-qa.md` 与 [specs/03-implementation/acceptance-checklist.md](specs/03-implementation/acceptance-checklist.md)：
+1. 静态扫描 `0 <details>`、无拉伸按钮、无双份上下文下拉框、控制台 `0 Error`；
+2. 跨模块端到端联动实测（4 大场景存入资料空间 → 资料空间立即可见/在线多模态查看/多格式下载/推入场景复用 + MCP 选中态联动 + Google Drive 目录树联动）；
+3. **多视口双主题视觉巡检**：`1440×900` 桌面 + `390×844` 移动，Dark + Light 双主题实拍核验。

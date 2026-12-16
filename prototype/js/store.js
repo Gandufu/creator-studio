@@ -1,0 +1,414 @@
+window.CS = window.CS || {};
+
+window.CS.state = {
+  mode: 'main', // 'main' | 'settings'
+  route: 'projects', // 'projects' | 'space' | 'inspiration' | 'studio-image' | 'studio-video' | 'studio-doc' | 'studio-game3d' | 'mcp-hub' | 'design-system' | 'set-*'
+
+  // Dual-Mode Context Bus: 'sandbox' (⚡ 01_Quick_Drafts) OR project id ('valkyrie' | 'rain' | 'ridge')
+  activeSpace: 'valkyrie',
+
+  // Projects Module
+  projViewTab: 'kanban', // 'kanban' | 'spec' | 'channels'
+  projFilterId: 'valkyrie', // 'all' or projectId
+
+  // Asset Space Module (Playbook + Google Drive)
+  spaceScope: 'all', // 'all' | 'sandbox' | 'global' | 'current'
+  spaceModality: '全部', // '全部' | 'portrait' | 'mannequin' | 'costume' | 'image' | 'video' | 'doc' | 'model3d' | 'vfx'
+  spaceFacet: '全部',
+  spaceRightsFilter: [],
+  spaceQuery: '',
+  spaceView: 'grid', // 'grid' | 'list'
+  spacePage: 1,
+  spacePageSize: 12,
+  selectedAssets: new Set(),
+
+  // Inspiration & Public Gallery (preserved Frame Set capability)
+  inspSub: '案例库',
+  inspStatus: '全部',
+  inspQuery: '',
+  inspPage: 1,
+  inspPageSize: 10,
+  promptPage: 1,
+  promptPageSize: 10,
+  promptLang: 'zh',
+  galleryPublicMode: false,
+  publicTab: 'cases',
+  publicShowAllTags: false,
+  publicLoggedIn: false,
+  importTab: 'manifest',
+  xBatchProgress: 65,
+  xBatchPaused: false,
+
+  // Studio 1: Image Studio (Lovart + WeShop 4 Slots)
+  imgMode: 'compose', // 'compose' | 'multiview' | 'matting'
+  imgSlots: {
+    portrait: { id: 'sp_global_p1', title: '御用女模肖像', img: 'assets/dawn.png', locked: true },
+    mannequin: { id: 'sp_global_m1', title: 'T-Pose 标准白模', img: 'assets/pose.png', locked: true },
+    costume: { id: 'sp_valk_c1', title: '碳纤维战甲外套', img: 'assets/fabric.png', locked: true },
+    mask: { id: 'mask_collar', title: '领口与徽标保护蒙版', img: 'assets/fabric.png', locked: true, enabled: true },
+  },
+  imgPrompt: '赛博女武神冷青逆光雨夜主视觉，锁定御用肖像身份与碳纤维机能战甲外套，35mm 变形宽银幕湿润街道反光，领口徽标零形变',
+  imgRatio: '16:9',
+  imgRes: '2K',
+  imgEngine: 'ComfyUI ControlNet + VTON',
+  imgStageView: 'compare', // 'single' | 'compare' | 'alpha'
+  imgComparePos: 54,
+  imgMaskOverlay: false,
+  imgCandidate: 0,
+  imgCandidates: [
+    { label: '候选 A · 赛博雨夜 v3', img: 'assets/rain.png', before: 'assets/pose.png' },
+    { label: '候选 B · 晨曦棚拍', img: 'assets/dawn.png', before: 'assets/pose.png' },
+    { label: '候选 C · 压胶微距', img: 'assets/fabric.png', before: 'assets/pose.png' },
+  ],
+  activeProposalBanner: null,
+
+  // Studio 2: Video Generation & NLE Studio (Google Flow + Veo 3.1 / Omni + CapCut Web + Descript)
+  videoSubMode: 'gen', // 'gen' (AI 视频生成 Flow) | 'nle' (多轨剪辑 NLE)
+  videoGenMode: 'flf', // 'flf' (首尾帧) | 'ingredients' (多参考主体锁) | 't2v' (文生视频) | 'extend' (镜头延展与视频编辑)
+  videoLeftTab: 'transcript', // 'transcript' | 'subtitles' (in NLE sub-mode)
+  videoRightTab: 'space', // 'space' | 'props'
+  videoFirstFrame: { id: 'sp_valk_img1', title: '赛博女武神定妆照 v3', img: 'assets/rain.png' },
+  videoLastFrame: { id: 'sp_rain_img1', title: '压胶面料微距', img: 'assets/fabric.png' },
+  videoIngredients: {
+    character: { id: 'sp_global_p1', title: '御用女模肖像', img: 'assets/dawn.png' },
+    costume: { id: 'sp_valk_c1', title: '碳纤维战甲外套', img: 'assets/fabric.png' },
+    scene: { id: 'sp_valk_img1', title: '雨夜霓虹街景', img: 'assets/rain.png' },
+  },
+  videoModel: 'Veo 3.1 (原生音频)',
+  videoCamera: 'dolly_in', // 'dolly_in' | 'tracking' | 'orbit' | 'pull_out' | 'handheld' | 'static'
+  videoDuration: '8s', // '5s' | '8s' | '10s'
+  videoRes: '1080p', // '720p' | '1080p' | '4K'
+  videoFps: '24fps',
+  videoNativeAudio: true,
+  videoFlowPrompt: '35mm 电影低机位缓慢推近赛博女武神，湿润雨夜霓虹冷青反光掠过压胶战甲，雨丝慢动作划过前景，伴随雨滴落伞与远处低频电子脉冲声',
+  videoGenPlaying: true,
+  videoActiveShotIdx: 0,
+  videoShots: [
+    { id: 'shot_1', title: 'Shot 01 · 女武神雨夜推镜定场', mode: '首尾帧过渡', model: 'Veo 3.1', dur: '8s', aspect: '16:9', camera: '缓慢推镜 Dolly In', audio: '原生雨夜环境音 + 脉冲', img: 'assets/rain.png', prompt: '35mm 电影低机位缓慢推近赛博女武神，冷青逆光与雨滴慢动作。', inTimeline: true },
+    { id: 'shot_2', title: 'Shot 02 · 战甲压胶水珠微距环绕', mode: '主体参考锁', model: 'Gemini Omni 1.2', dur: '5s', aspect: '16:9', camera: '360° 环绕 Orbit', audio: '水珠敲击微距音', img: 'assets/fabric.png', prompt: '微距镜头环绕防风硬壳拉链与压胶水珠，高光锐利通透。', inTimeline: true },
+    { id: 'shot_3', title: 'Shot 03 · 晨雾高台远景跟拍转场', mode: '文生视频', model: 'Kling 2.0', dur: '8s', aspect: '16:9', camera: '低机位跟拍 Tracking', audio: '风声 + 电影低音铺底', img: 'assets/dawn.png', prompt: '主角站在雨后破晓高台俯瞰霓虹城市，披风随风猎猎作响。', inTimeline: true },
+    { id: 'shot_4', title: 'Shot 04 · 尾帧延展冲刺斩击 (+5s)', mode: '镜头延展', model: 'Veo 3.1 Extend', dur: '5s', aspect: '9:16', camera: '手持电影感 Handheld', audio: '电弧刀光破空声', img: 'assets/light.png', prompt: '承接上一镜末帧，女武神拔剑向前冲刺劈出青蓝弧光。', inTimeline: false },
+  ],
+  videoBeatSnap: true,
+  videoSafeZone: true,
+  videoAspect: '9:16',
+  videoSubStyle: 'viral',
+  videoFillerRemoved: false,
+  videoZoom: 100,
+  videoSpeed: 1.0,
+  videoAudioDb: -6,
+  videoCutIds: new Set(),
+  studioVideoClip: 0,
+  studioVideoPlaying: false,
+  studioVideoPos: 34,
+  videoClips: [
+    { id: 0, name: '镜头 01 · 女武神雨夜定场', dur: '00:08', tc: '00:00', img: 'assets/rain.png', ok: true, w: 30, line: '欢迎来到新赛博纪元，女武神全套机能战甲首次实机亮相。', filler: '嗯…那个，欢迎来到新赛博纪元，女武神全套机能战甲首次实机亮相。' },
+    { id: 1, name: '镜头 02 · 压胶战甲微距推镜', dur: '00:10', tc: '00:08', img: 'assets/fabric.png', ok: true, w: 36, line: '镜头贴近碳纤维压胶与水珠细节，每处纹理均由白模与平铺图精准锁定。', filler: '然后呢，镜头贴近碳纤维压胶与水珠细节，每处纹理均由白模与平铺图精准锁定。' },
+    { id: 2, name: '镜头 03 · 刀光斩击冲刺收尾', dur: '00:12', tc: '00:18', img: 'assets/dawn.png', ok: true, w: 34, line: '点击预约领限定外观，完整 3D 模型与壁纸已开放下载。', filler: '点击预约领限定外观，完整 3D 模型与壁纸已开放下载。' },
+  ],
+
+  // Studio 3: Doc & Publish (DocAST v1 + 6 Format Preview)
+  docFormatTab: 'wechat', // 'docx' | 'pptx' | 'xlsx' | 'html' | 'wechat' | 'xhs'
+  docSelectedBlockId: 'b_kpi',
+  docHtmlViewport: 'desktop', // 'desktop' | 'mobile'
+  docSlidePage: 0,
+
+  // Studio 4: Game 3D & VFX (+ preserved 2D Pixel & 3D Previs sub-modes)
+  gameSubMode: '3d', // '3d' | 'vfx' | 'pixel' | 'previs'
+  g3dViewportMode: 'pbr', // 'wire' | 'clay' | 'pbr' | 'rig' | 'vfx'
+  g3dQuads: 18, // in thousands (5 - 50)
+  g3dPbrRes: '4K',
+  g3dAutoRig: true,
+  g3dRigStandard: 'Unity Humanoid',
+  g3dRefAsset: { id: 'sp_valk_img1', title: '女武神 T-Pose 三视图', img: 'assets/rain.png' },
+  g3dRotY: 0.55,
+  g3dRotX: 0.22,
+  vfxPreset: 'slash', // 'slash' | 'blast' | 'aura'
+  vfxGrid: '4x4', // '4x4' | '8x8'
+  vfxAlpha: true,
+  vfxPlaying: true,
+  vfxView: 'anim', // 'anim' | 'sheet'
+  vfxEngine: 'Unity URP HLSL',
+
+  // Preserved PixelLab & Previs sub-mode states
+  pixelViewpoint: 'topdown',
+  pixelSize: 64,
+  pixelDirsCount: 8,
+  pixelOutline: 'black',
+  pixelSelectedDir: 'S',
+  pixelSkeletonOn: true,
+  pixelBonePose: 'default',
+  pixelBrushMode: false,
+  spriteOnionSkin: true,
+  spritePixelGrid: true,
+  spriteHitbox: true,
+  spriteFps: 12,
+  spritePalette: 'cyber',
+  spriteLayers: { weapon: true, cloak: true, body: true, shadow: true },
+  studioSpriteDir: '右向',
+  studioSpriteAct: '攻击',
+  studioSpriteMissingFixed: false,
+  studioSpritePlaying: false,
+  studioSpriteFrame: 2,
+  studioPrevisGrid: true,
+  studioPrevisDepth: false,
+  studioPrevisFov: 35,
+  studioPrevisPass: 'clay',
+  studioPrevisLight: 'rim',
+  studioPrevisAngle: 135,
+  previsLiveSplit: true,
+  previsCompareMode: 'split',
+  previsCurtainPos: 50,
+  previsScene: 'dawn',
+  previsStyle: 'cyber',
+  previsLightIntensity: 100,
+  previsPitch: -8,
+  previsDepthWeight: 85,
+  previsKreaStrength: 68,
+
+  // MCP & Skills Hub
+  mcpTab: 'config', // 'config' | 'tools' | 'selection' | 'proposals' | 'skills'
+  mcpSelectedTool: 'space_search_assets',
+  mcpLastOutput: null,
+  mcpSelectedSkill: 'skill-asset-reuse-orchestrator',
+  mcpActPage: 1,
+  mcpActPageSize: 6,
+
+  // Live Canvas Selection (synced to MCP Resource studio://canvas/selection)
+  liveSelection: {
+    studio: 'image',
+    spaceId: 'valkyrie',
+    nodeId: 'img:valkyrie:canvas-main',
+    label: '赛博女武神 · 雨夜主视觉画板',
+    type: 'composite_artboard',
+    assetId: 'sp_valk_img1',
+    params: { ratio: '16:9', resolution: '2K', lockedSlots: ['portrait', 'mannequin', 'costume', 'mask'], engine: 'ComfyUI ControlNet + VTON' },
+    updatedAt: '刚刚',
+  },
+
+  // Settings states
+  driveQuery: '',
+  driveStatusFilter: 'all',
+  drivePage: 1,
+  drivePageSize: 6,
+  legacyCompare: 'new',
+  legacyScanned: false,
+  settingsGenTab: 'security',
+  settingsGenQuery: '',
+  dsTab: 'foundations',
+  studioChatOpen: false,
+  inspectorItemId: null,
+  inspectorTab: 'preview',
+  detailPromptLang: 'zh',
+};
+
+window.CS.$ = (id) => document.getElementById(id);
+
+window.CS.showToast = function showToast(msg, action) {
+  const el = window.CS.$('toast');
+  if (!el) return;
+  if (action && action.label && action.onClick) {
+    el.innerHTML = `<span>${msg}</span><button id="toastActBtn" style="margin-left:10px;padding:3px 9px;border-radius:6px;background:var(--accent);color:#fff;font-size:12px;font-weight:600;pointer-events:auto;">${action.label}</button>`;
+    el.style.pointerEvents = 'auto';
+    const btn = document.getElementById('toastActBtn');
+    if (btn) btn.addEventListener('click', () => { el.classList.remove('show'); action.onClick(); });
+  } else {
+    el.textContent = msg;
+    el.style.pointerEvents = 'none';
+  }
+  el.classList.add('show');
+  clearTimeout(window.CS._toastTimer);
+  window.CS._toastTimer = setTimeout(() => el.classList.remove('show'), action ? 4800 : 2800);
+};
+
+window.CS.getActiveSpaceMeta = function getActiveSpaceMeta() {
+  const { DATA, state } = window.CS;
+  if (state.activeSpace === 'sandbox') {
+    return {
+      id: 'sandbox',
+      isSandbox: true,
+      name: '自由草稿箱',
+      shortLabel: '⚡ 自由草稿模式',
+      drivePath: '/CreatorStudio_Workspace/01_Quick_Drafts',
+      proj: null,
+    };
+  }
+  const proj = DATA.projects.find((p) => p.id === state.activeSpace) || DATA.projects[0];
+  return {
+    id: proj.id,
+    isSandbox: false,
+    name: proj.name,
+    shortLabel: `📁 ${proj.name}`,
+    drivePath: proj.driveRoot || `/CreatorStudio_Workspace/Projects/${proj.name}`,
+    proj,
+  };
+};
+
+window.CS.selectCanvasNode = function selectCanvasNode(payload) {
+  window.CS.state.liveSelection = {
+    ...payload,
+    spaceId: window.CS.state.activeSpace,
+    updatedAt: new Date().toTimeString().slice(0, 8),
+  };
+  if (window.CS.renderTopbarContext) window.CS.renderTopbarContext();
+};
+
+// Core Cross-Scene Asset Bus: Save from ANY Studio -> Instantly lands in Asset Space + Google Drive Tree + Queue
+window.CS.saveArtifactToSpace = function saveArtifactToSpace(input) {
+  const { DATA, state, getActiveSpaceMeta, showToast, render, go } = window.CS;
+  const sp = getActiveSpaceMeta();
+  const subfolder = sp.isSandbox ? '01_Quick_Drafts' : (input.driveSubfolder || 'Images');
+  const id = 'sp_new_' + Date.now();
+  const item = {
+    id,
+    title: input.title,
+    spaceId: sp.id,
+    spaceName: sp.isSandbox ? '01_Quick_Drafts' : sp.name,
+    category: input.category || 'image',
+    catLabel: input.catLabel || '图像',
+    modality: input.modality || 'image',
+    facet: input.facet || '最新产出',
+    rights: '自有',
+    size: input.size || '2560 × 1440',
+    fileSize: input.fileSize || '5.4 MB',
+    ver: input.ver || 'v1',
+    versionCount: input.versionCount || 1,
+    driveSynced: true,
+    driveSubfolder: subfolder,
+    img: input.img || 'assets/rain.png',
+    sha: (Date.now().toString(16) + 'a8f3c9d1e4b072651c209f88e1d4a7c3').slice(0, 40),
+    updated: '刚刚',
+    formats: input.formats || [{ key: 'png', label: '无损原图 (.png)', ext: 'png' }],
+    lineage: input.lineage || { studio: input.studio || '创作台', model: input.model || 'Studio Pipeline', prompt: input.prompt || '', inputs: input.inputs || [] },
+    usages: [sp.isSandbox ? '位于自由草稿箱（可随时转正移入项目）' : `${sp.name} · 最新回存`],
+    metaExtra: input.metaExtra || null,
+  };
+
+  DATA.spaceItems.unshift(item);
+  DATA.driveQueue.unshift({
+    id: 'dq_' + Date.now(),
+    assetId: id,
+    filename: sp.isSandbox ? `01_Quick_Drafts/${item.title}.${item.formats[0].ext}` : `Projects/${sp.name}/${subfolder}/${item.title}.${item.formats[0].ext}`,
+    folder: `${subfolder}/`,
+    status: 'synced',
+    attempts: 1,
+    msg: '流式分片完成 · SHA-256 一致 · manifest 已更新',
+    created: '刚刚',
+  });
+  DATA.mcpActivity.unshift({
+    time: '刚刚',
+    tool: '工作台写入总线',
+    project: item.spaceName,
+    op: `CAS + Drive 归档 · ${item.title} (${subfolder})`,
+  });
+
+  render();
+  showToast(`已存入资料空间 & Google Drive (${sp.isSandbox ? '01_Quick_Drafts' : `${sp.name}/${subfolder}`})`, {
+    label: '去资料空间查看 →',
+    onClick: () => {
+      state.spaceScope = sp.isSandbox ? 'sandbox' : 'all';
+      state.spaceModality = '全部';
+      state.spacePage = 1;
+      go({ mode: 'main', route: 'space' });
+      setTimeout(() => window.CS.openMultimodalInspector && window.CS.openMultimodalInspector(id), 80);
+    },
+  });
+  return item;
+};
+
+// Real Browser Local Download Helper (generates actual downloadable files for every modality!)
+window.CS.downloadArtifactLocal = function downloadArtifactLocal(item, formatKey) {
+  const { DATA, showToast } = window.CS;
+  const fmt = (item.formats || []).find((f) => f.key === formatKey) || (item.formats && item.formats[0]) || { key: 'png', label: '原件', ext: 'json' };
+  const safeName = item.title.replace(/[\\/:*?"<>|\s]+/g, '_');
+  const filename = `${safeName}_${item.ver}.${fmt.ext}`;
+
+  let content = '';
+  let mime = 'application/octet-stream';
+  if (fmt.key === 'wechat_html' || fmt.key === 'html') {
+    mime = 'text/html;charset=utf-8';
+    content = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>${item.title}</title><body style="max-width:720px;margin:40px auto;font-family:-apple-system,sans-serif;line-height:1.8;color:#191d28;"><h1>${DATA.docAst.title}</h1><p style="color:#646c7c;">${DATA.docAst.subtitle}</p><hr/><p>${DATA.docAst.blocks[0].text}</p><p style="padding:14px;background:#ebf0ff;border-left:4px solid #2857eb;border-radius:6px;">Exported from Creator Studio v5.0 · SHA-256: ${item.sha}</p></body></html>`;
+  } else if (fmt.key === 'xlsx') {
+    mime = 'text/csv;charset=utf-8';
+    const tbl = DATA.docAst.blocks.find((b) => b.type === 'table');
+    content = '\uFEFF' + (tbl ? [tbl.columns.join(','), ...tbl.rows.map((r) => r.join(','))].join('\n') : 'Item,Value\nBudget,23000');
+  } else {
+    mime = 'application/json;charset=utf-8';
+    content = JSON.stringify({
+      exportedBy: 'Creator Studio v5.0 Local Stream Exporter',
+      filename,
+      format: fmt.label,
+      assetId: item.id,
+      title: item.title,
+      space: item.spaceName,
+      drivePath: `/CreatorStudio_Workspace/${item.spaceId === 'global' ? '00_Global_Assets' : item.spaceId === 'sandbox' ? '01_Quick_Drafts' : `Projects/${item.spaceName}/${item.driveSubfolder}`}/${filename}`,
+      sha256: item.sha,
+      lineage: item.lineage,
+    }, null, 2);
+  }
+
+  try {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (_) {}
+  showToast(`已触发本地下载：${filename}（${fmt.label}）`);
+};
+
+// Cross-Scene Push Router: Send ANY Asset Space item straight into any of the 4 Studios!
+window.CS.pushArtifactToStudio = function pushArtifactToStudio(item, targetStudio, slotHint) {
+  const { state, go, showToast } = window.CS;
+  if (targetStudio === 'image') {
+    const slot = slotHint || (item.category === 'portrait' ? 'portrait' : item.category === 'mannequin' ? 'mannequin' : item.category === 'costume' ? 'costume' : 'portrait');
+    state.imgSlots[slot] = { id: item.id, title: item.title, img: item.img, locked: true };
+    go({ mode: 'main', route: 'studio-image' });
+    showToast(`已将「${item.title}」推入图像合成 · ${slot === 'portrait' ? '人物肖像槽' : slot === 'mannequin' ? '白模姿态槽' : '服装平铺槽'}`);
+  } else if (targetStudio === 'video') {
+    if (slotHint === 'last') state.videoLastFrame = { id: item.id, title: item.title, img: item.img };
+    else state.videoFirstFrame = { id: item.id, title: item.title, img: item.img };
+    state.videoSubMode = 'gen';
+    state.videoGenMode = 'flf';
+    go({ mode: 'main', route: 'studio-video' });
+    showToast(`已将「${item.title}」送入视频生成 · ${slotHint === 'last' ? '尾帧槽' : '首帧槽'}`);
+  } else if (targetStudio === 'doc') {
+    const imgBlock = window.CS.DATA.docAst.blocks.find((b) => b.type === 'image');
+    if (imgBlock) {
+      imgBlock.assetId = item.id;
+      imgBlock.img = item.img;
+      imgBlock.caption = `图 · ${item.title} (${item.ver} · 来自资料空间)`;
+    }
+    go({ mode: 'main', route: 'studio-doc' });
+    showToast(`已将「${item.title}」嵌入文档与排版块编辑器`);
+  } else if (targetStudio === 'game3d') {
+    state.g3dRefAsset = { id: item.id, title: item.title, img: item.img };
+    state.gameSubMode = item.modality === 'vfx' ? 'vfx' : '3d';
+    go({ mode: 'main', route: 'studio-game3d' });
+    showToast(`已将「${item.title}」载入游戏 3D 与特效工作台`);
+  }
+};
+
+window.CS.closeAllPopovers = function closeAllPopovers() {
+  document.querySelectorAll('.popover.open').forEach((p) => p.classList.remove('open'));
+};
+
+window.CS.togglePopover = function togglePopover(id) {
+  const el = window.CS.$(id);
+  if (!el) return;
+  const wasOpen = el.classList.contains('open');
+  window.CS.closeAllPopovers();
+  if (!wasOpen) el.classList.add('open');
+};
+
+window.CS.go = function go(patch) {
+  Object.assign(window.CS.state, patch);
+  window.CS.closeAllPopovers();
+  const app = window.CS.$('app');
+  if (app) app.classList.remove('mobile-open');
+  if (typeof window.CS.render === 'function') window.CS.render();
+};

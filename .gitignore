@@ -1,0 +1,14 @@
+node_modules/
+dist/
+library/
+.DS_Store
+.env*
+!.env.example
+target/
+coverage/
+test-results/
+playwright-report/
+__pycache__/
+.venv/
+*.tsbuildinfo
+.studio-local/

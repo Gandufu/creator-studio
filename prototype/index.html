@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Creator Studio v5.0 · 平行双模跨模态 AI 创作与资产平台原型</title>
+<link rel="stylesheet" href="styles/tokens.css?v=500">
+<link rel="stylesheet" href="styles/reset-base.css?v=500">
+<link rel="stylesheet" href="styles/shell.css?v=500">
+<link rel="stylesheet" href="styles/components.css?v=500">
+<link rel="stylesheet" href="styles/views.css?v=500">
+<link rel="stylesheet" href="styles/v5-refactor.css?v=500">
+</head>
+<body>
+<div class="app" id="app">
+  <!-- LEFT SIDEBAR: Parallel Dual-Mode Primary Navigation OR Independent Settings Sub-Shell -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sb-head">
+      <div class="brand">
+        <div class="brand-mark">
+          <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M8 1.8L13.5 5v6L8 14.2 2.5 11V5L8 1.8z"/>
+            <path d="M8 8.2V14M2.8 5.2L8 8.2l5.2-3"/>
+          </svg>
+        </div>
+        <span>Creator Studio <small>v5</small></span>
+      </div>
+    </div>
+    <nav class="sb-nav" id="sbNav" aria-label="主导航"></nav>
+    <div class="sb-foot" id="sbFoot"></div>
+  </aside>
+
+  <!-- RIGHT MAIN WORKSPACE -->
+  <div class="main-col">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="icon-btn" id="toggleSidebar" title="收起/展开侧栏" aria-label="收起侧栏">
+          <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5">
+            <rect x="2" y="2.5" width="12" height="11" rx="2"/>
+            <line x1="6" y1="2.5" x2="6" y2="13.5"/>
+          </svg>
+        </button>
+
+        <!-- Dual-Mode Context Switcher (Quick Sandbox <-> Project Mode) -->
+        <div class="menu-wrap">
+          <button class="ctx-switcher" id="ctxSwitcherBtn" title="切换自由草稿模式或具体项目空间"></button>
+          <div class="popover left" id="ctxSwitcherPop" style="width:320px;"></div>
+        </div>
+
+        <!-- Google Drive Real-Time Directory Tree Pill -->
+        <button class="drive-pill" id="driveTreeBtn" title="查看映射的 Google Drive 真实文件夹目录树">
+          <span class="live-dot"></span>
+          <span id="drivePillLabel">Google Drive 已同步</span>
+        </button>
+      </div>
+
+      <div class="topbar-right">
+        <button class="cmd-trigger" id="openCmd" title="全局搜索与跳转">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5">
+            <circle cx="7" cy="7" r="4.5"/><line x1="10.5" y1="10.5" x2="14" y2="14"/>
+          </svg>
+          <span>搜索项目、资产或场景…</span>
+          <span class="kbd">⌘K</span>
+        </button>
+
+        <!-- MCP Live Connected Agents Pill -->
+        <div class="menu-wrap">
+          <button class="mcp-pill" id="mcpStatusBtn" title="查看已连接的外部 AI Agent 与当前画布选中态">
+            <span class="live-dot"></span>
+            <span>MCP (2 Agents)</span>
+          </button>
+          <div class="popover" id="mcpStatusPop" style="width:320px;padding:12px;"></div>
+        </div>
+
+        <!-- Global Asset Space Slide-Out Drawer Toggle -->
+        <button class="btn btn-secondary btn-sm" id="openSpaceDrawerBtn" title="打开全局资料空间抽屉，跨场景直接选入复用">📦 资料空间</button>
+
+        <!-- Async Task Queue Popover -->
+        <div class="menu-wrap">
+          <button class="icon-btn task-dot" id="taskBtn" title="异步生成与渲染队列" aria-label="后台任务">
+            <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5">
+              <circle cx="8" cy="8" r="6"/><path d="M8 4.8V8l2.2 1.4"/>
+            </svg>
+          </button>
+          <div class="popover" id="taskPopover" style="width:310px;padding:11px;"></div>
+        </div>
+
+        <!-- Design Spec / Architecture Menu -->
+        <div class="menu-wrap">
+          <button class="topbar-chip" id="specMenuBtn" title="设计规范与架构图">规范 ▾</button>
+          <div class="popover" id="specPopover" style="width:206px;">
+            <button class="pop-item" id="openDsBtn">UI 设计系统画板 (DESIGN.md)</button>
+            <button class="pop-item" id="openArchBtn">四层产品架构与双模闭环</button>
+            <button class="pop-item" id="toggleSpecs">切换定宽规范标尺</button>
+          </div>
+        </div>
+
+        <button class="icon-btn" id="toggleTheme" title="切换深色 / 浅色主题" aria-label="切换主题">
+          <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5">
+            <circle cx="8" cy="8" r="3.2"/><path d="M8 1.8v1.4M8 12.8v1.4M1.8 8h1.4M12.8 8H14M3.6 3.6l1 1M11.4 11.4l1 1M12.4 3.6l-1 1M4.6 11.4l-1 1"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="stage" id="stage"></main>
+  </div>
+</div>
+
+<!-- ZERO-FOOTPRINT FLOATING BULK SELECTION BAR -->
+<div class="float-bar" id="floatBar" role="region" aria-label="批量操作">
+  <span id="floatCount" class="num" style="font-size:12.5px;font-weight:600;">已选 0 项</span>
+  <span class="sep"></span>
+  <button class="float-btn" data-bulk="all">全选本页</button>
+  <button class="float-btn" data-bulk="zip">📦 打包下载 (.zip)</button>
+  <button class="float-btn" data-bulk="move">📁 移入正式项目</button>
+  <button class="float-btn" data-bulk="drive">☁ 同步 Drive</button>
+  <button class="float-btn" data-bulk="archive">归档</button>
+  <span class="sep"></span>
+  <button class="float-btn" data-bulk="clear" aria-label="取消选择">✕</button>
+</div>
+
+<!-- MULTI-MODAL ONLINE INSPECTOR MODAL -->
+<div class="backdrop" id="inspectorBackdrop">
+  <div class="inspector-modal" id="inspectorModal" role="dialog" aria-modal="true" aria-labelledby="inspectorTitle">
+    <div class="modal-head">
+      <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+        <h3 id="inspectorTitle" style="font-size:15px;">多模态在线查看器</h3>
+        <span id="inspectorSubBadge"></span>
+      </div>
+      <button class="icon-btn" id="closeInspector" aria-label="关闭">✕</button>
+    </div>
+    <div class="inspector-grid" id="inspectorBody"></div>
+    <div class="modal-foot" id="inspectorFoot"></div>
+  </div>
+</div>
+
+<!-- GENERIC DIALOG (Drive Tree / New Project / Case Dissect / MCP 2-Step Grant / Confirm) -->
+<div class="backdrop" id="dialogBackdrop">
+  <div class="dialog-box" id="dialogBox" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <h3 id="dialogTitle">弹窗</h3>
+      <button class="icon-btn" id="closeDialog" aria-label="关闭">✕</button>
+    </div>
+    <div class="modal-body" id="dialogBody"></div>
+    <div class="modal-foot" id="dialogFoot"></div>
+  </div>
+</div>
+
+<!-- COMMAND PALETTE (⌘K) -->
+<div class="backdrop" id="cmdBackdrop">
+  <div class="cmd-modal" role="dialog" aria-modal="true" aria-label="全局搜索">
+    <div class="cmd-input-row">
+      <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5">
+        <circle cx="7" cy="7" r="4.5"/><line x1="10.5" y1="10.5" x2="14" y2="14"/>
+      </svg>
+      <input id="cmdInput" type="text" placeholder="搜索项目、资产、4 大自由创作台、MCP Tools 或 Skills…">
+      <span class="kbd">ESC</span>
+    </div>
+    <div class="cmd-list" id="cmdList"></div>
+  </div>
+</div>
+
+<!-- RIGHT DRAWER (Global Asset Space Drawer / MCP Guide / Env Reference) -->
+<div class="drawer-backdrop" id="drawerBackdrop">
+  <div class="drawer" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <h3 id="drawerTitle">抽屉</h3>
+      <button class="icon-btn" id="closeDrawer" aria-label="关闭">✕</button>
+    </div>
+    <div class="drawer-body" id="drawerBody"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- Modular Scripts (zero CORS errors on direct file:// open) -->
+<script defer src="js/icons.js?v=500"></script>
+<script defer src="js/data.js?v=500"></script>
+<script defer src="js/store.js?v=500"></script>
+<script defer src="js/pagination.js?v=500"></script>
+<script defer src="js/shell.js?v=500"></script>
+<script defer src="js/views/design-system.js?v=500"></script>
+<script defer src="js/views/projects-board.js?v=500"></script>
+<script defer src="js/views/asset-space.js?v=500"></script>
+<script defer src="js/views/inspiration.js?v=500"></script>
+<script defer src="js/views/studio-image.js?v=500"></script>
+<script defer src="js/views/studio-video.js?v=500"></script>
+<script defer src="js/views/studio-doc.js?v=500"></script>
+<script defer src="js/views/studio-pixel.js?v=500"></script>
+<script defer src="js/views/studio-previs.js?v=500"></script>
+<script defer src="js/views/studio-game3d.js?v=500"></script>
+<script defer src="js/views/mcp-hub.js?v=500"></script>
+<script defer src="js/views/settings-drive.js?v=500"></script>
+<script defer src="js/views/settings-other.js?v=500"></script>
+<script defer src="js/app.js?v=500"></script>
+</body>
+</html>

@@ -1,0 +1,51 @@
+# 02 · 信息架构与导航收敛规范（v5.0 平行双模架构）
+
+> 本规范正式终结旧版 `5 + 1` 与 `4 + 2` 的路径分歧，确立 **「平行对等入口 + 顶栏双模上下文总线 + 独立设置治理子壳」** 的终极信息架构。
+
+---
+
+## 1. 全局双模上下文机制（核心解耦）
+
+顶栏（固定 `56px`）左侧常驻唯一 **工作上下文切换器（Context Switcher）**：
+
+| 工作模式 | 顶栏显示 | 默认落盘与 Google Drive 路径 | 右侧资料空间抽屉行为 |
+| :--- | :--- | :--- | :--- |
+| **模式 A · 自由创作模式（Quick Sandbox）** | `⚡ 自由草稿箱` | `/CreatorStudio_Workspace/01_Quick_Drafts/` | 展示自由草稿箱 + 全局公共复用库（御用模特/白模/母版）；满意后可一键「转正移入项目」或下载本地 |
+| **模式 B · 项目驱动模式（Project Mode）** | `📁 <项目名>`（如 `赛博女武神新游宣发`） | `/CreatorStudio_Workspace/Projects/<项目名>/{Images,Videos,Docs_Publish,Game_3D_VFX}/` | 自动加载本项目专属资产 + 全局公共复用库，创作台自动载入项目设定锁（锁定角色/Brand Kit/3D 面数规范） |
+
+顶栏其余元素严格克制：
+- **左侧**：`侧栏折叠` · `上下文切换器` · `Google Drive 同步状态胶囊（点击展开实时目录树弹窗）`
+- **右侧**：`全局搜索 ⌘K` · `异步任务/渲染队列气泡` · `[🔌 MCP 状态（含活跃 Agent 数与当前选区快捷入口）]` · `[📦 资料空间抽屉开关]` · `Dark / Light 主题切换`
+
+---
+
+## 2. 左侧一级平行导航（零折叠树，清晰分区）
+
+侧栏固定 `224px`（折叠态 `64px`），分为 3 个轻视觉分区，彻底消灭「项目」与「创作台」两张皮，以及「素材库 / 参考图库 / 资料空间」三张皮：
+
+| 分区 | 一级入口 | 路由 | 对标标杆 | 核心职责 |
+| :--- | :--- | :--- | :--- | :--- |
+| **工作与资产** | **01. 项目管理** | `/projects` | Linear + Frame.io | 项目卡片墙、跨模态任务看板（待生图/剪辑/排版/3D 验收）、项目设定锁、新建项目自动建 Drive 目录、渠道复盘 |
+| | **02. 资料空间** | `/space` | Playbook + Google Drive + Frame Set | **统一承载全局复用库 / 自由草稿箱 / 项目资料 + 人像/服装/白模分面筛选 + 版权状态机**；卡片支持版本堆叠、Drive 绿标、多模态在线 Inspector、单文件多格式/打包 `.zip` 本地下载、一键推入 4 大场景复用 |
+| | **03. 灵感与提示词** | `/inspiration` | Frame Set | 图文案例 5 列画廊（多图逐词拆解）、纯提示词 5 列文字卡、清单预检与 X/Twitter 批量去重采集、审核入馆 |
+| **四大自由创作台** | **04. 图像合成** | `/studio/image` | Lovart AI + WeShop AI | 4 结构化输入槽（肖像/白模/服装/蒙版）+ 无限画布/卷帘对比/悬浮工具条 + T-Pose 三视图 |
+| | **05. 视频生成与剪辑** | `/studio/video` | Google Flow + Veo/Omni + 剪映 Web | 双子模式无缝串联：`AI 视频生成`（文生/首尾帧/Ingredients 多参考锁/镜头延展/运镜/原生音频/分镜池）⇄ `多轨剪辑 NLE`（Descript 文本删气口/Beat-Snap/Whisper 字幕） |
+| | **06. 文档与排版** | `/studio/doc` | Gamma + 秀米 / 壹伴 | 统一块编辑器 `DocAST v1` + 右侧 6 端实时切换预览（Word/PPT/Excel 公式/HTML/公众号内联手机预览/小红书 3:4 套图切片） |
+| | **07. 游戏 3D 与特效** | `/studio/game3d` | Tripo + Meshy + PixelLab | 顶部 4 分段子模式清晰隔离：`3D 建模与绑骨` · `游戏 VFX 序列帧/Shader` · `2D 像素与骨骼` · `3D 构图布光预演` |
+| **底部固定** | **08. MCP & Skills 中心** | `/mcp`（兼容 `/settings/mcp`） | OpenDesign + Figma Dev Mode | MCP Server 配置（Stdio / HTTP）、Token 与分级预算、10+ Tools 调试、`data-studio-node-id` 实时选区 JSON、AI 提案、4 套官方 `SKILL.md` |
+| | **公开灵感馆 ↗** | `/gallery` | Frame Set | 独立只读前台展示视角（热门标签、图文/纯提示词、角色配方试配、读者 Google 登录） |
+| | **系统设置 ⚙** | `/settings/*` | OpenAI Platform | 切换为独立后台治理子壳（Google OAuth 与 Drive 队列、模型与本机引擎连接、全局配置、账号、字典、数据核验、旧库只读迁移） |
+
+---
+
+## 3. 历史路由与深链 100% 兼容映射
+
+| 旧路由 / MCP 深链 | v5.0 落点 |
+| :--- | :--- |
+| `/`、`/workbench` | `/projects`（项目管理总览与跨模态看板） |
+| `/assets`、`/references/portrait\|costume\|pose` | `/space`（自动定位至对应分库与分面标签） |
+| `/compose`、`/compose?proposal=<id>` | `/studio/image`（自动载入提案参数锁与参考槽） |
+| `/studio/canvas`、`/studio/previs` | `/studio/image`（画板）/ `/studio/game3d?sub=previs` |
+| `/studio/video`、`/studio/writing`、`/studio/slides`、`/studio/game` | 分别直达 `/studio/video`、`/studio/doc`、`/studio/game3d` 对应子模式 |
+| `/settings/mcp`、`/settings/mcp?proposals=1` | `/mcp`（直达授权/提案 Tab） |
+| `/admin/drive`、`/admin/legacy`、`/settings/connections` | 独立 Settings 子壳对应治理页 |

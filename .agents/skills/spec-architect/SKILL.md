@@ -1,0 +1,22 @@
+---
+name: spec-architect
+description: 以 Spec-Driven Development 方式维护 Creator Studio 的四层产品架构、信息架构、模块契约与验收清单。当新增需求、调整页面归属、规划开发里程碑或审查是否遗漏功能闭环时激活。
+---
+
+# Spec Architect Skill（产品架构与 Spec 驱动编排）
+
+## 核心原则
+
+1. **先画闭环，再落页面**：任何功能必须回溯至 `specs/00-overview/product-architecture.svg` 的四层职责之一（01 上层业务应用 / 02 专业创作能力 / 03 共用创作基础 / 04 外部工具与基础设施），并确认“入口 → 决策 → 产物归档 → 追溯复用”四步闭环完整。
+2. **绝不膨胀主导航**：日常侧栏严格锁定 5 个核心对象（`首页` / `项目` / `素材库` / `灵感库` / `创作台`）+ 底部 2 项（`灵感馆 ↗` / `设置 ⚙`）。任何新后台配置或运维能力只能进入独立 Settings 子壳对应分组。
+3. **需求编号可追踪**：对照 `specs/00-overview/01-product-vision.md` 中的 CS-01 至 CS-17 需求表，确保旧版（`archive/legacy-v1/docs/`）的核心能力零遗漏，同时诚实区分“首期已闭环”与“后续规划中”。
+
+## 执行步骤
+
+1. **阅读事实源**：读取 `AGENTS.md`、`specs/00-overview/01-product-vision.md`、`specs/00-overview/02-information-architecture.md` 及目标模块的 `specs/02-modules/*.md`。
+2. **闭环影响分析**：检查新需求是否涉及：
+   - 对象版本锁定（项目/母稿/素材/作品定稿不互相静默覆盖）；
+   - 人工确认边界（付费、版权、公开、云盘上传、MCP 令牌）；
+   - 历史路由兼容（37 条旧路由与 MCP 返回链接）。
+3. **先改 Spec 与原型**：更新对应 `specs/02-modules/*.md` 和 `specs/03-implementation/acceptance-checklist.md`，必要时先在 `prototype/` 验证交互后再进入业务代码实现。
+4. **输出可交付任务包**：每个实施批次必须写明目标文件、数据契约、状态机（空态/加载/错误/成功）与视觉验收点。
