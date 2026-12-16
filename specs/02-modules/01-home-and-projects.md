@@ -40,7 +40,7 @@
 点击 `+ 新建项目` 弹出精简弹窗：
 - 输入项目名称、业务类型预设、可选 Brand Kit 与 3D 面数规范；
 - 勾选「自动在 Google Drive 初始化 4 大标准子目录（`Images / Videos / Docs_Publish / Game_3D_VFX`）」；
-- 确认创建后：写入 `project`（`V29`）与 `drive_folder_map`（`V32`），顶栏自动切换至新项目上下文，并立即在资料空间与 Drive 目录树可见。
+- 确认创建后：在同一事务内写入 `spaces`、`projects` 与 `drive_folder_maps`（若已绑定 Google Drive 则异步建树），顶栏自动切换至新项目上下文，并立即在资料空间与 Drive 目录树可见。
 
 ---
 

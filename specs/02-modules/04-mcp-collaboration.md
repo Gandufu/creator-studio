@@ -6,7 +6,7 @@
 
 ## 1. 页面布局与 5-Tab 结构
 
-- **页头**：`MCP & Skills 中心` + 实时连接状态徽标（如 `已连接 2 个外部 Agent · 回环 127.0.0.1:4391`）+ 右侧 `? 接入指引` 抽屉 + 主按钮 **`+ 新建授权令牌`**。
+- **页头**：`MCP & Skills 中心` + 实时连接状态徽标（如 `已连接 2 个外部 Agent · Streamable HTTP /mcp`）+ 右侧 `? 接入指引` 抽屉 + 主按钮 **`+ 新建授权令牌`**。
 - **5 个清晰 Tab**：
   1. **`接入与授权`**：Stdio / Streamable HTTP 配置代码卡（一键复制）+ 令牌权限与每日预算表 + 2 步安全签发弹窗（Step 2 仅展示一次令牌，默认掩码，支持下载 `mcp.env`）；
   2. **`Tools 调试台 (10+)`**：全量核心 MCP Tools 列表（带 Tier 0/1/2 安全等级徽标）、参数 JSON 编辑器与实时模拟/本机调用结果面板；
@@ -16,22 +16,24 @@
 
 ---
 
-## 2. MCP v3 协议契约：3 类 Resources + 分级 Tools
+## 2. MCP v3 协议契约：4 类 Resources + 12 个分级 Tools
 
-### 2.1 三类实时 MCP Resources
-1. **`studio://space/assets?space={global|sandbox|project_id}&category={cat}&q={q}`**
-   返回资料空间（本地 CAS + Google Drive 同步账本）中的可复用素材、版本堆叠、版权状态、SHA-256 与下载端点。
-2. **`studio://canvas/selection`**
+### 2.1 四类实时 MCP Resources（对标 Figma MCP，完整覆盖项目、进度、资产与选区）
+1. **`studio://projects`**
+   列出当前授权工作区内的所有相关项目、设定锁摘要与跨模态看板进度统计（待生图/视频/文档/3D/已完成计数）。
+2. **`studio://projects/{id}/spec`**
+   返回指定项目的锁定角色/白模/服装 ID、Brand Kit 色板字体、排版母版、3D 面数/骨骼规范以及实时看板任务进度列表。
+3. **`studio://space/assets?space={global|sandbox|project_id}&modality={mod}&q={q}`**
+   返回资料空间（本地/云盘 CAS + Google Drive 同步账本）中的可复用素材、版本堆叠、版权状态、SHA-256 与下载端点。
+4. **`studio://canvas/selection`**
    基于 `data-studio-node-id` 实时返回创作者当前在图像画布、视频时间轴、文档块编辑器或 3D 视口中框选的对象 ID、参数与上游参考资产。
-3. **`studio://projects/{id}/spec`**
-   返回项目的锁定角色/白模/服装 ID、Brand Kit 色板字体、排版母版与 3D 面数/骨骼规范。
 
-### 2.2 核心 MCP Tools 与 4 级安全/成本治理（`V33`）
+### 2.2 核心 MCP Tools 与 4 级安全/成本治理（`mcp_tokens` + `mcp_budget_ledger`）
 
 | 安全等级 | 核心 Tools | 默认执行模式与硬护栏 |
 | :--- | :--- | :--- |
 | **Tier 0 · 只读检索** | `studio_health`、`space_search_assets`、`studio_read_case`、`studio_find_references`、`studio_read_timeline`、`studio_document_excerpt` | 授权即可直调；外部参考文本严格按不可信纯数据隔离，绝不当作指令执行 |
-| **Tier 1 · 本机确定性零费用操作** | `project_manage`（建项目并初始化 Drive 目录树）、`space_download_local`（返回受限下载流或写入白名单本地工程目录如 Unity `Assets/Models/`）、`doc_compile_multiformat`（编译 6 端文档入库）、`video_timeline_render`（本地 FFmpeg 渲染入库）、`studio_import_asset`、`studio_save_case`、`studio_save_recipe` | 开启 `local_exec` / `ingest` 权限后可直接执行；`space_download_local` 强制校验 `allowed_download_roots` 白名单与系统目录黑名单防路径穿越 |
+| **Tier 1 · 本机确定性零费用操作** | `project_manage`（建项目并初始化 Drive 目录树）、`space_download_local`（云端模式返回一次性签名下载 URL + SHA-256；仅本机模式命中白名单可直写本地工程目录如 Unity `Assets/Models/`）、`doc_compile_multiformat`（编译 6 端文档入库）、`video_timeline_render`（本地/服务器 FFmpeg 渲染入库）、`studio_import_asset`、`studio_save_case`、`studio_save_recipe` | 开启 `local_exec` / `ingest` 权限后可直接执行；`APP_MODE=server` 严禁服务器本地磁盘写入；`APP_MODE=local` 强制校验 `allowed_download_roots` 白名单防路径穿越 |
 | **Tier 2 · 付费云端生成** | `image_tryon_compose`、`image_ortho_multiview`、`video_generate_and_extend`、`game3d_generate_asset`、`game_vfx_generate` | **默认 `mode="propose"`**（提交待审提案并返回直达网页链接由人 1 键确认）；仅当 Owner 为该 Token 显式开启 `paid_exec` 且设定每日金额/次数上限时，允许 `mode="budget_execute"`，强制携带幂等 `ref` UUID 并由 `mcp_budget_ledger` 原子锁扣，杜绝 Agent 循环烧钱 |
 | **Tier 3 · 永久网页人工边界** | 版权状态升级、公开入馆、外部平台发布、签发/撤销 Token、断开云盘 | 严禁暴露给任何 MCP Tool，必须由创作者在网页亲自核对点击 |
 

@@ -6,7 +6,7 @@
 
 ## 1. Google Drive 自动维护的标准物理目录树
 
-通过本机回环 + PKCE S256 + `drive.file` 最小范围绑定账号后，平台幂等创建并维护如下目录树（映射记录存于 `V32` `drive_folder_map` 表）：
+通过 OAuth 2.0 + PKCE S256 + `drive.file` 最小范围绑定账号后（回调地址由 `PUBLIC_BASE_URL` 驱动，支持本机回环与云服务器 HTTPS），平台按工作区幂等创建并维护如下目录树（映射记录存于 `drive_folder_maps` 表）：
 
 ```text
 /CreatorStudio_Workspace/
@@ -23,7 +23,7 @@
 
 ### 权限与大文件流式工程约束
 - **最小权限 + Picker 破局**：坚持 `drive.file` scope，应用拥有其所建根目录树下全部文件的读写、更新与回拉权限；若需导入用户在网盘外部手动放入的既有文件，通过前端 **Google Picker API** 点选授权后流式拉入本机 CAS。
-- **彻底告别 Base64 OOM**：`MediaStore` 支持 `4 GiB` 流式写入与 3D/文档 MIME；`workers/drive-sync` 直接读取已校验本地文件路径，按 **8 MiB 分片 Google Drive Resumable Upload**（预留 `files/generateIds` 防重传 + 断网断点续传），上传完成后回读远端 `id / parents / size / sha256Checksum`，一致方标记「云端已校验 · SHA-256 一致」。
+- **彻底告别 Base64 OOM**：`BlobStorage`（默认 `local-cas`，可切 `s3`）支持 `4 GiB` 异步分块流式落盘与 3D/文档 MIME；后台同步协程直接以只读异步流读取已校验对象，按 **8 MiB 分片 Google Drive Resumable Upload**（预留 `files/generateIds` 防重传 + 断网断点续传），上传完成后回读远端 `id / parents / size / sha256Checksum`，一致方标记「云端已校验 · SHA-256 一致」。
 - **冷热分层**：已通过 SHA-256 云端校验的大体积冷资产可释放本地热缓存（标记 `cloud_only_evicted`）；再次预览或下载时后端自动流式 `files.get?alt=media` 回拉重建热缓存。
 
 ---
@@ -33,7 +33,7 @@
 1. **单文件 / 多格式直下**：`GET /api/assets/{id}/download?format={raw|docx|pptx|xlsx|html|xhs_zip|glb|unity_fbx_zip|ue5_fbx_zip}`
    - 每张资料空间卡片与 Inspector 均提供醒目的 `[⬇️ 下载到本地]`（多格式资产自动弹出格式下拉）；底层走本地零拷贝流式直传或云端透明代理回拉。
 2. **多选 / 项目整包 `.zip` 导出**：`POST /api/spaces/{spaceId}/export.zip`
-   - 在「项目管理」或「资料空间」勾选多个跨模态资产或整个项目，后端使用 `ZipOutputStream` 边读边压流式输出标准目录结构 `.zip`（附 `manifest.json` 血缘与版权声明），支持 GB 级交付零临时大文件。
+   - 在「项目管理」或「资料空间」勾选多个跨模态资产或整个项目，后端使用 Python 流式压缩（`zipstream-ng`）边读边压输出标准目录结构 `.zip`（附 `manifest.json` 血缘与版权声明），支持 GB 级交付零临时大文件。
 
 ---
 

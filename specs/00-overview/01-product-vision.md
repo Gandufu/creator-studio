@@ -51,10 +51,10 @@ flowchart LR
 
 | 层次 | 目标生产技术底座 | 关键架构设计 |
 | :--- | :--- | :--- |
-| **数据与空间** | PostgreSQL + Flyway 增量迁移、不可变 `work_revision`、跨空间血缘溯源 | 统一 Space 容器内置 `00_Global_Assets`（全局公共库）与 `01_Quick_Drafts`（自由草稿箱），解除同项目引用死锁并支持多版本堆叠 `stack_id` |
-| **存储与云盘** | 流式 4GiB 本机 CAS（SHA-256 去重）+ Google Drive `drive.file` 最小权限 + Google Picker | 8MiB 分片 Resumable Upload、自动维护标准项目目录树、5s 防抖 `.project_manifest.json` 与单文件多格式/流式 `.zip` 本地直下 |
-| **四大创作台** | 统一 `studio_job` SSE 异步总线 + 专用 Workers | 拆分为 `comfy-router`、`doc-compiler`（6 端确定性编译）、`blender-pipeline`（重拓扑/4K PBR/自动绑骨）、`media-analysis`（Whisper + Beat-Snap）、`vfx-packer` |
-| **MCP 与安全** | MCP v3 Server（Stdio + Streamable HTTP）+ 4 套官方 `SKILL.md` | 暴露 3 类实时 Resources（含 `data-studio-node-id` 选区桥）、Tier 0–3 分级权限与 `mcp_budget_ledger` 原子防烧钱账本 |
+| **数据与空间** | PostgreSQL 17 + SQLAlchemy 2 / Alembic 迁移（`0001_initial` 起步）、多工作区隔离（`workspace_id`）、不可变版本堆叠与跨空间血缘 | 统一 `spaces` 容器内置 `00_Global_Assets`（全局公共库）与 `01_Quick_Drafts`（自由草稿箱），解除同项目引用死锁并支持多版本堆叠 `stack_id`；单机到云服务器（团队模式）零表结构返工 |
+| **存储与云盘** | `BlobStorage` 抽象层（默认流式 4GiB `local-cas` 卷，可平滑切 S3/R2）+ Google Drive `drive.file` 最小权限 + Google Picker | 8MiB 分片 Resumable Upload、自动维护标准项目目录树、5s 防抖 `.project_manifest.json` 与单文件多格式/流式 `.zip` 本地直下 |
+| **四大创作台** | React 19 (TS) 前端 + Python 3.12 (FastAPI) 单语言后端 + `studio_jobs` PG 队列/SSE + 可选 `--extra gpu` 扩展 | 服务端全统一 Python：内置 6 端文档编译器（`python-docx`/`python-pptx`/`openpyxl`/`css-inline`/`playwright`）、`FFmpeg` NLE 与 `trimesh`；商业 API 保障无 GPU 云服务器全闭环；有显卡节点同一代码直接解锁 ComfyUI/Whisper/Blender |
+| **MCP 与安全** | 官方 Python `mcp` SDK（Streamable HTTP `/mcp` + Stdio）+ 4 套官方 `SKILL.md` + `AES-256-GCM` 凭据库 | Figma MCP 形态：暴露 4 类实时 Resources（项目列表/项目设定进度/资料空间/画布选区 `data-studio-node-id`）、Tier 0–3 分级权限、`mcp_budget_ledger` 原子防烧钱账本与云端签名直链下载 |
 
 ---
 

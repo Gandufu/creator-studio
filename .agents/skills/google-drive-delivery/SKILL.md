@@ -8,7 +8,7 @@ description: 实现与维护 Creator Studio 的 Google OAuth 应用配置、灵�
 ## 权威契约
 
 - 业务 Spec：`specs/02-modules/05-google-drive-delivery.md`
-- 历史协议与安全边界参考：`archive/legacy-v1/docs/GoogleDrive.md`、`archive/legacy-v1/apps/web/src/management/Drive.tsx`
+- 架构与契约：`specs/01-architecture/03-database-schema.md`、`specs/01-architecture/04-api-and-worker-contracts.md`
 - 原型基准：`prototype/js/views/settings-drive.js`
 
 ## 完整闭环 4 要素（严禁缺项）
@@ -18,7 +18,7 @@ description: 实现与维护 Creator Studio 的 Google OAuth 应用配置、灵�
    - **`允许灵感馆读者使用 Google 登录`** 复选框（打通公开灵感馆读者账号体系）；
    - Google Cloud 控制台外链与内容定宽 `保存配置` 按钮。
 2. **Drive 账号授权、目录选择与自动同步**：
-   - 使用本机回环回调 + PKCE S256 与 `drive.file` 最小范围；凭据存系统凭据库（macOS 钥匙串 / Windows 凭据管理器），绝不写入项目包。
+   - 使用 OAuth 2.0 + PKCE S256 与 `drive.file` 最小范围，回调地址由 `PUBLIC_BASE_URL` 动态驱动（本机回环或云服务器 HTTPS）；Client Secret 与 Refresh Token 统一经 `AES-256-GCM`（`APP_ENCRYPTION_KEY`）加密后落 PostgreSQL `drive_connections`，绝不明文落库或写入导出包。
    - **3-Tab「选择交付目录」弹窗**：`可用文件夹`（列表拉取 + 分页 + 刷新）/ `新建文件夹`（在云盘创建并使用）/ `输入编号`（粘贴 Folder ID）。目录不可访问时明确报错停止，绝不静默改投根目录。
    - **`新成图自动同步`** 开关：开启前必须弹出 1 句话人工确认框；随时可一键关闭。
    - `断开本机连接`：1 句话确认移除本机凭据并停止排队，已上传云端文件保留。

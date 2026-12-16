@@ -1,0 +1,263 @@
+# 03 · PostgreSQL 17 完整数据模型与 DDL 规范（`0001_initial` 全新起步）
+
+> 本仓库为全新工程，**彻底摒弃旧版历史迁移号**，由 SQLAlchemy 2 + Alembic 生成 `0001_initial` 统一建表。所有业务表自第一天起即带有 `workspace_id` 多租户/团队隔离边界，本机单人模式与云服务器（Muse 团队）模式共享同一套表结构。
+
+---
+
+## 1. 全局建表约定
+
+1. **主键**：全部业务表主键为 `uuid`（应用层生成 **UUIDv7**，按时间有序、索引局部性极佳）。
+2. **时间戳**：统一使用 `timestamptz NOT NULL DEFAULT now()`，所有时间在库内以 UTC 存储。
+3. **软删除与归档**：核心实体（`projects`、`assets`、`inspiration_cases`）采用 `archived_at timestamptz NULL` 软归档，不物理删断血缘；临时会话与选区可物理删除。
+4. **租户边界**：除 `users`、`sessions` 外，所有业务表均有 `workspace_id uuid NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE`，且所有查询索引均以 `workspace_id` 为前导列。
+5. **机密字段**：所有 `*_encrypted` 字段均为 `text`，格式固定为 `v1:<base64_iv>:<base64_tag>:<base64_ciphertext>`（AES-256-GCM）。
+
+---
+
+## 2. 核心领域 ER 关系总览
+
+```mermaid
+erDiagram
+  workspaces ||--o{ workspace_members : has
+  users ||--o{ workspace_members : joins
+  users ||--o{ sessions : owns
+  workspaces ||--o{ spaces : owns
+  spaces ||--o| projects : "1:1 for project space"
+  projects ||--o{ project_tasks : contains
+  projects ||--o{ channel_deliverables : publishes
+  spaces ||--o{ asset_stacks : groups
+  asset_stacks ||--o{ assets : versions
+  assets ||--o{ asset_derivatives : compiles_to
+  assets ||--o{ asset_lineage : "parent/child"
+  assets ||--o{ asset_comments : reviewed_by
+  workspaces ||--o{ inspiration_cases : curates
+  inspiration_cases ||--o{ inspiration_items : has
+  workspaces ||--o{ studio_documents : edits
+  workspaces ||--o{ studio_timelines : edits
+  workspaces ||--o{ studio_jobs : queues
+  workspaces ||--o| drive_connections : connects
+  drive_connections ||--o{ drive_folder_maps : maps
+  drive_connections ||--o{ drive_sync_jobs : syncs
+  workspaces ||--o{ mcp_tokens : authorizes
+  mcp_tokens ||--o{ mcp_budget_ledger : charges
+  workspaces ||--o{ mcp_proposals : reviews
+  workspaces ||--o{ provider_credentials : stores
+```
+
+---
+
+## 3. 全量数据表详细规格（25 张核心表）
+
+### 3.1 身份、团队与审计（5 张）
+
+#### `workspaces`
+| 列名 | 类型 | 约束 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `id` | `uuid` | PK | 工作区 ID |
+| `slug` | `text` | `UNIQUE NOT NULL` | URL 唯一标识（如 `default`、`muse-studio`） |
+| `name` | `text` | `NOT NULL` | 显示名称 |
+| `public_gallery_enabled` | `boolean` | `NOT NULL DEFAULT false` | 是否开放 `/gallery` 公开灵感馆 |
+| `created_at` / `updated_at` | `timestamptz` | `NOT NULL` | 时间戳 |
+
+#### `users`
+| 列名 | 类型 | 约束 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `id` | `uuid` | PK | 用户 ID |
+| `email` | `text` | `UNIQUE NOT NULL` | 小写邮箱 |
+| `display_name` | `text` | `NOT NULL` | 昵称 |
+| `password_hash` | `text` | `NULL` | Argon2id 哈希（Google 登录可空） |
+| `google_sub` | `text` | `UNIQUE NULL` | Google OAuth Subject ID |
+| `account_type` | `text` | `NOT NULL DEFAULT 'member'` | `member`（工作室成员） \| `reader`（公开灵感馆读者） |
+| `avatar_url` | `text` | `NULL` | 头像 |
+| `created_at` / `updated_at` | `timestamptz` | `NOT NULL` | 时间戳 |
+
+#### `workspace_members`
+- `id (uuid PK)`, `workspace_id (uuid FK)`, `user_id (uuid FK)`, `role (text NOT NULL)`（`owner | admin | editor | viewer`）, `created_at`。
+- 唯一索引：`UNIQUE (workspace_id, user_id)`。
+
+#### `sessions`
+- `id (uuid PK)`, `user_id (uuid FK)`, `active_workspace_id (uuid FK)`, `token_hash (text UNIQUE NOT NULL)`（SHA-256 of cookie token）, `expires_at (timestamptz NOT NULL)`, `ip (text)`, `user_agent (text)`, `created_at`。
+
+#### `audit_logs`
+- `id (uuid PK)`, `workspace_id (uuid FK)`, `actor_type (text NOT NULL)`（`user | mcp_token | system`）, `actor_id (text NOT NULL)`, `action (text NOT NULL)`（如 `asset.copyright.upgrade`, `mcp.tool.call`, `drive.disconnect`）, `target_type (text)`, `target_id (uuid NULL)`, `detail (jsonb NOT NULL DEFAULT '{}')`, `created_at`。
+- 索引：`(workspace_id, created_at DESC)`。
+
+---
+
+### 3.2 平行双模空间、项目与跨模态看板（4 张）
+
+#### `spaces`（统一空间容器，终结“先建项目”强绑定）
+| 列名 | 类型 | 约束 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `id` | `uuid` | PK | 空间 ID |
+| `workspace_id` | `uuid` | `FK NOT NULL` | 所属工作区 |
+| `kind` | `text` | `NOT NULL` | `global`（`00_Global_Assets`） \| `sandbox`（`01_Quick_Drafts`） \| `project`（项目专属） |
+| `slug` | `text` | `NOT NULL` | 目录名（如 `00_Global_Assets`、`01_Quick_Drafts`、`cyber-valkyrie`） |
+| `name` | `text` | `NOT NULL` | 显示名 |
+| `created_at` / `updated_at` | `timestamptz` | `NOT NULL` | 时间戳 |
+- 约束：`UNIQUE (workspace_id, slug)`；每个 `workspace_id` 保证有且仅有 1 条 `kind='global'` 与 1 条 `kind='sandbox'`（部分唯一索引 `WHERE kind IN ('global', 'sandbox')`）。
+
+#### `projects`
+| 列名 | 类型 | 约束 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `id` | `uuid` | PK | 项目 ID |
+| `workspace_id` | `uuid` | `FK NOT NULL` | 所属工作区 |
+| `space_id` | `uuid` | `UNIQUE FK -> spaces(id)` | 绑定的项目资料空间（1:1） |
+| `name` | `text` | `NOT NULL` | 项目名（如 `赛博女武神新游宣发`） |
+| `slug` | `text` | `NOT NULL` | 对应 Drive `Projects/<slug>` |
+| `preset_type` | `text` | `NOT NULL DEFAULT 'campaign'` | `campaign | fashion | game_asset | content_series` |
+| `cover_asset_id` | `uuid` | `NULL` | 项目封面图资产 ID |
+| `spec` | `jsonb` | `NOT NULL DEFAULT '{}'` | 严格符合 `specs/contracts/project-spec.schema.json`（锁定肖像/白模/服装、Brand Kit、3D 面数/骨骼规范） |
+| `archived_at` | `timestamptz` | `NULL` | 归档时间 |
+| `created_at` / `updated_at` | `timestamptz` | `NOT NULL` | 时间戳 |
+
+#### `project_tasks`（Linear 跨模态任务看板 × Frame.io 审阅态）
+- `id (uuid PK)`, `workspace_id (uuid FK)`, `project_id (uuid FK -> projects(id))`, `title (text NOT NULL)`, `description (text DEFAULT '')`, `column_key (text NOT NULL)`（`todo_image | video_edit | doc_publish | game3d_vfx | done`）, `position (integer NOT NULL DEFAULT 0)`, `priority (text NOT NULL DEFAULT 'medium')`（`urgent | high | medium | low`）, `review_status (text NOT NULL DEFAULT 'in_progress')`（`in_progress | pending_review | changes_requested | approved`）, `primary_asset_id (uuid NULL)`, `assignee_id (uuid NULL)`, `source_feedback_id (uuid NULL)`, `due_at (timestamptz NULL)`, `created_at`, `updated_at`。
+- 索引：`(workspace_id, project_id, column_key, position)`。
+
+#### `channel_deliverables`（CS-17 渠道运营与复盘）
+- `id (uuid PK)`, `workspace_id (uuid FK)`, `project_id (uuid FK)`, `channel (text NOT NULL)`（`xiaohongshu | wechat_mp | douyin | x_twitter | bilibili`）, `title (text NOT NULL)`, `readiness (text NOT NULL DEFAULT 'draft')`（`draft | cover_only | ready | published`，缺视频只能标 `cover_only` 严禁伪报 `ready`）, `asset_id (uuid NULL)`, `publish_url (text NULL)`, `metrics (jsonb NOT NULL DEFAULT '{}')`（views/likes/bookmarks/top_questions）, `published_at (timestamptz NULL)`, `created_at`, `updated_at`。
+
+---
+
+### 3.3 统一资料空间、多版本堆叠、血缘与批注（5 张）
+
+#### `asset_stacks`（Playbook 版本堆叠容器）
+- `id (uuid PK)`, `workspace_id (uuid FK)`, `space_id (uuid FK -> spaces(id))`, `title (text NOT NULL)`, `modality (text NOT NULL)`（`portrait | pose | costume | image | video | document | model3d | vfx | audio`）, `latest_asset_id (uuid NULL)`, `version_count (integer NOT NULL DEFAULT 1)`, `created_at`, `updated_at`。
+
+#### `assets`（全平台统一资产事实源）
+| 列名 | 类型 | 约束 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `id` | `uuid` | PK | 资产 ID |
+| `workspace_id` | `uuid` | `FK NOT NULL` | 工作区 |
+| `space_id` | `uuid` | `FK -> spaces(id) NOT NULL` | 当前归属空间（支持一键从 `sandbox` 转正 `UPDATE space_id` 移入正式项目） |
+| `stack_id` | `uuid` | `FK -> asset_stacks(id) NOT NULL` | 所属版本堆叠 |
+| `version_no` | `integer` | `NOT NULL DEFAULT 1` | 堆叠内版本号（`v1, v2, v3...`） |
+| `name` | `text` | `NOT NULL` | 展示文件名 |
+| `modality` | `text` | `NOT NULL` | 同 `asset_stacks.modality` |
+| `drive_subdir` | `text` | `NOT NULL` | `Images | Videos | Docs_Publish | Game_3D_VFX | Root` |
+| `mime_type` | `text` | `NOT NULL` | MIME（含 `model/gltf-binary`, `application/vnd.openxmlformats-officedocument.*` 等） |
+| `size_bytes` | `bigint` | `NOT NULL` | 字节大小（支持最大 `4 GiB`） |
+| `sha256` | `char(64)` | `NOT NULL` | 流式计算的 SHA-256 校验和 |
+| `storage_driver` | `text` | `NOT NULL` | `local-cas | s3 | cloud_only_evicted` |
+| `storage_key` | `text` | `NOT NULL` | CAS 相对键或 S3 Object Key |
+| `thumb_storage_key` | `text` | `NULL` | 预览缩略图键（WebP/PNG） |
+| `copyright_status` | `text` | `NOT NULL DEFAULT 'needs_review'` | **`needs_review`（新建/导入强制默认）** \| `owned` \| `licensed` \| `open_reference` |
+| `facets` | `jsonb` | `NOT NULL DEFAULT '{}'` | Frame Set 分面标签（如 `{"hair_length":"long","style":"cyberpunk","action":"t_pose"}`） |
+| `tags` | `text[]` | `NOT NULL DEFAULT '{}'` | 自由标签数组（GIN 索引） |
+| `recipe` | `jsonb` | `NOT NULL DEFAULT '{}'` | 生成配方（Prompt、Model、Seed、槽位锁定参数、拓扑面数） |
+| `metadata` | `jsonb` | `NOT NULL DEFAULT '{}'` | 宽高、时长、FPS、面数/骨骼数、Sprite 网格、是否含 Alpha 通道等 |
+| `drive_file_id` | `text` | `NULL` | 已同步的 Google Drive File ID |
+| `drive_sync_status` | `text` | `NOT NULL DEFAULT 'not_synced'` | `not_synced | queued | uploading | verified | failed` |
+| `created_by` | `uuid` | `NULL` | 创建人 |
+| `archived_at` | `timestamptz` | `NULL` | 软归档 |
+| `created_at` / `updated_at` | `timestamptz` | `NOT NULL` | 时间戳 |
+- 关键索引：
+  - `(workspace_id, space_id, modality, created_at DESC)`
+  - `(workspace_id, sha256)`
+  - `GIN (facets)`、`GIN (tags)`
+
+#### `asset_derivatives`（同一资产的多格式可下载派生物）
+- 用途：例如一份 `document` 资产同时挂 6 个派生文件（`docx / pptx / xlsx / html / wechat_html / xhs_zip`）；一份 `model3d` 资产同时挂 `glb / unity_fbx_zip / ue5_fbx_zip`。
+- 列：`id (uuid PK)`, `workspace_id (uuid FK)`, `asset_id (uuid FK -> assets(id) ON DELETE CASCADE)`, `format_key (text NOT NULL)`, `filename (text NOT NULL)`, `mime_type (text NOT NULL)`, `size_bytes (bigint NOT NULL)`, `sha256 (char(64) NOT NULL)`, `storage_driver (text NOT NULL)`, `storage_key (text NOT NULL)`, `drive_file_id (text NULL)`, `created_at`。
+- 唯一约束：`UNIQUE (asset_id, format_key)`。
+
+#### `asset_lineage`（跨空间有向血缘图，支持全局库/草稿箱/跨项目溯源）
+- 列：`id (uuid PK)`, `workspace_id (uuid FK)`, `parent_asset_id (uuid FK -> assets(id))`, `child_asset_id (uuid FK -> assets(id))`, `relation (text NOT NULL)`（`portrait_slot | pose_slot | costume_slot | mask_slot | video_first_frame | video_last_frame | video_ingredient | video_extend | doc_embed | ortho_source | derived_version`）, `created_at`。
+- 唯一约束：`UNIQUE (parent_asset_id, child_asset_id, relation)`。
+
+#### `asset_comments`（Frame.io 帧/时间码批注）
+- 列：`id (uuid PK)`, `workspace_id (uuid FK)`, `asset_id (uuid FK)`, `author_id (uuid FK -> users(id))`, `timecode_ms (integer NULL)`（视频时间码毫秒）, `pin_xy (jsonb NULL)`（图片/3D 坐标 `{x, y}`）, `body (text NOT NULL)`, `resolved (boolean NOT NULL DEFAULT false)`, `created_at`。
+
+---
+
+### 3.4 灵感与提示词、批量采集与公开灵感馆（4 张）
+
+#### `inspiration_cases`
+- `id (uuid PK)`, `workspace_id (uuid FK)`, `kind (text NOT NULL)`（`visual_case | prompt_only | character_pack`）, `title (text NOT NULL)`, `status (text NOT NULL DEFAULT 'draft')`（`draft | pending_review | published | archived`，仅人工网页可将 `draft` 改为 `published`）, `target_model (text NULL)`, `tags (text[] DEFAULT '{}')`, `source_url (text NULL)`, `source_hash (char(64) NULL)`（去重键）, `summary_zh (text DEFAULT '')`, `created_by (uuid NULL)`, `created_at`, `updated_at`。
+
+#### `inspiration_items`（多图逐词拆解）
+- `id (uuid PK)`, `workspace_id (uuid FK)`, `case_id (uuid FK -> inspiration_cases(id) ON DELETE CASCADE)`, `order_index (integer NOT NULL)`, `asset_id (uuid NULL)`, `prompt_original (text NOT NULL DEFAULT '')`, `prompt_zh (text NOT NULL DEFAULT '')`, `observable_traits (jsonb NOT NULL DEFAULT '[]')`, `inferred_notes (jsonb NOT NULL DEFAULT '[]')`, `created_at`。
+
+#### `collect_batches`（清单预检与 X/Twitter 批量采集）
+- `id (uuid PK)`, `workspace_id (uuid FK)`, `source_type (text NOT NULL)`（`manifest | x_urls`）, `status (text NOT NULL)`（`preview | running | paused | completed | failed`）, `total_count (integer)`, `imported_count (integer)`, `duplicate_count (integer)`, `failed_count (integer)`, `payload (jsonb NOT NULL)`, `created_by (uuid NULL)`, `created_at`, `updated_at`。
+
+#### `gallery_feedback`（公开灵感馆访客反馈）
+- `id (uuid PK)`, `workspace_id (uuid FK)`, `case_id (uuid NULL)`, `reader_user_id (uuid NULL)`, `message (text NOT NULL)`, `status (text NOT NULL DEFAULT 'unread')`（`unread | read | converted_task`）, `converted_task_id (uuid NULL)`, `created_at`。
+
+---
+
+### 3.5 四大创作台工程态、PG 任务队列与画布实时选区（4 张）
+
+#### `studio_documents`（场景 3 `DocAST v1` 工程态）
+- `id (uuid PK)`, `workspace_id (uuid FK)`, `space_id (uuid FK)`, `title (text NOT NULL)`, `theme_id (text NOT NULL DEFAULT 'pro-blue')`, `ast (jsonb NOT NULL)`（严格符合 `specs/contracts/doc-ast-v1.schema.json`）, `published_asset_id (uuid NULL)`, `updated_by (uuid NULL)`, `created_at`, `updated_at`。
+
+#### `studio_timelines`（场景 2 `TimelineProjectV2` 多轨工程态）
+- `id (uuid PK)`, `workspace_id (uuid FK)`, `space_id (uuid FK)`, `title (text NOT NULL)`, `aspect_ratio (text NOT NULL DEFAULT '16:9')`, `fps (integer NOT NULL DEFAULT 24)`, `timeline (jsonb NOT NULL)`（严格符合 `specs/contracts/timeline-v2.schema.json`）, `shot_pool (jsonb NOT NULL DEFAULT '[]')`, `rendered_asset_id (uuid NULL)`, `created_at`, `updated_at`。
+
+#### `studio_jobs`（PostgreSQL `FOR UPDATE SKIP LOCKED` 统一异步任务队列）
+| 列名 | 类型 | 约束 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `id` | `uuid` | PK | 任务 ID |
+| `workspace_id` | `uuid` | `FK NOT NULL` | 工作区 |
+| `space_id` | `uuid` | `FK NOT NULL` | 目标落盘空间 |
+| `job_type` | `text` | `NOT NULL` | `image.compose \| image.ortho \| image.matting \| video.generate \| video.extend \| video.render \| video.transcribe \| doc.compile \| game3d.generate \| game3d.retopo \| vfx.generate \| drive.sync \| cas.verify` |
+| `queue_lane` | `text` | `NOT NULL DEFAULT 'default'` | `default`（Node 主进程消费） \| `media_python`（可选 Python GPU Sidecar 消费） |
+| `status` | `text` | `NOT NULL DEFAULT 'queued'` | `queued \| running \| retrying \| succeeded \| failed \| canceled` |
+| `priority` | `integer` | `NOT NULL DEFAULT 100` | 越小越优先 |
+| `progress` | `integer` | `NOT NULL DEFAULT 0` | `0–100` |
+| `progress_message` | `text` | `NOT NULL DEFAULT ''` | 当前阶段可读文案 |
+| `input` | `jsonb` | `NOT NULL` | 任务入参（含 provider、model、slots、prompt） |
+| `output` | `jsonb` | `NULL` | 产出资产 ID 与元数据 |
+| `error_code` | `text` | `NULL` | 失败错误码 |
+| `error_message` | `text` | `NULL` | 失败原因 |
+| `idempotency_key` | `text` | `NULL` | 幂等键（`UNIQUE (workspace_id, idempotency_key) WHERE idempotency_key IS NOT NULL`） |
+| `attempts` / `max_attempts` | `integer` | `DEFAULT 0 / 3` | 重试计数 |
+| `run_after` | `timestamptz` | `NOT NULL DEFAULT now()` | 退避重试调度时间 |
+| `locked_by` / `locked_at` | `text / timestamptz` | `NULL` | 消费者实例 ID 与租约时间（超时 5min 自动回收） |
+| `created_by` | `uuid` | `NULL` | 触发用户 |
+| `created_at` / `updated_at` | `timestamptz` | `NOT NULL` | 时间戳 |
+- 关键拉取索引：`CREATE INDEX idx_studio_jobs_claim ON studio_jobs (queue_lane, priority, run_after) WHERE status IN ('queued', 'retrying');`
+
+#### `active_canvas_selections`（MCP `studio://canvas/selection` 选区桥）
+- `workspace_id (uuid FK)`, `user_id (uuid FK)`, `studio_kind (text NOT NULL)`（`image | video | doc | game3d`）, `node_id (text NOT NULL)`（即 DOM `data-studio-node-id`）, `payload (jsonb NOT NULL)`（元素参数与上游参考资产 IDs）, `updated_at (timestamptz NOT NULL)`。
+- 主键：`PRIMARY KEY (workspace_id, user_id)`。
+
+---
+
+### 3.6 Google Drive 标准目录树与分片同步（3 张）
+
+#### `drive_connections`
+- `id (uuid PK)`, `workspace_id (uuid UNIQUE FK)`, `oauth_client_id (text NULL)`, `oauth_client_secret_encrypted (text NULL)`, `allow_gallery_google_login (boolean NOT NULL DEFAULT false)`, `connected_email (text NULL)`, `refresh_token_encrypted (text NULL)`, `root_folder_id (text NULL)`, `root_folder_name (text NULL)`, `auto_sync_enabled (boolean NOT NULL DEFAULT false)`, `status (text NOT NULL DEFAULT 'disconnected')`（`disconnected | connected | error`）, `updated_at`。
+
+#### `drive_folder_maps`
+- `id (uuid PK)`, `workspace_id (uuid FK)`, `connection_id (uuid FK)`, `space_id (uuid FK -> spaces(id))`, `subdir_key (text NOT NULL)`（`root | Images | Videos | Docs_Publish | Game_3D_VFX`）, `drive_folder_id (text NOT NULL)`, `drive_path (text NOT NULL)`, `manifest_file_id (text NULL)`, `updated_at`。
+- 唯一约束：`UNIQUE (connection_id, space_id, subdir_key)`。
+
+#### `drive_sync_jobs`
+- `id (uuid PK)`, `workspace_id (uuid FK)`, `connection_id (uuid FK)`, `asset_id (uuid FK -> assets(id))`, `derivative_id (uuid NULL)`, `target_folder_id (text NOT NULL)`, `status (text NOT NULL)`（`queued | uploading | retrying | verified | failed | canceled`）, `resumable_session_uri (text NULL)`, `uploaded_bytes (bigint NOT NULL DEFAULT 0)`, `total_bytes (bigint NOT NULL)`, `drive_file_id (text NULL)`, `remote_sha256 (text NULL)`, `local_sha256 (char(64) NOT NULL)`, `verified_at (timestamptz NULL)`, `error_message (text NULL)`, `created_at`, `updated_at`。
+
+---
+
+### 3.7 MCP v3 令牌、AI 提案、原子预算账本与系统设置（6 张）
+
+#### `mcp_tokens`
+- `id (uuid PK)`, `workspace_id (uuid FK)`, `project_id (uuid NULL)`（NULL 表示工作区级，非 NULL 绑定单项目）, `name (text NOT NULL)`, `token_prefix (text NOT NULL)`（如 `cs_pat_9f2a`）, `token_hash (char(64) UNIQUE NOT NULL)`（SHA-256）, `scopes (jsonb NOT NULL)`（`{read, local_exec, ingest, propose, paid_exec}`）, `daily_budget_usd_cents (integer NOT NULL DEFAULT 0)`（0 = 禁止直接扣费）, `daily_call_limit (integer NOT NULL DEFAULT 0)`, `expires_at (timestamptz NOT NULL)`, `revoked_at (timestamptz NULL)`, `last_used_at (timestamptz NULL)`, `created_by (uuid FK)`, `created_at`。
+
+#### `mcp_budget_ledger`（Tier 2 防 Agent 循环烧钱原子账本）
+- `id (uuid PK)`, `workspace_id (uuid FK)`, `token_id (uuid FK -> mcp_tokens(id))`, `idempotency_ref (uuid NOT NULL)`, `tool_name (text NOT NULL)`, `estimated_usd_cents (integer NOT NULL)`, `actual_usd_cents (integer NULL)`, `usage_day (date NOT NULL)`（UTC 自然日）, `status (text NOT NULL)`（`reserved | settled | refunded`）, `created_at`。
+- 唯一约束：`UNIQUE (token_id, idempotency_ref)`；扣费前在事务中对 `mcp_tokens` 行执行 `SELECT ... FOR UPDATE`，校验当日 `SUM(estimated_usd_cents) + current <= daily_budget_usd_cents` 与次数上限后插入 `reserved` 记录，彻底防并发超支。
+
+#### `mcp_proposals`（Tier 2 默认待审提案）
+- `id (uuid PK)`, `workspace_id (uuid FK)`, `project_id (uuid NULL)`, `token_id (uuid FK)`, `target_studio (text NOT NULL)`（`image | video | doc | game3d`）, `title (text NOT NULL)`, `source_case_id (uuid NULL)`, `payload (jsonb NOT NULL)`（锁定槽位、参数锁、Prompt）, `status (text NOT NULL DEFAULT 'pending')`（`pending | sent_to_studio | adopted | rejected`）, `reviewed_by (uuid NULL)`, `reviewed_at (timestamptz NULL)`, `created_at`。
+
+#### `provider_credentials`
+- `id (uuid PK)`, `workspace_id (uuid FK)`, `provider_key (text NOT NULL)`（`gemini | openai | flux | veo | kling | tripo | meshy | comfyui | media_python`）, `display_name (text NOT NULL)`, `base_url (text NULL)`, `api_key_encrypted (text NULL)`, `api_key_masked (text NULL)`, `extra_config (jsonb NOT NULL DEFAULT '{}')`, `health_status (text NOT NULL DEFAULT 'unconfigured')`（`unconfigured | healthy | degraded | error`）, `last_checked_at (timestamptz NULL)`, `updated_at`。
+- 唯一约束：`UNIQUE (workspace_id, provider_key)`。
+
+#### `workspace_settings`
+- `workspace_id (uuid PK FK)`, `default_copyright_status (text NOT NULL DEFAULT 'needs_review')`, `sandbox_retention_days (integer NOT NULL DEFAULT 30)`, `allow_public_gallery (boolean NOT NULL DEFAULT false)`, `allowed_download_roots (text[] NOT NULL DEFAULT '{}')`（仅 `APP_MODE=local` 生效）, `updated_at`。
+
+#### `dictionaries`
+- `id (uuid PK)`, `workspace_id (uuid FK)`, `dict_type (text NOT NULL)`（`facet_portrait | facet_costume | facet_pose | platform_channel | rig_standard`）, `key (text NOT NULL)`, `label (text NOT NULL)`, `sort_order (integer NOT NULL DEFAULT 0)`, `enabled (boolean NOT NULL DEFAULT true)`。
+- 唯一约束：`UNIQUE (workspace_id, dict_type, key)`。

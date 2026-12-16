@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://creator-studio.local/schemas/timeline-v2.schema.json",
+  "title": "TimelineProjectV2",
+  "description": "场景 2 视频生成与多轨剪辑 NLE 的统一工程结构，支持 FFmpeg 确定性渲染、Beat-Snap 节拍吸附与 Descript 文本删气口。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "aspectRatio", "fps", "resolution", "tracks"],
+  "properties": {
+    "version": { "type": "string", "const": "2.0" },
+    "aspectRatio": { "type": "string", "enum": ["16:9", "9:16", "1:1"] },
+    "fps": { "type": "integer", "enum": [24, 25, 30, 60] },
+    "resolution": {
+      "type": "object",
+      "required": ["width", "height"],
+      "properties": {
+        "width": { "type": "integer", "minimum": 360, "maximum": 3840 },
+        "height": { "type": "integer", "minimum": 360, "maximum": 3840 }
+      }
+    },
+    "beatGrid": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "bpm": { "type": "number", "minimum": 40, "maximum": 240 },
+        "snapEnabled": { "type": "boolean", "default": true },
+        "markersMs": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "tracks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["video", "audio", "subtitles"],
+      "properties": {
+        "video": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["clipId", "assetId", "startMs", "durationMs", "sourceInMs", "sourceOutMs"],
+            "properties": {
+              "clipId": { "type": "string", "minLength": 1 },
+              "assetId": { "type": "string", "format": "uuid" },
+              "label": { "type": "string", "maxLength": 120 },
+              "startMs": { "type": "integer", "minimum": 0 },
+              "durationMs": { "type": "integer", "minimum": 100 },
+              "sourceInMs": { "type": "integer", "minimum": 0 },
+              "sourceOutMs": { "type": "integer", "minimum": 100 },
+              "speed": { "type": "number", "minimum": 0.25, "maximum": 4.0, "default": 1.0 },
+              "volume": { "type": "number", "minimum": 0, "maximum": 2, "default": 1.0 },
+              "muteNativeAudio": { "type": "boolean", "default": false },
+              "transitionIn": {
+                "type": "string",
+                "enum": ["none", "fade", "dissolve", "wipe_left"],
+                "default": "none"
+              }
+            }
+          }
+        },
+        "audio": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["clipId", "assetId", "startMs", "durationMs"],
+            "properties": {
+              "clipId": { "type": "string", "minLength": 1 },
+              "assetId": { "type": "string", "format": "uuid" },
+              "label": { "type": "string", "maxLength": 120 },
+              "startMs": { "type": "integer", "minimum": 0 },
+              "durationMs": { "type": "integer", "minimum": 100 },
+              "sourceInMs": { "type": "integer", "minimum": 0, "default": 0 },
+              "volume": { "type": "number", "minimum": 0, "maximum": 2, "default": 0.8 },
+              "fadeInMs": { "type": "integer", "minimum": 0, "default": 0 },
+              "fadeOutMs": { "type": "integer", "minimum": 0, "default": 0 }
+            }
+          }
+        },
+        "subtitles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["cueId", "startMs", "endMs", "text"],
+            "properties": {
+              "cueId": { "type": "string", "minLength": 1 },
+              "startMs": { "type": "integer", "minimum": 0 },
+              "endMs": { "type": "integer", "minimum": 1 },
+              "text": { "type": "string", "maxLength": 500 },
+              "stylePreset": {
+                "type": "string",
+                "enum": ["cinematic_white", "neon_highlight", "minimal_box"],
+                "default": "cinematic_white"
+              },
+              "deletedByTextEdit": { "type": "boolean", "default": false }
+            }
+          }
+        }
+      }
+    }
+  }
+}
