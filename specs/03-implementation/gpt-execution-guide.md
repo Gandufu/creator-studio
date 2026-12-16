@@ -1,10 +1,10 @@
 # GPT / Codex 分阶段开发执行手册（Implementation Guide · React 19 + Python FastAPI）
 
 > **给执行开发的 AI 编程助手（GPT / Codex / Claude / Antigravity）的强制操作守则**：
-> 1. **动手写任何代码前，必须先通读**：[AGENTS.md](../../AGENTS.md)、[01-system-architecture.md](../01-architecture/01-system-architecture.md)、[02-monorepo-and-coding-standards.md](../01-architecture/02-monorepo-and-coding-standards.md)、[03-database-schema.md](../01-architecture/03-database-schema.md)、[04-api-and-worker-contracts.md](../01-architecture/04-api-and-worker-contracts.md) 与 [specs/DESIGN.md](../DESIGN.md)。
+> 1. **动手写任何代码前，必须先通读**：[AGENTS.md](../../AGENTS.md)（含全部 6 条 `.agents/rules/` 与 7 套 `.agents/skills/` 索引）、[01-system-architecture.md](../01-architecture/01-system-architecture.md)、[02-monorepo-and-coding-standards.md](../01-architecture/02-monorepo-and-coding-standards.md)、[03-database-schema.md](../01-architecture/03-database-schema.md)、[04-api-and-worker-contracts.md](../01-architecture/04-api-and-worker-contracts.md) 与 [specs/DESIGN.md](../DESIGN.md)。
 > 2. **严格按任务卡逐张推进**：每次会话只做 **1 个 Phase 或 1–2 张任务卡**，绝不跨 Phase 偷跑或混合半成品提交。
 > 3. **锁定技术栈禁止擅自替换**：前端固定 **TypeScript + React 19 + Vite 6**；后端固定 **Python 3.12 + FastAPI + SQLAlchemy 2 + Alembic + 官方 MCP Python SDK + PostgreSQL 17**；不得擅自引入 Redis / Rust / Java / Next.js / SQLite / 额外 Node 后端服务。
-> 4. **视觉与交互以 `prototype/` 为基准**：前端页面实现前先核对 `prototype/js/views/*.js` 与 `specs/02-modules/*.md`，确保 1:1 承接全部交互，绝不引入 `<details>` 或通栏拉伸按钮等反模式。
+> 4. **视觉与反 GPT「说明书 / 免责体」文案铁律**：前端页面实现前先核对 `prototype/js/views/*.js`、`specs/02-modules/*.md` 与 [`.agents/rules/06-anti-gpt-copy.md`](../../.agents/rules/06-anti-gpt-copy.md)，1:1 承接全部交互，绝不引入 `<details>`、通栏拉伸按钮、废话副标题、代码原理科普或常驻免责横幅。
 > 5. **每张任务卡完成后必跑全绿门禁**：依次运行 `make gen-types`（若有接口改动）、`make check`、`make test` 全部退出码为 `0` 方可进入下一张卡。
 > 6. **安全与本地数据红线**：绝不触碰 `library/` 与 `.studio-local/`；所有测试使用 `DATABASE_URL_TEST`、`tempfile.TemporaryDirectory()` 与 `ENABLE_MOCK_PROVIDERS=true`。
 
@@ -17,7 +17,7 @@
 - **交付物**：
   1. `docker-compose.yml`（PostgreSQL 17 健康检查）与 `.env.example`（严格对齐 `04-api-and-worker-contracts.md` 第 5 节）。
   2. `scripts/generate-tokens.mjs`：从 `specs/contracts/design-tokens.json` 生成 `packages/tokens/src/tokens.css`（Dark + Light 变量）与 `packages/tokens/src/index.ts`。
-  3. `scripts/check-design-gates.mjs`：扫描 `apps/web/src` 出现 `<details` / `<summary` 即非 0 退出报错。
+  3. `scripts/check-design-gates.mjs`：扫描 `apps/web/src` 出现 `<details` / `<summary` 标签，**或命中 `.agents/rules/06-anti-gpt-copy.md` 第三节全部 GPT 说明书/免责体黑名单短语**，即以非 0 退出报错。
   4. `apps/api/pyproject.toml`（`uv` + FastAPI + SQLAlchemy 2 + asyncpg + Alembic + Pydantic v2 + `mcp` + `cryptography` + `argon2-cffi` + `httpx` + `structlog` + Ruff + Pyright + Pytest）。
 - **验收标准**：`make dev-db && make check` 全部通过。
 

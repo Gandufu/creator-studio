@@ -141,10 +141,11 @@ creator-studio/
 2. **后端垂直切片纪律**：
    - `app/modules/<A>` 只能调用 `app/modules/<B>/service.py`，**严禁**跨模块直接导入 `repo.py` 或绕过权限校验直查 `drive_connections` / `provider_credentials` / `mcp_tokens`。
    - 所有外部子进程（`ffmpeg`、`ffprobe`、`blender`）一律使用 `asyncio.create_subprocess_exec(bin, *args)`，**绝对禁止** `shell=True` 或字符串拼接命令。
-3. **前端视觉与交互门禁（同步 `specs/DESIGN.md`）**：
-   - **0 原生 `<details>` / `<summary>`**（`scripts/check-design-gates.mjs` 强制拦截）；
+3. **前端视觉、交互与反 GPT 说明书文案门禁（同步 `specs/DESIGN.md` & `.agents/rules/06-anti-gpt-copy.md`）**：
+   - **0 原生 `<details>` / `<summary>`** 与 **0 GPT 说明书/免责体黑名单话术**（`scripts/check-design-gates.mjs` 静态扫描强制拦截）；
    - 全部样式色值/间距/圆角引用 `@creator-studio/tokens` 的 `var(--...)`；
    - 表单与设置页按钮必须 `width: fit-content`，严禁拉伸成通栏横条；
+   - 按钮中文 ≤ 5 字、状态徽标 2–4 字、空态 1 短句 + 1 主动作、高影响确认仅在弹窗用 1 句话说明；
    - 四大创作台核心画布节点统一挂 `data-studio-node-id="<domain>:<entityId>:<nodeId>"`。
 
 ---

@@ -18,7 +18,7 @@
 ```text
 creator-studio/
 ├── AGENTS.md                           # v5.0 工程与安全总宪章（所有开发必读第一文件）
-├── .agents/                            # 项目专属治理规则（rules/）与领域技能（skills/）
+├── .agents/                            # 6 条强制规则（含前后端规范 + 反 GPT 说明书文案红线）与 7 套领域技能（skills/）
 ├── specs/                              # 唯一产品、工程架构、设计系统与契约事实源
 │   ├── DESIGN.md                       # 双主题 Design Tokens、四级容器与 data-studio-node-id 规范
 │   ├── 00-overview/                    # 产品全景、平行双模 IA 与四层架构图

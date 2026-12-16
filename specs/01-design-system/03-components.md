@@ -4,11 +4,11 @@
 
 | 原语 | 规范与状态要求 |
 | :--- | :--- |
-| **Button** | 4 级语义：`Primary`（每屏/每弹窗最多 1 个）、`Secondary`（1px 边框）、`Ghost`（工具栏/行内次要）、`Danger`（仅放 `···` 或确认弹窗）。统一 `34px / 30px` 高，含 `hover / active / disabled / loading` 态，永远按内容定宽。 |
-| **Input / Select / Textarea** | `34px` 高（Inspector 内 `28px`），`7px` 圆角；只读字段（如回调地址、令牌）使用 `--bg-subtle` 底色并配行内「复制」按钮。 |
+| **Button** | 4 级语义：`Primary`（每屏/每弹窗最多 1 个）、`Secondary`（1px 边框）、`Ghost`（工具栏/行内次要）、`Danger`（仅放 `···` 或确认弹窗）。统一 `36px / 32px` 高，`8px` 圆角，含 `hover / active / disabled / loading` 态，永远按内容定宽。 |
+| **Input / Select / Textarea** | `36px` 高（紧凑工具栏/Inspector 内 `32px`），`8px` 圆角；只读字段（如回调地址、令牌）使用 `--bg-subtle` 底色并配行内「复制」按钮。 |
 | **Segmented Control** | 浅灰槽（`--bg-subtle`）内嵌白底滑块，用于视图切换（`画廊 / 表格`）、子域切换（`案例库 / 角色专题 / 配方`）或对比模式（`单图 / 并排对比 / 局改遮罩`）。 |
 | **Underline Tabs** | 底部 `1px` 通长分割线 + `2px` 松绿激活下划线，用于项目详情（5 Tab）、MCP（3 Tab）与弹窗多模式（如 Google Drive 3-Tab 目录选择）。 |
-| **Filter Pill & Filter Popover** | 2–4 个高频维度直接用 `30px` 胶囊按钮；低频多条件（版权状态、来源等）收进 `筛选 ▾` Popover，激活时显示数字徽标 `筛选 · N` 与「重置筛选」。 |
+| **Filter Pill & Filter Popover** | 2–4 个高频维度直接用 `32px` 胶囊按钮；低频多条件（版权状态、来源等）收进 `筛选 ▾` Popover，激活时显示数字徽标 `筛选 · N` 与「重置筛选」。 |
 | **Overflow Menu (`···`)** | 详情弹窗与卡片操作超过 3 个时强制启用；常规项在上，危险项（归档/删除）以分割线隔开置于底部。 |
 | **Floating Selection Bar** | 固定底部居中深色反转胶囊条，默认不渲染占位；勾选 ≥1 项后平滑浮现，提供「已选 N 项 · 全选本页 · 批量操作 · ✕ 取消」。 |
 | **Right Drawer** | `460px` 右侧滑出抽屉，承载导入/采集向导、执行日志、`? 接入指引`、`? 环境变量参考`；关闭按钮与 `ESC` 必支持。 |
