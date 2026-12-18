@@ -220,7 +220,7 @@
       f.querySelector('#plNone').onclick=()=>{closeDialog();change({styleId:null});};
     }});
   }
-  function jobPack(plans,extras=[],title=batch.draft.wire?batch.draft.title:s.title){
+  function jobPack(plans,extras=[],title=batch.draft.wire?batch.draft.title:s.title,onExport){
     const rows=[],manifest=[];
     for(const r of plans){
       const prefix=pad(r.order);
@@ -230,12 +230,12 @@
         return {name:ref.name,role:ref.key,roles:ref.roles||[ref.key],id:ref.id,rule:ref.rule,file:name,source:ref.source||null};
       });
       const input=r.input;
-      manifest.push({shot:prefix,seriesRow:r.seriesRow,actors:input.actors,returnName:r.ticket?prefix+'-'+r.ticket+'.png':null,name:r.name,caseSource:r.caseSource||null,source:find('char',input.charId)?.sourceUrl||null,rights:'待核对',model:input.model,ratio:input.ratio,resolution:input.resolution,style:input.styleId,styleMix:input.styleMix,grade:r.style?continuity.gradeOf(r.style,input.styleMix):null,styleName:r.style?.name||null,swatches:r.style?.swatches||null,styleSources:r.style?.files.map(v=>({role:v.role,source:v.sourceUrl||r.style.sourceUrl||null})),prompt:r.text,refs});
+      manifest.push({shot:prefix,seriesRow:r.seriesRow,actors:input.actors,medium:r.seriesRow?input.stylePreset:undefined,returnName:r.ticket?prefix+'-'+r.ticket+'.png':null,name:r.name,caseSource:r.caseSource||null,source:find('char',input.charId)?.sourceUrl||null,rights:'待核对',model:input.model,ratio:input.ratio,resolution:input.resolution,style:input.styleId,styleMix:input.styleMix,grade:r.style?continuity.gradeOf(r.style,input.styleMix):null,styleName:r.style?.name||null,swatches:r.style?.swatches||null,styleSources:r.style?.files.map(v=>({role:v.role,source:v.sourceUrl||r.style.sourceUrl||null})),prompt:r.text,refs});
       rows.push({file:`${prefix}/prompt.txt`,text:r.text});
     }
     rows.push(...extras,{file:'manifest.json',text:JSON.stringify({title,version:1,shots:manifest},null,2)});
     openDialog({title:'导出任务包',body:`<div class="is-form"><b>${esc(title)} · ${plans.length} 张</b><span>包含每镜提示词、参考原图和任务清单。</span>${plans.map(r=>`<div class="is-row"><small>${pad(r.order)}</small>${esc(r.name)} <span class="is-space"></span>${r.refs.length} 张参考</div>`).join('')}</div>`,foot:cancel+'<button class="btn btn-primary" id="plExport">导出 ZIP</button>',onMount(b,f){
-      f.querySelector('#plExport').onclick=e=>bundle(rows,e.target);
+      f.querySelector('#plExport').onclick=async e=>{if(await bundle(rows,e.target))onExport?.();};
     }});
   }
   function addVersion(o,img,origin,details={}){
@@ -529,7 +529,7 @@
       if(!button.isConnected||!document.querySelector('#dialogBackdrop.open'))return;
       const a=document.createElement('a');
       a.href=URL.createObjectURL(new Blob([...parts,...directory,end],{type:'application/zip'}));
-      a.download='图像作品.zip';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+      a.download='图像作品.zip';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);return true;
     }catch{toast('原图读取失败，请重试');}
     finally{button.disabled=false;button.textContent='打包下载';}
   }

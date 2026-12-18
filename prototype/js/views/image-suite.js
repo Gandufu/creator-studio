@@ -50,13 +50,13 @@ window.CS.views = window.CS.views || {};
               const target=cases?'cases':rec.library||type;
               const list=cases?im.cases:im.refs[target];
               if(!Array.isArray(list))throw Error('未知参考类型');
-              const slug=JSON.stringify([target,data.source?.key,rec.externalId||rec.code||rec.title||rec.name]);
+              const slug=JSON.stringify([target,rec.source?.key||data.source?.key,rec.externalId||rec.code||rec.title||rec.name]);
               if(seen.has(slug)||list.some(v=>v.importId===slug)){duplicates++;continue;}
               seen.add(slug);
               if(!Array.isArray(rec.images)||!rec.images.length||rec.images.length>20)throw Error('每项需提供 1–20 张图片');
               const images=await Promise.all(rec.images.map(read));
               count+=images.length;
-              const common={id:tools.id(),importId:slug,sourceUrl:String(rec.sourceUrl||''),rights:'待核对'};
+              const common={id:tools.id(),importId:slug,sourceUrl:String(rec.sourceUrl||rec.source?.url||''),rights:'待核对'};
               let item;
               if(cases){
                 const media=rec.images.map((v,i)=>({img:images[i],label:String(v.alt||'图 '+(i+1)),promptOverride:text(v.prompt)||null,promptZh:String(v.promptZh||v.prompt?.chinese||''),inherit:v.inheritCasePrompt!==false}));
@@ -867,50 +867,7 @@ window.CS.views = window.CS.views || {};
       });
     });
 
-    stage.querySelector('#caseXBtn').onclick=()=>{
-      const {shell,imageTools:tools}=window.CS;
-      shell.openDialog({title:'导入 X 案例',body:`<div class="is-form">
-        <label class="is-field">帖子链接 · 每行一条<textarea class="textarea" rows="4" id="xUrls" placeholder="https://x.com/…/status/…"></textarea></label>
-        <label class="is-field">配图 · 按链接顺序选择<input type="file" accept="image/jpeg,image/png,image/webp" id="xFiles" multiple></label>
-        <label class="is-field">原词<textarea class="textarea" id="xText" rows="3"></textarea></label><div id="xStatus" aria-live="polite"></div></div>`,
-        foot:'<button class="btn btn-secondary" data-close-dialog>取消</button><button class="btn btn-primary" id="xParseGo">导入草稿</button>',
-        onMount(body,foot){
-          const status=body.querySelector('#xStatus'),submit=foot.querySelector('#xParseGo');
-          function validate(){
-            const input=body.querySelector('#xUrls').value.trim();
-            let urls=input.split(/\s+/).filter(Boolean);
-            if(input.startsWith('[')||input.startsWith('{')){
-              try{const data=JSON.parse(input);urls=Array.isArray(data)?data:data.urls;if(!Array.isArray(urls))throw Error();}
-              catch{status.textContent='链接清单格式有误';submit.disabled=true;return [];}
-            }
-            const seen=new Set(im.cases.map(c=>c.sourceUrl?.split('/status/')[1]).filter(Boolean));
-            const rows=[];
-            let invalid=0,duplicates=0;
-            urls.forEach((url,i)=>{
-              const parts=String(url).match(/^https:\/\/(?:www\.)?(?:x|twitter)\.com\/(\w+)\/status\/(\d+)(?:[/?#].*)?$/i);
-              if(!parts){invalid++;return;}
-              if(seen.has(parts[2])){duplicates++;return;}
-              seen.add(parts[2]);rows.push({i,user:parts[1],post:parts[2]});
-            });
-            status.textContent='可导入 '+rows.length+' · 重复 '+duplicates+' · 无效 '+invalid;
-            submit.disabled=!rows.length;return rows;
-          }
-          body.querySelector('#xUrls').oninput=validate;validate();
-          submit.onclick=async()=>{
-            const rows=validate(),files=body.querySelector('#xFiles').files,text=body.querySelector('#xText').value.trim();
-            if(!rows.length||rows.some(r=>!files[r.i])){status.textContent='请按原链接顺序补齐配图';return;}
-            submit.disabled=true;
-            try{
-              const drafts=await Promise.all(rows.map(async({i,user,post})=>{
-                const img=await tools.readPhoto(files[i]);
-                return {id:'case-'+tools.id(),title:'@'+user+' · '+post,model:'待核对',source:'X',status:'草稿',author:'@'+user,sourceUrl:'https://x.com/'+user+'/status/'+post,category:'未分类',tags:['待核对'],cover:img,promptOriginal:text,promptZh:'',media:[{img,label:'图 1'}]};
-              }));
-              if(!submit.isConnected||!document.querySelector('#dialogBackdrop.open'))return;
-              im.cases.unshift(...drafts);shell.closeDialog();window.CS.render();tools.persist();
-            }catch{submit.disabled=false;status.textContent='图片读取失败，请重新选择';}
-          };
-        }});
-    };
+    stage.querySelector('#caseXBtn').onclick = () => window.CS.series.importPosts();
 
     stage.querySelector('#caseJsonBtn').onclick=()=>manifest('cases');
     stage.querySelector('#caseNewBtn').addEventListener('click', function () {

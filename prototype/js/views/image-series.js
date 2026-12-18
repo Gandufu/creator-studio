@@ -157,10 +157,40 @@
     }
     return g;
   }
+  function duo() {
+    const bank = library(),
+      g = group('双人试装 · 城楼与花窗');
+    g.example = 'duo';
+    g.prompt = '两人同框，保留各自的脸型与服装轮廓，不交换衣着。';
+    g.style = {
+      ...freshStyle(),
+      name: '暗河 · 青蓝',
+      files: [file(bank['x-river-0'], '取色'), file(bank['x-river-1'], '光影')],
+    };
+    g.cast = {
+      A: { person: asset(bank['x-bloom-0']), wear: asset(bank.green), expression: '回眸' },
+      B: { person: asset(bank['x-book-1']), wear: asset(bank.red), expression: '微笑' },
+    };
+    g.rows = ['robe', 'night', 'bloom'].flatMap((key) =>
+      [0, 1].map((i) => shot(bank['x-' + key + '-' + i], i ? ['B', 'A'] : ['A', 'B'])),
+    );
+    g.rows[1].changes = { A: { wear: asset(bank.red) }, B: { wear: asset(bank.green) } };
+    g.active = g.rows[1].id;
+    return g;
+  }
+  let firstOpen = true;
   function workspace() {
     im.seriesSpaces ??= {};
     const ws = (im.seriesSpaces[A.space()] ??= { groups: [] });
     if (!ws.groups.length) ws.groups.push(example());
+    if (firstOpen) {
+      firstOpen = false;
+      const params = new URLSearchParams(location.search);
+      if (params.get('work') === 'series' && params.get('sample') === 'duo') {
+        const g = ws.groups.find((group) => group.example === 'duo') || duo();
+        ws.groups = [g, ...ws.groups.filter((group) => group !== g)];
+      }
+    }
     return ws;
   }
   const current = () => workspace().groups[0];
@@ -169,8 +199,24 @@
   const castFor = (g, r, k) => ({ ...g.cast[k], ...r.changes[k] });
   const styleFor = (g, r) => (r.style === undefined ? g.style : r.style);
   const gradeFor = (s) => C.gradeOf(s, s?.grade?.mix);
+  const expressions = {
+    自然: '放松眉眼和嘴角，保留自然神态',
+    微笑: '嘴角轻扬，眼角放松，面颊微微上提',
+    眨眼: '单眼轻眨，另一眼看向镜头',
+    直视: '平视镜头，嘴唇自然闭合，眼神沉静',
+    回眸: '眼神回看镜头，保持指定肩线',
+    侧看: '视线落向画面一侧，保留抓拍感',
+    保持原图: '保持身份参考的眼神和嘴角形态',
+  };
+  const treatments = {
+    写实人像: '保留自然皮肤纹理、真实布料和镜头景深',
+    电影剧照: '控制暗部层次，强调环境光与人物的明暗关系',
+    日系动画: '清晰线稿、块面阴影和简洁色阶',
+    '3D 角色': '材质反射区分皮肤和服装，保留体积光',
+    水彩插画: '透明叠色，保留纸纹、留白和湿边',
+  };
   const assetKey = (x) => (x ? [x.id, ...(x.views || []).map((v) => v.id)] : null);
-  const keyFor = (g, r) =>
+  const keyFor = (g, r, styleId = styleFor(g, r)?.id) =>
     JSON.stringify([
       assetKey(r.base),
       r.note,
@@ -178,10 +224,36 @@
       g.prompt,
       g.ratio,
       assetKey(r.scene),
-      styleFor(g, r)?.id,
-      r.actors.map((k) => [k, ...['person', 'wear', 'pose'].map((t) => assetKey(castFor(g, r, k)[t]))]),
+      styleId,
+      r.actors.map((k) => {
+        const person = castFor(g, r, k);
+        return [
+          k,
+          ...['person', 'wear', 'pose'].map((t) => assetKey(person[t])),
+          ...(person.expression ? [person.expression] : []),
+        ];
+      }),
     ]);
-  const changed = (g, r) => !!r.out && chosen(r).key !== keyFor(g, r);
+  // A saved copy of a look can have a new library id without changing any visual input.
+  function sameLook(a, b) {
+    if (!a || !b) return a === b;
+    return (
+      (a.prompt || '') === (b.prompt || '') &&
+      a.medium === b.medium &&
+      JSON.stringify(gradeFor(a)) === JSON.stringify(gradeFor(b)) &&
+      JSON.stringify(a.swatches || []) === JSON.stringify(b.swatches || []) &&
+      a.files.length === b.files.length &&
+      a.files.every((f, i) => f.role === b.files[i].role && f.img === b.files[i].img)
+    );
+  }
+  function matches(g, r, v) {
+    if (!v) return false;
+    if (v.key === keyFor(g, r)) return true;
+    const previous = v.recipe?.style;
+    return !!previous && v.key === keyFor(g, r, previous.id) && sameLook(previous, styleFor(g, r));
+  }
+  const changed = (g, r) => !!r.out && !matches(g, r, chosen(r));
+  const reusable = (g, r) => r.out?.versions.findLastIndex((v) => matches(g, r, v)) ?? -1;
   const status = (g, r) => (changed(g, r) ? '需复核' : !r.out ? '待生成' : chosen(r).review?.result || '待审');
   const pending = (g, r) => !r.out || changed(g, r);
   function compile(g, r) {
@@ -194,7 +266,7 @@
         refs.push({ key, id: v.id, name: v.name, img: v.img, source: v.source, rule });
     }
     r.actors.forEach((k, i) => {
-      const { person, wear, pose } = castFor(g, r, k);
+      const { person, wear, pose, expression } = castFor(g, r, k);
       const position =
         r.actors.length === 1
           ? '主体'
@@ -202,7 +274,7 @@
             ? ['画面左侧', '画面右侧'][i]
             : '从左至右第 ' + (i + 1) + ' 位';
       const label = '角色 ' + k + ' · ' + position;
-      actors.push({ slot: k, position, identity: person?.id, wear: wear?.id, pose: pose?.id });
+      actors.push({ slot: k, position, identity: person?.id, wear: wear?.id, pose: pose?.id, expression });
       add(person, 'char', label + '，仅锁定此人的五官与脸型，不混用其他角色特征。');
       add(wear, 'costume', label + '，保留此人服装的剪裁、颜色、纹样。');
       add(pose, 'pose', label + '，只取此人的动作、重心与朝向。');
@@ -210,10 +282,29 @@
     add(r.base, 'main', '取构图和景别，人物以独立绑定为准。');
     add(r.scene, 'main', '只取环境和背景，替换原场景。');
     if (style) refs.push(...C.styleRefs(style));
+    // Put the pose first unless the user explicitly retains the source expression.
+    const rank = (v) =>
+      v.key === 'pose' && !actors.some((x) => x.expression === '保持原图')
+        ? 0
+        : { main: 1, char: 2, costume: 3, pose: 4, style: 5 }[v.key];
+    refs.sort((a, b) => rank(a) - rank(b));
     const prompt = [
       g.prompt,
       r.note,
       actors.length ? '出场顺序　' + r.actors.join(' → ') : r.noPeople ? '无人画面，排除人像。' : '',
+      ...actors
+        .filter((x) => x.expression)
+        .map(
+          (x) =>
+            '角色 ' +
+            x.slot +
+            ' · ' +
+            x.expression +
+            '，' +
+            expressions[x.expression] +
+            '。动作与头部朝向以该角色的姿势参考为准。',
+        ),
+      style?.medium ? style.medium + ' · ' + treatments[style.medium] : '',
       style?.files.length || style?.prompt
         ? '风格　' + style.name + ' · ' + style.grade.mix + '%　' + (style.prompt || '')
         : '',
@@ -233,6 +324,7 @@
       charId: actors[0]?.identity,
       styleId: style?.id,
       styleMix: style?.grade.mix,
+      stylePreset: style?.medium,
     };
     return D.compile({
       input,
@@ -251,8 +343,53 @@
       const people = r.actors.map((k) => castFor(g, r, k).person);
       if (people.some((p) => !p)) return r.title + ' 缺少身份参考';
       if (new Set(people.map((p) => p.img)).size < people.length) return r.title + ' 有重复身份';
-      if (!r.base && !r.note && !g.prompt && !people.length) return '补充画面要求或参考图';
+      if (!r.base && !r.scene && !r.note && !g.prompt && !people.length) return '补充画面要求或参考图';
     }
+  }
+  // A proof places the composition next to its cast. It never synthesizes faces or garments.
+  async function proofSheet(src, job) {
+    const { recipe, bindings } = job;
+    const w = 1280,
+      h = 1180,
+      c = E.canvas(w, h),
+      ctx = c.getContext('2d');
+    ctx.fillStyle = '#14171c';
+    ctx.fillRect(0, 0, w, h);
+    const text = (str, x, y, size, max, color = '#f3f4f6') => {
+      ctx.fillStyle = color;
+      ctx.font = '500 ' + size + 'px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillText(str, x, y, max);
+    };
+    async function photo(img, x, y, width, height, cover = true) {
+      if (!img) return;
+      const source = await E.load(img);
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(x, y, width, height, 14);
+      ctx.clip();
+      E.fit(ctx, source, x, y, width, height, cover);
+      ctx.restore();
+    }
+    await photo(src, 16, 16, 716, h - 32, false);
+    const gap = 12,
+      unit = Math.min(466, Math.floor(976 / bindings.length));
+    const top = Math.floor((h - unit * bindings.length) / 2);
+    for (const [i, b] of bindings.entries()) {
+      const y = top + i * unit;
+      const height = unit - 66;
+      text(b.position + '  /  ' + b.slot + '  ·  ' + (b.expression || '按画面描述'), 764, y + 34, 25, 476);
+      const parts = [b.person, b.wear, b.pose].filter(Boolean);
+      const size = Math.floor((484 - gap * (parts.length - 1)) / parts.length);
+      for (const [j, x] of parts.entries()) {
+        const left = 764 + j * (size + gap);
+        await photo(x.img, left, y + 50, size, height - 32, j === 0);
+        text(x.name, left, y + unit - 18, 19, size, '#bdc6d9');
+      }
+    }
+    text('配方校样', 764, 49, 24, 180);
+    text(recipe.style?.name || '原始参考', 927, 49, 22, 310, '#bdc6d9');
+    text(job.r.note || recipe.input.prompt.split('\n')[0], 764, h - 36, 21, 484, '#bdc6d9');
+    return E.jpeg(c);
   }
   function record(g, r, img, origin, round, recipe = compile(g, r), key = keyFor(g, r)) {
     const o = (r.out ??= { id: id(), version: 0, picked: true, recipe, versions: [] });
@@ -288,6 +425,17 @@
     drag = null;
     picks.clear();
   }
+  function blank() {
+    const ws = workspace();
+    if (
+      !current().rows.length &&
+      !Object.keys(current().cast).length &&
+      !current().style.files.length &&
+      !current().prompt
+    )
+      return enter(current());
+    enter(group('新组图 ' + (ws.groups.length + 1)));
+  }
   function enter(g, review = false) {
     reset();
     const ws = workspace();
@@ -305,7 +453,12 @@
       .filter(Boolean)
       .map((x) => shot(x));
     if (!g.rows.length) return shell.toast('案例没有图片');
-    g.prompt = c.promptZh || c.promptOriginal || '';
+    // A complete per-image prompt replaces the source caption. Common direction is editable separately.
+    const common = c.promptZh || c.promptOriginal || '';
+    if (common && g.rows.every((r) => r.note === common)) {
+      g.prompt = common;
+      for (const r of g.rows) r.note = '';
+    }
     enter(g);
   }
   // Materialize the wire plan before leaving the graph. Each shot keeps its own view set.
@@ -450,10 +603,14 @@
     }
     function rail() {
       if (left === 'posts')
-        return im.cases
-          .filter((c) => c.media?.length && bank[c.id + '-0'])
-          .map(
-            (c) => `<section>
+        return (
+          '<div class="sg-import">' +
+          btn('posts', '＋ X 组图', 'link') +
+          '</div>' +
+          im.cases
+            .filter((c) => c.media?.length && bank[c.id + '-0'])
+            .map(
+              (c) => `<section>
         ${line(esc(c.title), btn('map:' + c.id, '＋ 整组', 'link'))}
         <div class="sg-pics">${c.media
           .map((_, i) => item(c.id + '-' + i))
@@ -461,8 +618,9 @@
           .map(media)
           .join('')}</div>
         <div class="sg-info">${c.seriesDemo ? `<a href="${c.sourceUrl}" target="_blank" rel="noreferrer">X 原帖 ↗</a>` : esc(c.source || '案例')}${btn('tone:' + c.id, '取风格', 'link')}</div></section>`,
-          )
-          .join('');
+            )
+            .join('')
+        );
       if (left === 'looks')
         return im.styles
           .map(
@@ -481,12 +639,33 @@
       const i = g.rows.indexOf(r),
         v = chosen(r),
         label = status(g, r);
+      const planning = !v || changed(g, r);
+      const composition = r.base || r.scene || (r.preview && { img: r.preview });
+      const portraits =
+        planning &&
+        r.actors.length > 0 &&
+        composition &&
+        (r.actors.length > 1 || r.actors.some((k) => castFor(g, r, k).wear));
+      const visual = planning ? composition : v;
+      const preview = visual
+        ? image(visual)
+        : r.actors.length > 1
+          ? `<div class="sg-split">${r.actors.map((k) => `<div>${image(castFor(g, r, k).person)}<b>${k}</b></div>`).join('')}</div>`
+          : image(castFor(g, r, r.actors[0]).person) || '<span class="sg-empty">＋ 参考图</span>';
+      const people = portraits
+        ? r.actors
+            .map((k) => {
+              const role = castFor(g, r, k);
+              return `<span class="sg-person" data-drop="role:${k}" title="${esc([k, role.person?.name, role.wear?.name, role.expression].filter(Boolean).join(' · '))}"><b>${k}</b>${image(role.person)}${r.actors.length < 3 ? image(role.wear) : ''}</span>`;
+            })
+            .join('')
+        : '';
       return `<article class="sg-card" tabindex="0" draggable="true" data-row="${r.id}" data-drop="row" data-sg="select:${r.id}"
           data-studio-node-id="img:${g.id}:shot-${r.id}" aria-current="${selected(g) === r}" data-picked="${picks.has(r.id)}">
-        <div class="sg-photo ${v?.origin === '站位预演' ? 'sg-duo' : ''}">${(!v || changed(g, r)) && r.actors.length > 1 ? `<div class="sg-split">${r.actors.map((k) => `<div>${image(castFor(g, r, k).person)}<b>${k}</b></div>`).join('')}</div>` : image(v || r.base || r.scene || (r.preview && { img: r.preview }) || castFor(g, r, r.actors[0]).person) || '<span class="sg-empty">＋ 参考图</span>'}
+        <div class="sg-photo ${!planning && ['站位预演', '配方校样'].includes(v?.origin) ? 'sg-duo' : ''}">${preview}
           ${btn('pick:' + r.id, picks.has(r.id) ? '✓' : pad(i), 'sg-num')}<span class="sg-badge" data-status="${label}">${label}</span>
-          <div class="sg-over">${g.cover === r.id ? '★ ' : ''}${esc(r.actors.join(' · ') || (r.noPeople ? '无人' : '自由'))}
-            <span>${(!v || changed(g, r)) && r.actors.length > 1 ? '站位参考' : v ? 'v' + (r.out.version + 1) + ' · ' + esc(v.origin) : r.base ? '构图参考' : '排镜'}</span></div>
+          <div class="sg-over">${g.cover === r.id ? '★ ' : ''}${people || esc(r.actors.join(' · ') || (r.noPeople ? '无人' : '自由'))}
+            ${people ? '' : `<span>${!planning ? 'v' + (r.out.version + 1) + ' · ' + esc(v.origin) : composition ? '构图参考' : '排镜'}</span>`}</div>
         </div><div class="sg-caption"><b>${esc(r.title)}</b>${btn('copy:' + r.id, '＋', 'sg-copy', false, '同风格续作')}</div></article>`;
     }
     function gallery() {
@@ -553,13 +732,23 @@
         ${btn('none', '无人', r.noPeople ? 'on' : '')}${btn('cast', '管理', 'link')}</div>`
             : ''
         }
+        ${shared && keys.length && g.rows.length ? line('<small>跳过无人画面</small>', btn('ensemble', picks.size ? '选中同框' : '整组同框', 'primary')) : ''}
         ${list
           .map(
             (
               k,
               i,
             ) => `<div class="sg-role">${line('角色 ' + k, shared ? btn('removeActor:' + k, '移除', 'link') : `<small>${list.length === 1 ? '主体' : list.length === 2 ? ['左侧', '右侧'][i] : '位置 ' + (i + 1)}</small>`)}
-          ${pick(k, 'person', '身份')}${pick(k, 'wear', '服装')}${pick(k, 'pose', '姿势')}</div>`,
+          ${pick(k, 'person', '身份')}${pick(k, 'wear', '服装')}${pick(k, 'pose', '姿势')}
+          <div class="sg-bind"><small>表情</small>${menu(
+            'expression:' + k,
+            [
+              ...(!shared ? [['inherit', '沿用整组 · ' + (g.cast[k].expression || '按描述')]] : []),
+              ['', '按描述'],
+              ...Object.keys(expressions).map((x) => [x, x]),
+            ],
+            shared ? g.cast[k].expression || '' : (r.changes[k]?.expression ?? 'inherit'),
+          )}</div></div>`,
           )
           .join('')}
         </div>`;
@@ -569,7 +758,8 @@
         v = chosen(r);
       if (panel === 'style')
         return `<section data-drop="style">${line('整组风格', btn('styles', '风格库', 'link'))}
-        ${input('lookName', s.name, '风格名称')}<div class="sg-swatches">${(s.swatches || []).map((x) => `<i style="background:${/^#[a-f0-9]{6}$/i.test(x) ? x : 'transparent'}"></i>`).join('')}</div>
+        ${input('lookName', s.name, '风格名称')}
+        ${menu('medium', [['', '画风 · 按参考'], ...Object.keys(treatments).map((t) => [t, t])], s.medium || '')}<div class="sg-swatches">${(s.swatches || []).map((x) => `<i style="background:${/^#[a-f0-9]{6}$/i.test(x) ? x : 'transparent'}"></i>`).join('')}</div>
         ${s.files
           .map(
             (f, i) =>
@@ -582,7 +772,7 @@
           .join('')}
         <div class="sg-drop" data-drop="style">＋ 拖入风格参考</div>
         ${line('影响强度', '<output>' + s.grade.mix + '%</output>')}<input type="range" aria-label="风格强度" min="0" max="100" data-field="strength" value="${s.grade.mix}">
-        ${area('direction', s.prompt, '风格描述')}${line(btn('saveLook', '存为风格', 'primary', !s.files.length), btn('freeze', '仅续作用', '', !g.rows.some((x) => x.out), '保留已生成图片的原风格'))}
+        ${area('direction', s.prompt, '风格描述')}${line(btn('saveLook', '存为风格', 'primary', !s.files.length), btn('freeze', g.nextStyle ? '恢复共用' : '仅续作用', g.nextStyle ? 'on' : '', !g.rows.some((x) => x.out), '保留已生成图片的原风格'))}
         <small>本地预览取色、对比与颗粒。笔触和空间写入配方。</small></section>`;
       if (panel === 'group' || !r)
         return `<section>${line(
@@ -601,7 +791,7 @@
           v
             ? `<div class="sg-chips">${['通过', '局修', '重做', '待审'].map((k) => btn('mark:' + k, k, status(g, r) === k ? 'on' : '', changed(g, r))).join('')}</div>
           ${area('reviewNote', v.review?.note, '审片意见')}
-          ${line('版本 · ' + r.out.versions.length, btn('retry', '再试一张', 'link'))}
+          ${line('版本 · ' + r.out.versions.length, btn('retry', changed(g, r) ? '更新本张' : '定向修改', 'link'))}
           <div class="sg-versions">${CS.light.versions(r.out)}</div>`
             : ''
         }
@@ -616,7 +806,10 @@
         ${line(btn('copy:' + r.id, '同风格续作', 'link'), btn('packOne', '本张任务', 'link'))}</section>`;
       const scenes = Object.values(bank).filter((x) => x.kind === 'scene' || x.kind === 'photo');
       return `<section>${line(picks.size ? '批量 · ' + picks.size + ' 张' : '画面 ' + pad(g.rows.indexOf(r)), btn('recipe', '看配方', 'link'))}
-        ${input('title', r.title, '画面名称')}${area('note', r.note, '本张动作、表情、道具与构图')}
+        ${input('title', r.title, '画面名称')}
+        ${changed(g, r) ? '<div class="sg-delta">' + esc(differences(r).join('、')) + ' 有变动' + (reusable(g, r) >= 0 ? ' · 可恢复 v' + (reusable(g, r) + 1) : '') + '</div>' : ''}
+        ${v?.review?.note ? line('审片意见', btn('adopt', '加入要求', 'link')) + '<p>' + esc(v.review.note) + '</p>' : ''}
+        ${area('note', r.note, '本张动作、表情、道具与构图')}
         ${line('背景', btn('removeBase', '清除构图', 'link', !r.base))}
         <div class="sg-bind" data-drop="scene">${image(r.scene || r.base)}${menu('scene', [['', '沿用画面'], ...scenes.map((x) => [x.id, x.name])], r.scene?.id || '')}</div>
         ${line('本张风格')}${menu('localStyle', [['default', '沿用整组'], ['none', '清除风格'], ...im.styles.map((s) => [s.id, s.name]), ...(r.style && !im.styles.some((s) => s.id === r.style.id) ? [[r.style.id, r.style.name + ' · 已固定']] : [])], r.style === undefined ? 'default' : r.style?.id || 'none')}
@@ -685,7 +878,7 @@
         <div class="sg-center" data-drop="append">${gallery()}</div>
         ${picks.size ? `<div class="sg-bulk">已选 ${picks.size} ${btn('mark:通过', '通过')}${btn('mark:重做', '重做')}${btn('download', '导出')}${btn('delete', '移出')}${btn('clear', '×')}</div>` : ''}
         <footer><div><strong>${approved} / ${n} 通过</strong><small>${dirty} 待处理 · ${n - dirty} 沿用 · 本地样片</small></div>
-          <span class="sg-spacer"></span>${btn('trial', picks.size ? '试选中' : '试拍本张', '', !n)}
+          <span class="sg-spacer"></span>${btn('preflight', '派发检查', 'link', !n)}${btn('trial', picks.size ? '试选中' : '试拍本张', '', !n)}
           ${dirty ? btn('run', g.round ? '续拍 ' + dirty + ' 张' : '整组试样', 'primary') : btn('more', '同风格续作', 'primary', !n)}</footer></main>
         <aside class="sg-right"><div class="sg-tabs">${[
           ['shot', review ? '审片' : '本张'],
@@ -746,11 +939,11 @@
         .flatMap((c) => c.media?.map((_, i) => bank[c.id + '-' + i]) || [])
         .filter((x) => x && !g.rows.some((y) => y.base?.img === x.img));
       const chosenRefs = new Set();
-      const style = styleFor(g, r);
+      const style = g.nextStyle ? g.style : styleFor(g, r);
       popup({
         title: '同风格续作 · ' + (style?.name || '沿用本张'),
         wide: true,
-        body: `<div class="sg-next"><p>沿用 ${esc(r.title)} 的风格与角色　·　选择新构图</p><div>${refs.map((x, i) => `<button data-more="${i}" aria-pressed="false">${image(x)}<span>${esc(x.name)}</span></button>`).join('')}</div></div>`,
+        body: `<div class="sg-next"><p>${g.nextStyle ? '采用当前整组风格' : '沿用本张风格'} · 保留 ${esc(r.title)} 的角色与服装</p><div>${refs.map((x, i) => `<button data-more="${i}" aria-pressed="false">${image(x)}<span>${esc(x.name)}</span></button>`).join('')}</div></div>`,
         foot: '<button data-close-dialog class="btn btn-secondary">取消</button><button id="sgClone" class="btn btn-secondary">复制本张</button><button class="btn btn-primary" disabled id="sgAppend">追加</button>',
         onMount(body, f) {
           const add = f.querySelector('#sgAppend');
@@ -767,7 +960,7 @@
           );
           function finish(list) {
             if (g.rows.length + list.length > 48) return toast('每组最多 48 张');
-            const { out, dispatch, ...rest } = r;
+            const { out, dispatch, freezeStyle, ...rest } = r;
             shell.closeDialog();
             append(
               list.map((x) => ({
@@ -849,6 +1042,8 @@
       show('style');
     }
     async function addRefs(rows) {
+      rows = rows.filter((x) => x && !g.style.files.some((f) => f.img === x.img));
+      if (!rows.length) return toast('已在风格参考中');
       if (g.style.files.length + rows.length > 12) return toast('最多 12 张风格参考');
       for (const x of rows)
         if (x && !g.style.files.some((f) => x.img === f.img))
@@ -856,6 +1051,105 @@
       await touchStyle();
     }
 
+    // Compare the current shot with its selected version before sending any external tasks.
+    function differences(r) {
+      const v = chosen(r);
+      if (!v) return ['新画面'];
+      if (!changed(g, r)) return [];
+      const before = JSON.parse(v.key),
+        after = JSON.parse(keyFor(g, r)),
+        result = [];
+      ['构图', '本张要求', '出场', '整组要求', '画幅', '场景', '风格'].forEach((label, i) => {
+        if (
+          i === 6 ? sameLook(v.recipe?.style, styleFor(g, r)) : JSON.stringify(before[i]) === JSON.stringify(after[i])
+        )
+          return;
+        result.push(label);
+      });
+      const was = before[7],
+        now = after[7];
+      if (was.map((x) => x[0]).join() !== now.map((x) => x[0]).join()) result.push('出场 / 站位');
+      for (const person of now) {
+        const old = was.find((x) => x[0] === person[0]);
+        if (!old) continue;
+        ['身份', '服装', '姿势', '表情'].forEach((name, i) => {
+          if (JSON.stringify(person[i + 1]) !== JSON.stringify(old[i + 1])) result.push(person[0] + ' · ' + name);
+        });
+      }
+      return [...new Set(result)];
+    }
+    function preflight() {
+      const rows = picks.size ? affected() : g.rows;
+      const seen = new Map(),
+        duplicates = [],
+        tasks = [],
+        restore = [];
+      const info = rows.map((r) => {
+        const index = pad(g.rows.indexOf(r)),
+          delta = differences(r),
+          error = validate(g, [r]),
+          v = chosen(r);
+        const key = keyFor(g, r),
+          other = seen.get(key);
+        const old = reusable(g, r),
+          again = r.dispatch?.key === key && r.dispatch.exported;
+        if (!other) seen.set(key, index);
+        const rejected = ['重做', '局修'].includes(status(g, r));
+        let reason = error,
+          action = '检查';
+        if (!error) {
+          if (other) {
+            duplicates.push(r);
+            action = '同配方';
+            reason = '与 ' + other + ' 相同';
+          } else if (changed(g, r) && old >= 0) {
+            restore.push(r);
+            action = '可复用';
+            reason = '已有 v' + (old + 1);
+          } else if (rejected) {
+            action = '待修改';
+            reason = v.review.note || '先明确修订要求';
+          } else if (v && !changed(g, r) && v.origin.includes('回传')) {
+            action = '已回传';
+            reason = status(g, r);
+          } else if (again) {
+            action = '已打包';
+            reason = '任务标识未变';
+          } else if (v && !changed(g, r) && status(g, r) !== '通过') {
+            action = '待审';
+            reason = '先核对现有样片';
+          } else {
+            tasks.push(r);
+            action = '待打包';
+            reason = delta.join('、') || '校样通过，待外部生成';
+          }
+        }
+        return `<button data-locate="${r.id}">${image(r.base || r.scene || v)}<b>${index}　${esc(r.title)}</b><span>${esc(reason)}</span><em>${action}</em></button>`;
+      });
+      popup({
+        title: '派发检查 · ' + rows.length + ' 张',
+        wide: true,
+        body: `<div class="sg-check"><p>新增任务 ${tasks.length}　·　可复用 ${restore.length}　·　相同配方 ${duplicates.length}</p>${info.join('')}</div>`,
+        foot: `<button class="btn btn-secondary" data-close-dialog>关闭</button>
+          <button id="sgFull" class="btn btn-secondary">完整包</button>
+          <button id="sgDelta" class="btn btn-primary" ${tasks.length ? '' : 'disabled'}>打包 ${tasks.length} 张</button>`,
+        onMount(body, f) {
+          body.querySelectorAll('[data-locate]').forEach(
+            (button) =>
+              (button.onclick = () => {
+                shell.closeDialog();
+                picks.clear();
+                filter = '全部';
+                screen = 'edit';
+                axis = '顺序';
+                active(rows.find((r) => r.id === button.dataset.locate));
+              }),
+          );
+          f.querySelector('#sgFull').onclick = () => exportPlan(rows);
+          f.querySelector('#sgDelta').onclick = () => exportPlan(tasks);
+        },
+      });
+    }
     function exportPlan(rows) {
       const error = validate(g, rows);
       if (error) return toast(error);
@@ -865,45 +1159,63 @@
         if (r.dispatch?.key !== key) r.dispatch = { ticket: 'cs' + id().slice(0, 16), key };
       });
       save();
+      const dispatched = rows.map((r) => r.dispatch);
       A.jobPack(
         rows.map((r) => compile(g, r)),
         [],
         g.title,
+        () => {
+          dispatched.forEach((ticket) => (ticket.exported = true));
+          save();
+        },
       );
     }
     async function sample(rows, trial = false) {
       const error = validate(g, rows);
       if (error) return toast(error);
       if (!rows.length || busy) return;
-      if (
-        !trial &&
-        g.trial?.some((k) => g.rows.some((r) => r.id === k && !pending(g, r) && status(g, r) !== '通过'))
-      ) {
-        const row = g.rows.find((r) => g.trial.includes(r.id) && !pending(g, r) && status(g, r) !== '通过');
+      if (!trial && g.trial?.some((k) => g.rows.some((r) => r.id === k && status(g, r) !== '通过'))) {
+        const row = g.rows.find((r) => g.trial.includes(r.id) && status(g, r) !== '通过');
         screen = 'review';
         filter = '全部';
         active(row);
-        return toast('先核对试拍画面');
+        return toast(changed(g, row) ? '试拍配方已更改，请重试本张' : '先核对试拍画面');
       }
-      const jobs = rows.map((r) => ({
+      const reuse = rows.map((r) => ({ r, index: reusable(g, r) })).filter(({ index }) => index >= 0);
+      const todo = rows.filter((r) => !reuse.some((x) => x.r === r));
+      if (!todo.length) {
+        for (const { r, index } of reuse) if (changed(g, r)) r.out.version = index;
+        screen = 'review';
+        filter = '全部';
+        picks.clear();
+        active(rows[0]);
+        return toast('沿用 ' + reuse.length + ' 张已有版本');
+      }
+      const jobs = todo.map((r) => ({
         r,
         recipe: compile(g, r),
         key: keyFor(g, r),
-        actors: r.actors.map((k) => castFor(g, r, k).person.img),
+        bindings: r.actors.map((k, i) => ({
+          ...castFor(g, r, k),
+          slot: k,
+          position: r.actors.length === 1 ? '主体' : r.actors.length === 2 ? ['左侧', '右侧'][i] : '位置 ' + (i + 1),
+        })),
       }));
       busy = true;
       root.inert = true;
       root.setAttribute('aria-busy', 'true');
       try {
         for (const j of jobs) {
-          const { recipe, r, actors } = j;
-          let src = r.base?.img || r.scene?.img || r.preview || actors[0];
+          const { recipe, r, bindings } = j;
+          let src = r.base?.img || r.scene?.img || r.preview || bindings[0]?.person.img;
           if (!src || (r.noPeople && r.base && !r.scene)) {
-            exportPlan(rows);
+            exportPlan(todo);
             return;
           }
           if (r.noPeople) src = r.scene?.img || src;
-          if (actors.length > 1) src = await E.contact(actors, actors.length);
+          const sheet =
+            bindings.length > 1 ||
+            bindings.some((b) => b.wear || b.pose || b.expression || (r.base && r.base.img !== b.person.img));
           const s = recipe.style;
           if (s?.files.length) {
             if (!s.swatches?.length) await palette(s);
@@ -911,9 +1223,11 @@
             if (!s.swatches.length) delete settings.tone;
             j.img = await E.process(src, settings);
           } else j.img = src;
-          j.origin = actors.length > 1 ? '站位预演' : s?.files.length ? '调色样片' : '参考样片';
+          if (sheet) j.img = await proofSheet(j.img, j);
+          j.origin = sheet ? '配方校样' : s?.files.length ? '调色样片' : '参考样片';
         }
         if (!root.isConnected || g !== current()) return;
+        for (const { r, index } of reuse) if (changed(g, r)) r.out.version = index;
         g.round++;
         jobs.forEach((j) => record(g, j.r, j.img, j.origin, g.round, j.recipe, j.key));
         g.trial = trial ? [...new Set([...(g.trial || []), ...rows.map((r) => r.id)])] : null;
@@ -1086,9 +1400,24 @@
           break;
         case 'localStyle':
           for (const x of affected()) {
+            delete x.freezeStyle;
             if (value === 'default') delete x.style;
             else x.style = value === 'none' ? null : look(im.styles.find((s) => s.id === value));
           }
+          break;
+        case 'expression':
+          if (panel === 'group') g.cast[a].expression = value;
+          else
+            for (const x of affected())
+              if (x.actors.includes(a)) {
+                const overrides = (x.changes[a] ??= {});
+                if (value === 'inherit') delete overrides.expression;
+                else overrides.expression = value;
+              }
+          break;
+        case 'medium':
+          g.style.medium = value || undefined;
+          g.style.id = id();
           break;
         case 'lookName':
           g.style.name = value.trim() || '新风格';
@@ -1168,7 +1497,7 @@
         case 'rename':
           return rename();
         case 'blank':
-          return enter(group('新组图 ' + (ws.groups.length + 1)));
+          return blank();
         case 'more':
           return extend(r);
         case 'copy':
@@ -1203,6 +1532,8 @@
         case 'all':
           filter = '全部';
           break;
+        case 'posts':
+          return importPosts();
         case 'map':
           return append(
             c.media
@@ -1212,6 +1543,10 @@
           );
         case 'source':
           if (panel === 'style') return addRefs([x]);
+          if (x.kind === 'photo' && panel === 'group') {
+            addActor(x);
+            break;
+          }
           if (x.kind === 'photo') return append([shot(x)]);
           if (panel === 'group' && x.kind === 'person') {
             addActor(x);
@@ -1229,11 +1564,14 @@
           g.style.files.splice(+a, 1);
           return touchStyle();
         case 'use':
-          g.style = look(im.styles[+a]);
+          const applied = look(im.styles[+a]);
+          if (!sameLook(g.style, applied)) g.style = applied;
+          else g.style.name = applied.name;
           save();
           return show('style');
         case 'saveLook': {
           const s = copy(g.style);
+          if (im.styles.some((x) => s.name === x.name && sameLook(x, s))) return toast('风格库已有相同配方');
           s.id = id();
           s.source = '组图 · ' + g.title;
           q('.sg-assets').scrollTop = 0;
@@ -1243,9 +1581,31 @@
           break;
         }
         case 'freeze':
-          for (const x of g.rows) if (x.out && x.style === undefined) x.style = copy(chosen(x).recipe.style);
+          if (g.nextStyle) {
+            for (const x of g.rows)
+              if (x.freezeStyle) {
+                delete x.style;
+                delete x.freezeStyle;
+              }
+            g.nextStyle = false;
+            break;
+          }
+          for (const x of g.rows)
+            if (x.out && x.style === undefined) {
+              x.style = copy(chosen(x).recipe.style);
+              x.freezeStyle = true;
+            }
+          g.nextStyle = true;
           toast('已有图片保留原风格');
           break;
+        case 'ensemble': {
+          const keys = Object.keys(g.cast);
+          if (keys.some((k) => !g.cast[k].person)) return toast('先为每位角色选择人像');
+          const rows = (picks.size ? affected() : g.rows).filter((x) => !x.noPeople);
+          for (const x of rows) x.actors = [...new Set([...x.actors, ...keys])];
+          toast('已应用到 ' + rows.length + ' 张');
+          break;
+        }
         case 'actor':
           addActor();
           break;
@@ -1254,13 +1614,16 @@
           delete g.cast[a];
           g.rows.forEach((x) => delete x.changes[a]);
           break;
-        case 'toggle':
-          for (const x of affected()) {
+        case 'toggle': {
+          const rows = affected(),
+            remove = rows.every((x) => x.actors.includes(a));
+          for (const x of rows) {
             x.noPeople = false;
-            if (x.actors.includes(a)) x.actors = x.actors.filter((k) => k !== a);
-            else x.actors.push(a);
+            if (remove) x.actors = x.actors.filter((k) => k !== a);
+            else if (!x.actors.includes(a)) x.actors.push(a);
           }
           break;
+        }
         case 'none':
           affected().forEach((x) => {
             x.actors = [];
@@ -1278,8 +1641,15 @@
             if (x.changes[a]) delete x.changes[a][t];
           });
           break;
+        case 'adopt': {
+          const note = chosen(r)?.review?.note?.trim();
+          if (note && !r.note.includes(note)) r.note = [r.note, note].filter(Boolean).join('\n');
+          break;
+        }
         case 'recipe':
           return A.inspect([compile(g, r)]);
+        case 'preflight':
+          return preflight();
         case 'pack':
           return exportPlan(picks.size ? affected() : g.rows);
         case 'packOne':
@@ -1287,7 +1657,14 @@
         case 'trial':
           return sample(affected(), true);
         case 'retry':
-          return sample([r], true);
+          if (changed(g, r)) return sample([r], true);
+          screen = 'edit';
+          axis = '顺序';
+          filter = '全部';
+          picks.clear();
+          show('shot');
+          q('[data-field=note]')?.focus();
+          return;
         case 'run':
           return sample(g.rows.filter((x) => pending(g, x)));
         case 'mark':
@@ -1386,13 +1763,16 @@
       const target = e.target.closest('[data-drop]');
       if (!target || !drag) return;
       const [where, k, t] = target.dataset.drop.split(':'),
-        row = g.rows.find((x) => x.id === target.dataset.row);
+        row = g.rows.find((x) => x.id === target.closest('[data-row]')?.dataset.row);
       const moving = g.rows.find((x) => x.id === drag.row),
         x = bank[drag.src];
       drag = null;
       if (moving) {
-        if (where === 'style' && (chosen(moving) || moving.base)) return addRefs([chosen(moving) || moving.base]);
-        if (where === 'row' || where === 'append') {
+        if (where === 'style' && (chosen(moving) || moving.base)) {
+          const v = chosen(moving);
+          return addRefs([v && v.origin !== '配方校样' ? v : moving.base || v]);
+        }
+        if (where === 'row' || where === 'role' || where === 'append') {
           const dest = row ? g.rows.indexOf(row) : g.rows.length;
           g.rows.splice(g.rows.indexOf(moving), 1);
           g.rows.splice(dest, 0, moving);
@@ -1402,6 +1782,14 @@
       }
       if (!x) return;
       if (where === 'style') return addRefs([x]);
+      if (where === 'role' && row) {
+        const field = x.kind === 'photo' ? 'person' : x.kind;
+        if (!['person', 'wear', 'pose'].includes(field)) return toast('仅接收人像、服装或白模');
+        for (const r of picks.has(row.id) ? affected() : [row]) {
+          if (r.actors.includes(k)) (r.changes[k] ??= {})[field] = asset(x);
+        }
+        return active(row);
+      }
       if (where === 'bind') {
         if (x.kind !== t && x.kind !== 'photo') return toast('素材类型不匹配');
         bind(k, t, x);
@@ -1423,19 +1811,172 @@
     const g = current(),
       r = g.rows.find((x) => x.out === o);
     if (!r || g.rows.length >= 48) return toast('无法追加画面');
-    const { out, dispatch, ...rest } = r;
+    const { out, dispatch, freezeStyle, ...rest } = r;
     const next = {
       ...copy(rest),
       id: id(),
       title: r.title + ' · 续作',
       style: copy(chosen(r).recipe.style),
-      base: { id: id(), img: chosen(r).img, name: r.title + ' · v' + (out.version + 1), source: '来自成品画板' },
+      base:
+        chosen(r).origin === '配方校样'
+          ? copy(r.base)
+          : { id: id(), img: chosen(r).img, name: r.title + ' · v' + (out.version + 1), source: '来自成品画板' },
     };
     g.active = next.id;
     g.rows.push(next);
     enter(g);
   }
+  // Keep each draft attached to its post id when links are reordered or filtered.
+  function importPosts() {
+    popup({
+      title: '从 X 导入组图',
+      wide: true,
+      body: `<div class="is-form"><label class="is-field">帖子链接 · 每行一条<textarea class="textarea" id="xUrls" rows="3" placeholder="https://x.com/…/status/…"></textarea></label>
+        <small id="xStatus" role="status"></small><div class="sg-posts"></div></div>`,
+      foot: '<button class="btn btn-secondary" data-close-dialog>取消</button><button class="btn btn-primary" id="xParseGo" disabled>导入草稿</button>',
+      onMount(b, f) {
+        const submit = f.querySelector('#xParseGo'),
+          status = b.querySelector('#xStatus'),
+          urls = b.querySelector('#xUrls');
+        const cache = new Map(),
+          known = new Map(im.cases.map((c) => [c.sourceUrl?.match(/\/status\/(\d+)/)?.[1], c]));
+        let rows = [],
+          duplicates = 0,
+          invalid = 0;
+        function count() {
+          const fresh = rows.filter((r) => !r.known);
+          status.textContent = `新增 ${fresh.length} 帖 · ${fresh.reduce((n, r) => n + r.photos.length, 0)} 张　已入库 ${rows.length - fresh.length} · 重复 ${duplicates} · 无效 ${invalid}`;
+          submit.disabled = !fresh.length || fresh.some((r) => r.loading || !r.photos.length);
+        }
+        function draw() {
+          count();
+          const host = b.querySelector('.sg-posts');
+          host.innerHTML = rows
+            .map(
+              (row, i) => `<section>
+            <div class="sg-line"><b>@${esc(row.user)} · ${row.post}</b>
+            ${
+              row.known
+                ? `<button class="btn btn-secondary btn-sm" data-map-post="${i}">组图编排</button>`
+                : `<label class="btn btn-secondary btn-sm">${row.loading ? '读取中' : '选择配图'}<input data-pictures="${i}" type="file" hidden multiple accept="image/png,image/jpeg,image/webp" ${row.loading ? 'disabled' : ''}></label>`
+            }</div>
+            <div class="sg-postpics">${row.photos.map((x, j) => `<div>${image(x)}<span>${pad(j)}</span>${row.known ? '' : `<button data-cut="${i}-${j}" aria-label="移出第 ${j + 1} 张">×</button>`}</div>`).join('')}</div>
+            ${row.known ? esc(row.known.title) : `<input class="input" data-prompt="${i}" placeholder="本帖共用提示词（选填）" value="${esc(row.prompt)}">`}</section>`,
+            )
+            .join('');
+          host
+            .querySelectorAll('[data-map-post]')
+            .forEach((el) => (el.onclick = () => fromCase(rows[+el.dataset.mapPost].known)));
+          host
+            .querySelectorAll('[data-prompt]')
+            .forEach((el) => (el.oninput = () => (rows[+el.dataset.prompt].prompt = el.value)));
+          host.querySelectorAll('[data-cut]').forEach(
+            (el) =>
+              (el.onclick = () => {
+                const [i, j] = el.dataset.cut.split('-').map(Number);
+                rows[i].photos.splice(j, 1);
+                draw();
+              }),
+          );
+          host.querySelectorAll('[data-pictures]').forEach(
+            (el) =>
+              (el.onchange = async () => {
+                const row = rows[+el.dataset.pictures],
+                  files = Array.from(el.files);
+                if (files.length + row.photos.length > 20) return toast('每帖最多 20 张');
+                row.loading = true;
+                count();
+                el.disabled = true;
+                try {
+                  const images = await Promise.all(files.map(T.readPhoto));
+                  for (const img of images) if (!row.photos.some((x) => x.img === img)) row.photos.push({ img });
+                } catch {
+                  toast('图片读取失败，请重选本帖图片');
+                } finally {
+                  row.loading = false;
+                  if (host.isConnected) draw();
+                }
+              }),
+          );
+        }
+        urls.oninput = () => {
+          const raw = urls.value.trim();
+          let list = raw.split(/\s+/).filter(Boolean);
+          rows = [];
+          duplicates = invalid = 0;
+          if (/^[\[{]/.test(raw)) {
+            try {
+              const parsed = JSON.parse(raw);
+              list = Array.isArray(parsed) ? parsed : parsed.urls;
+              if (!Array.isArray(list)) throw Error();
+            } catch {
+              draw();
+              status.textContent = '链接清单格式有误';
+              return;
+            }
+          }
+          for (const link of list) {
+            const parts = String(link).match(
+              /^https:\/\/(?:www\.)?(?:x|twitter)\.com\/(\w+)\/status\/(\d+)(?:[/?#].*)?$/i,
+            );
+            if (!parts) {
+              invalid++;
+              continue;
+            }
+            const [, user, post] = parts;
+            if (rows.some((r) => r.post === post)) {
+              duplicates++;
+              continue;
+            }
+            if (!cache.has(post))
+              cache.set(post, {
+                user,
+                post,
+                known: known.get(post),
+                photos: known.get(post)?.media || [],
+                prompt: '',
+              });
+            rows.push(cache.get(post));
+          }
+          draw();
+        };
+        submit.onclick = () => {
+          const fresh = rows.filter((r) => !r.known);
+          if (submit.disabled) return;
+          im.cases.unshift(
+            ...fresh.map(({ user, post, prompt, photos }) => ({
+              id: 'case-' + id(),
+              title: '@' + user + ' · ' + post,
+              model: '待核对',
+              source: 'X',
+              author: '@' + user,
+              sourceUrl: 'https://x.com/' + user + '/status/' + post,
+              status: '草稿',
+              rights: '待核对',
+              category: '未分类',
+              tags: ['待核对'],
+              cover: photos[0].img,
+              promptOriginal: prompt,
+              promptZh: '',
+              media: photos.map((x, i) => ({ img: x.img, label: '图 ' + pad(i) })),
+            })),
+          );
+          if (state.route === 'img-cases') {
+            im.casesPage = 1;
+            im.casesSource = im.casesStatus = 'all';
+            im.casesQuery = '';
+          }
+          shell.closeDialog();
+          A.persist();
+          CS.render();
+          toast('已导入 ' + fresh.length + ' 组');
+        };
+      },
+    });
+  }
   CS.series = {
+    blank,
+    importPosts,
     extendBoard,
     seed,
     fromCase,

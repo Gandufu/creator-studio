@@ -9,7 +9,7 @@
     root.id = 'wireStudio';
     root.classList.add('page-canvas');
     root.innerHTML = `<header><button id="sfToggle" class="outline">${CS.ICONS.folder} 素材库</button><button class="outline" id="add">＋ 添加组件</button><button class="primary" id="sgOpen">组图编排</button><button id="layout">整理画布</button><div class="line"></div><button class="ic" id="undo" title="撤销" aria-label="撤销"></button><button class="ic" id="redo" title="重做" aria-label="重做"></button><div class="line"></div><input id="canvasName" maxlength="48" aria-label="画布名称" value="${esc(board.title)}"><div class="grow"></div><small id="state"></small><button id="showPrints">只看成品</button><button id="blank">空白画布</button><button class="outline" id="export">导出计划</button></header>
-<aside id="sfDock"></aside><main id="plane"><button id="startMix" class="outline">＋ 新建合成</button><button id="example" class="outline">雪窗模板</button><div id="world"><svg id="wires"></svg><div id="cards"></div></div></main>
+<aside id="sfDock"></aside><main id="plane"><button id="emptySeries" class="primary">＋ 空白组图</button><button id="startMix" class="outline">＋ 新建合成</button><button id="example" class="outline">雪窗模板</button><div id="world"><svg id="wires"></svg><div id="cards"></div></div></main>
 <div class="toolbar" id="palette"></div>
 <footer><span id="tip">拖动标题移动组件 · 从彩色圆点拉线 · 双击空白添加</span></footer>
 <div id="scale"><button id="minus">−</button><button id="pct"></button><button id="plus">＋</button><div class="line"></div><button id="fit">适应画布</button></div>
@@ -735,7 +735,7 @@
       pending = null;
       $('#tip').textContent = '拖动标题移动组件 · 从彩色圆点拉线 · 双击空白添加';
       persist();
-      $('#example').hidden = $('#startMix').hidden = !!graph.nodes.length;
+      $('#emptySeries').hidden = $('#example').hidden = $('#startMix').hidden = !!graph.nodes.length;
       cards.innerHTML = graph.nodes
         .map(
           (n) =>
@@ -1482,6 +1482,7 @@
     $('#plus').onclick = () => zoom(1.15);
     $('#pct').onclick = () => zoom(1 / scale);
 
+    $('#emptySeries').onclick = () => CS.series.blank();
     $('#startMix').onclick = () => newCard('mix', 404, 79);
     $('#export').onclick = () => exportPlan();
     $('#add').onclick = (e) => {

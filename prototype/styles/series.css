@@ -765,3 +765,155 @@
     padding-inline: 11px;
   }
 }
+
+#wireStudio #emptySeries {
+  position: absolute;
+  top: calc(50% - 56px);
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+.sg-delta {
+  font-size: 12px;
+  line-height: 1.6;
+  padding: 9px 11px;
+  border-radius: 8px;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.sg-check p {
+  color: var(--ink-2);
+  margin: 0 0 12px;
+}
+.sg-check button {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) minmax(0, 2fr) 65px;
+  gap: 14px;
+  align-items: center;
+  padding: 9px 14px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  width: 100%;
+  font-size: 13px;
+}
+.sg-check button:hover {
+  background: var(--bg-hover);
+}
+.sg-check :is(span, b) {
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.sg-check img {
+  height: 62px;
+  width: 48px;
+  border-radius: 7px;
+  object-fit: cover;
+}
+.sg-check b {
+  grid-column: 2;
+}
+.sg-check span {
+  color: var(--ink-2);
+}
+.sg-check em {
+  color: var(--accent);
+  font-style: normal;
+  text-align: right;
+}
+.sg .sg-cast .sg-line b:has(small) {
+  font-weight: 400;
+}
+.sg-cast .sg-role {
+  gap: 6px;
+}
+.sg .sg-role .sg-bind select {
+  height: 30px;
+}
+.sg-people:empty {
+  min-width: 60px;
+}
+.sg .sg-bind [data-field^='expression:'] {
+  color: var(--ink-2);
+}
+.sg .sg-inspector .on {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.sg-import {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0 14px -12px;
+}
+.sg-posts section {
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 10px;
+}
+.sg-postpics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 12px 0;
+}
+.sg-postpics > div {
+  position: relative;
+}
+.sg-postpics img {
+  width: 104px;
+  height: 130px;
+  border-radius: 7px;
+  object-fit: cover;
+}
+.sg-postpics :is(span, button) {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  padding: 4px 7px;
+  color: var(--ink-inv);
+  font-size: 11px;
+  background: var(--bg-dark-panel);
+  border-radius: 6px;
+}
+.sg-postpics button {
+  left: auto;
+  right: 5px;
+}
+
+.sg-over:has(.sg-person) {
+  gap: 5px;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: center;
+  padding: 32px 8px 9px;
+}
+.sg .sg-photo .sg-person {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 5px;
+  background: color-mix(in srgb, var(--bg-dark-panel) 82%, transparent);
+  border-radius: 8px;
+  color: var(--ink-inv);
+  font-size: 11px;
+}
+.sg .sg-photo .sg-person img {
+  width: clamp(21px, 2cqw, 30px);
+  height: clamp(25px, 2.6cqw, 36px);
+  border-radius: 4px;
+  object-fit: cover;
+  object-position: center 35%;
+}
+.sg .sg-photo .sg-person img + img {
+  object-fit: contain;
+}
+.sg-person:hover {
+  outline: 1px solid var(--accent);
+}
+.sg-matrix .sg-over:has(.sg-person) {
+  padding: 20px 3px 4px;
+}
+.sg .sg-matrix .sg-photo .sg-person img + img {
+  display: none;
+}
