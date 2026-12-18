@@ -71,6 +71,8 @@
 
 参考 Figma Dev Mode 与 OpenDesign `data-node-id` 规范，四大创作台与资料空间内所有可被 AI Agent 感知和接管的对象必须携带 `data-studio-node-id` 属性：
 
+图像原型的连线节点使用 `img:<space>:wire-<node>`，画板选区使用 `img:<batch>:output-<item>` 并附带版本。拖动节点或改变显示顺序时保持标识不变。独立查看器跟随主窗口或锁定指定图片。当前选区留在浏览器内，正式接入后再同步到 MCP。
+
 ### 4.1 统一命名语法
 ```text
 <studio>:<entity_id>:<node_type>-<node_key>

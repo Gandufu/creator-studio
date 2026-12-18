@@ -1,0 +1,767 @@
+/* Image series uses the wire canvas, asset rail and a per-shot inspector. */
+.sg {
+  font-size: 13px;
+  color: var(--ink-1);
+  background: var(--bg-canvas);
+  position: relative;
+}
+.sg :is(button, a, select, input, textarea) {
+  font: inherit;
+  color: inherit;
+}
+.sg button,
+.sg .sg-file,
+.sg select,
+.sg [data-field] {
+  height: 32px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-surface);
+  padding: 0 11px;
+  cursor: pointer;
+  white-space: nowrap;
+  max-width: 100%;
+  min-width: 0;
+}
+.sg button,
+.sg .sg-file {
+  width: fit-content;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  font-weight: 500;
+}
+.sg :is(button, .sg-file):hover {
+  background: var(--bg-hover);
+  color: var(--accent);
+}
+.sg button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.sg .primary,
+.sg .primary:hover {
+  background: var(--accent);
+  color: var(--bg-app);
+  border-color: transparent;
+}
+[data-theme='light'] .sg .primary {
+  color: var(--ink-inv);
+}
+.sg button.link,
+.sg .sg-copy {
+  background: none;
+  padding-inline: 4px;
+  color: var(--ink-2);
+  border: 0;
+}
+.sg button.link:hover,
+.sg .sg-copy:hover,
+.sg .sg-info .link {
+  color: var(--accent);
+}
+.sg small,
+.sg .sg-info,
+.sg p,
+.sg output {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.sg p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+  margin: 0;
+}
+.sg b,
+.sg strong,
+.sg h3 {
+  font-weight: 600;
+}
+.sg h3,
+.sg h4 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.sg-head,
+.sg-tabs,
+.sg-line,
+.sg-info,
+.sg-toolbar,
+.sg-strip,
+.sg-people,
+.sg-style,
+.sg-chips,
+.sg-bind,
+.sg-caption,
+.sg main > footer,
+.sg-bulk,
+.sg-references {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.sg-head {
+  padding: 0 17px;
+  height: 54px;
+  flex: none;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-surface);
+  position: relative;
+}
+.sg-head select {
+  border: none;
+  font-size: 14px;
+  font-weight: 600;
+  max-width: clamp(138px, 12vw, 280px);
+}
+.sg-tabs {
+  gap: 3px;
+  padding: 3px;
+  background: var(--bg-subtle);
+  border-radius: 9px;
+  flex: none;
+}
+.sg-tabs button {
+  background: none;
+  color: var(--ink-3);
+  border: 0;
+  height: 29px;
+  padding: 0 14px;
+  border-radius: 7px;
+}
+.sg-tabs button.on {
+  background: var(--bg-surface);
+  color: var(--ink-1);
+  box-shadow: var(--shadow-xs);
+  font-weight: 600;
+}
+.sg-head > .sg-tabs {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.sg-spacer {
+  flex: 1;
+}
+.sg-main {
+  display: grid;
+  grid-template-columns: clamp(226px, 15.6vw, 348px) minmax(0, 1fr) clamp(286px, 18vw, 400px);
+  flex: 1;
+  min-height: 0;
+}
+.sg-main > aside,
+.sg-main > main {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sg-main > aside {
+  background: var(--bg-surface);
+}
+.sg-left {
+  border-right: 1px solid var(--border);
+}
+.sg-right {
+  border-left: 1px solid var(--border);
+}
+.sg-main > aside > .sg-tabs {
+  margin: 15px 16px 4px;
+  justify-content: space-evenly;
+}
+.sg-main > aside > .sg-tabs button {
+  padding-inline: clamp(13px, 1.2vw, 26px);
+}
+.sg :is(.sg-assets, .sg-center, .sg-inspector) {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+  overscroll-behavior: contain;
+}
+.sg section {
+  padding: 12px 17px 8px;
+  min-width: 0;
+}
+.sg-assets section + section {
+  border-top: 1px solid var(--border-subtle);
+}
+.sg-line,
+.sg-info,
+.sg-caption {
+  justify-content: space-between;
+}
+.sg-line b,
+.sg-caption b,
+.sg-style b,
+.sg-pics span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.sg-pics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 7px;
+}
+.sg-pics button {
+  position: relative;
+  display: block;
+  padding: 0;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 0.8;
+  border: 0;
+  overflow: hidden;
+  cursor: grab;
+}
+.sg-pics img,
+.sg-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 38%;
+  display: block;
+}
+.sg-pics span,
+.sg-over {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  text-align: left;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.69));
+  padding: 22px 9px 8px;
+  font-size: 11px;
+  color: var(--ink-inv);
+}
+.sg-info a {
+  color: var(--ink-3);
+  text-decoration: none;
+}
+.sg-info a:hover {
+  color: var(--accent);
+}
+.sg-assets .sg-file {
+  margin: 10px 0;
+}
+.sg-strip,
+.sg-toolbar,
+.sg main > footer {
+  padding-inline: clamp(16px, 1.6vw, 38px);
+  flex: none;
+}
+.sg-strip {
+  height: 79px;
+  background: var(--bg-surface-2);
+  border-bottom: 1px solid var(--border);
+  gap: 20px;
+}
+.sg-style,
+.sg-people {
+  cursor: pointer;
+}
+.sg-style {
+  gap: 0;
+  max-width: 48%;
+}
+.sg-style img,
+.sg-people img,
+.sg-bind img,
+.sg-references img {
+  width: 37px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 7px;
+}
+.sg-style img + img {
+  margin-left: -12px;
+  box-shadow: 0 0 0 2px var(--bg-surface);
+}
+.sg-style > div {
+  margin-left: 13px;
+  min-width: 0;
+}
+.sg-style b {
+  display: block;
+  margin-top: 3px;
+}
+.sg-people {
+  border-left: 1px solid var(--border-strong);
+  padding-left: 20px;
+  gap: 7px;
+}
+.sg-people span {
+  position: relative;
+  display: grid;
+  place-content: center;
+  background: var(--border);
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+}
+.sg-people img {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  object-position: center 35%;
+}
+.sg-people em {
+  font: 10px var(--font-mono);
+  position: absolute;
+  bottom: -4px;
+  right: -2px;
+  padding: 2px 4px;
+  border-radius: 6px;
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
+}
+.sg-toolbar {
+  height: 49px;
+  gap: 15px;
+}
+.sg-toolbar select {
+  font-size: 12px;
+  padding: 0 6px;
+}
+.sg-center {
+  padding: 2px clamp(16px, 1.6vw, 38px) 24px;
+  container-type: inline-size;
+}
+.sg-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(12px, 1vw, 24px);
+}
+.sg-card {
+  cursor: grab;
+  position: relative;
+  min-width: 0;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: var(--shadow-xs);
+}
+.sg-card:is([aria-current='true'], [data-picked='true']),
+.sg .sg-hover {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.sg-card:hover {
+  border-color: var(--accent-border);
+}
+.sg-photo {
+  position: relative;
+  height: clamp(198px, calc((100vh - 482px) / 2), 34cqw);
+  background: var(--bg-subtle);
+}
+.sg-photo .sg-num,
+.sg-badge {
+  position: absolute;
+  top: 10px;
+  height: 24px;
+  color: var(--ink-inv);
+  background: rgba(12, 15, 22, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  font-size: 11px;
+  padding: 0 8px;
+  border-radius: 6px;
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+}
+.sg-photo .sg-num {
+  left: 10px;
+  font: 12px var(--font-mono);
+}
+.sg-card[data-picked='true'] .sg-num,
+.sg-photo .sg-num:hover {
+  color: var(--ink-inv);
+  background: var(--accent);
+}
+.sg-badge {
+  right: 10px;
+}
+.sg-badge[data-status='通过'] {
+  background: var(--ok-soft);
+  color: var(--ok);
+  box-shadow: inset 0 0 0 90px var(--bg-surface);
+}
+.sg-badge:is([data-status='重做'], [data-status='需复核'], [data-status='局修']) {
+  color: var(--danger);
+  background: var(--bg-surface);
+}
+.sg-over {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  padding: 32px 12px 10px;
+}
+.sg-caption {
+  height: 38px;
+  padding: 0 10px 0 14px;
+}
+.sg-caption .sg-copy {
+  font-size: 18px;
+}
+.sg main > footer {
+  height: 65px;
+  background: var(--bg-surface);
+  border-top: 1px solid var(--border);
+}
+.sg main > footer small {
+  display: block;
+  margin-top: 4px;
+}
+.sg main > footer button {
+  height: 36px;
+  padding: 0 18px;
+}
+.sg-bulk {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 83px;
+  border-radius: 999px;
+  background: var(--bg-dark-panel);
+  color: var(--ink-inv);
+  padding: 8px 18px;
+  z-index: 4;
+  box-shadow: var(--shadow-lg);
+  white-space: nowrap;
+}
+.sg-bulk button {
+  background: none;
+  color: inherit;
+  border-color: transparent;
+  padding-inline: 6px;
+}
+.sg-inspector section,
+.sg-cast,
+.sg-role {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 22px;
+}
+.sg-inspector section {
+  padding: 17px 18px 24px;
+}
+.sg [data-field]:is(input, textarea) {
+  width: 100%;
+  cursor: text;
+  padding: 7px 10px;
+  line-height: 1.55;
+}
+.sg [data-field]:is(textarea) {
+  height: 78px;
+  resize: vertical;
+  white-space: pre-wrap;
+}
+.sg [data-field]:focus {
+  outline: 1px solid var(--accent);
+}
+.sg-inspector select {
+  width: 100%;
+}
+.sg-line select {
+  width: fit-content;
+}
+.sg-inspector .sg-bind {
+  gap: 8px;
+}
+.sg-bind select {
+  flex: 1;
+  padding-inline: 5px;
+  font-size: 12px;
+}
+.sg-bind img {
+  width: 30px;
+  height: 33px;
+}
+.sg-bind small {
+  flex: none;
+}
+.sg-cast {
+  border-top: 1px solid var(--border);
+  padding: 12px 0;
+}
+.sg-role {
+  border: 1px solid var(--border);
+  padding: 5px 10px 12px;
+  background: var(--bg-surface-2);
+  border-radius: 10px;
+  gap: 8px;
+}
+.sg-role .sg-line {
+  min-height: 26px;
+}
+.sg-chips {
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.sg-chips button {
+  height: 30px;
+  padding: 0 10px;
+}
+.sg-chips button.on {
+  color: var(--accent);
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+.sg-swatches {
+  display: flex;
+  overflow: hidden;
+  border-radius: 6px;
+}
+.sg-swatches i {
+  height: 18px;
+  flex: 1;
+}
+.sg-drop {
+  padding: 15px 10px;
+  border: 1px dashed var(--border-strong);
+  text-align: center;
+  color: var(--ink-3);
+  border-radius: 8px;
+}
+.sg .sg-inspector input[type='range'] {
+  padding: 0;
+  height: 15px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.sg-inspector .lt-version {
+  width: 100%;
+  height: 56px;
+  padding: 5px 9px;
+  background: var(--bg-surface-2);
+  margin-bottom: 6px;
+  justify-content: flex-start;
+}
+.sg-inspector .lt-version span {
+  text-align: left;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sg-inspector .lt-version small {
+  display: block;
+}
+.sg-inspector .lt-version img {
+  height: 44px;
+  width: 34px;
+  border-radius: 4px;
+  object-fit: cover;
+}
+.sg-inspector .lt-version[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+.sg-references {
+  flex-wrap: wrap;
+}
+.sg-blank,
+.sg-empty {
+  display: grid;
+  justify-items: center;
+  place-content: center;
+  height: 100%;
+  gap: 16px;
+  color: var(--ink-3);
+}
+.sg[aria-busy]::after {
+  content: '正在制作样片…';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  background: var(--bg-canvas);
+  opacity: 0.85;
+}
+@media (max-width: 1580px) {
+  .sg-strip {
+    gap: 12px;
+    height: 66px;
+  }
+  .sg-people {
+    padding-left: 12px;
+  }
+  .sg-people span,
+  .sg-people img {
+    width: 28px;
+    height: 28px;
+  }
+  .sg-head {
+    gap: 4px;
+  }
+  .sg-head > .sg-tabs {
+    position: static;
+    transform: none;
+    margin-left: auto;
+  }
+  .sg-head > .sg-spacer {
+    flex: 0.8;
+  }
+  #wireStudio #canvasName {
+    width: 140px;
+  }
+  #wireStudio header {
+    gap: 6px;
+    padding-inline: 14px;
+  }
+  #wireStudio header small {
+    display: none;
+  }
+}
+
+.sg-duo img {
+  object-fit: contain;
+  object-position: center;
+}
+.sg-inspector .lt-version {
+  gap: 10px;
+}
+.sg-next p {
+  color: var(--ink-2);
+  margin: 0 0 16px;
+}
+.sg-next > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(122px, 1fr));
+  gap: 15px;
+}
+.sg-next button {
+  position: relative;
+  text-align: left;
+  overflow: hidden;
+  border-radius: 9px;
+  font-size: 12px;
+  width: fit-content;
+}
+.sg-next button img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 0.8;
+  object-fit: cover;
+}
+.sg-next button span {
+  display: block;
+  padding: 8px;
+}
+.sg-next button[aria-pressed='true'] {
+  outline: 2px solid var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.sg-next button[aria-pressed='true']::after {
+  content: '✓';
+  color: var(--ink-inv);
+  background: var(--accent);
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 4px 7px;
+  border-radius: 40px;
+}
+#wireStudio .commands button {
+  padding-inline: 11px;
+}
+
+.sg-split {
+  display: flex;
+  gap: 2px;
+  height: 100%;
+}
+.sg-split div {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.sg-split b {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.55);
+  color: var(--ink-inv);
+}
+.sg-matrix {
+  display: grid;
+  grid-template-columns: 88px repeat(var(--n), minmax(175px, 1fr));
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  min-width: fit-content;
+}
+.sg-matrix > div,
+.sg-matrix > b,
+.sg-matrix > strong {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  min-height: 56px;
+  background: var(--bg-surface-2);
+  padding: 10px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.sg-matrix > div {
+  color: var(--ink-3);
+  background: var(--bg-canvas);
+}
+.sg-matrix .sg-card {
+  color: var(--ink-1);
+  flex: 1;
+  min-width: 118px;
+  max-width: 290px;
+}
+.sg-matrix .sg-photo {
+  height: clamp(124px, 14vh, 230px);
+}
+.sg-matrix .sg-caption {
+  height: 30px;
+  font-size: 12px;
+}
+.sg-matrix .sg-over {
+  font-size: 11px;
+}
+.sg-matrix .sg-over span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sg-matrix .sg-badge {
+  max-width: 60px;
+  padding: 0 5px;
+}
+.sg-matrix .sg-photo .sg-num {
+  padding: 0 5px;
+}
+@media (max-width: 1580px) {
+  .sg-head button,
+  .sg-head .sg-file {
+    padding-inline: 8px;
+  }
+  .sg-head .sg-link {
+    padding-inline: 2px;
+  }
+  .sg-head .sg-tabs button {
+    padding-inline: 11px;
+  }
+}

@@ -75,12 +75,12 @@
 - **验收标准**：`make check` 全绿；Playwright 实拍 `1440×900` 与 `390×844` Dark/Light 双主题无错位、无横向溢出、控制台 0 Error。
 
 ### 任务卡 `T2.2` · 项目管理看板、设定锁与渠道复盘（`/projects`）
-- **必读契约**：[01-home-and-projects.md](../02-modules/01-home-and-projects.md)、`prototype/js/views/projects-board.js`
+- **必读契约**：[01-home-and-projects.md](../02-modules/01-home-and-projects.md)、工作台入口见 `prototype/js/views/home.js`，项目看板按模块规格实施
 - **交付物**：后端 `modules/projects/` + 前端 `features/projects/`（项目卡片墙、新建项目自动建 Drive 4 子目录、5 列跨模态进度看板点击卡片直达对应创作台并挂载项目上下文、Project Spec 设定锁、渠道运营与复盘）。
 - **验收标准**：新建项目 → 顶栏切至该项目 → 建任务并拖拽流转 → 点击卡片直达对应创作台全程落库。
 
 ### 任务卡 `T2.3` · 统一资料空间、多模态在线 Inspector 与灵感馆（`/space` · `/inspiration` · `/gallery`）
-- **必读契约**：[02-assets-and-inspiration.md](../02-modules/02-assets-and-inspiration.md)、`prototype/js/views/asset-space.js`、`prototype/js/views/inspiration.js`
+- **必读契约**：[02-assets-and-inspiration.md](../02-modules/02-assets-and-inspiration.md)、`prototype/js/views/image-shelf.js`、`prototype/js/views/image-suite.js`
 - **交付物**：
   - 统一资料空间：页内双栏结构——左侧可收起 `238px` **垂直分库与多维特征筛选目录树**（树内快搜框 + 空间归属 + 4 大模态垂直分库树 + 随分库动态切换的多维特征多选组 [>6 项自动折叠展开，严格 `0 <details>`] + 版权多选）× 右侧单行精简工具栏 + 已选特征回显条 + 通用主题套包卡（如盛唐风套图/角色档案/品牌母版包/角色入引擎包）+ 模态自适应零占位悬浮选料篮（Recipe Dock）+ 浮动批量条 + 多模态在线查看器（含参考多视角×多通道切换）+ X 帖子直采进垂直参考分库；
   - 后端 `modules/inspiration/` + 前端 `features/inspiration/`（图文多图逐词拆解、远程图片默认仅存 URL、**✦ AI 自动拆解为可替换 5 槽模板**、纯提示词、`catalog-manifest-v1.json` 预检去重导入、`{urls}` 经 **FxTwitter** 解析 [未知分类/模型留空 + AI 建议 + 统一入 `draft`]、只读公开灵感馆 `/gallery` 与访客反馈转任务）。
@@ -91,7 +91,8 @@
 ## Phase 3 · 场景 1 图像合成与场景 3 `DocAST v1` 6 端确定性编译
 
 ### 任务卡 `T3.1` · `ProviderRegistry` 与场景 1 图像合成（`/studio/image`）
-- **必读契约**：[03-creative-studio.md](../02-modules/03-creative-studio.md) §1、`prototype/js/views/studio-image.js`
+- **必读契约**：[03-creative-studio.md](../02-modules/03-creative-studio.md) §1、[图像原型指南](../../prototype/README.md)
+- **交互基准**　连线与排镜见 `prototype/js/views/image-wire.js`、`prototype/js/views/image-wire-plan.js`。系列计划见 `prototype/js/views/image-plan.js`。成品画板、审片、交付分别见 `prototype/js/views/image-lighttable.js`、`prototype/js/views/image-proofs.js`、`prototype/js/views/image-delivery.js`。独立窗口由 `prototype/viewer.html` 与 `prototype/js/viewer.js` 承载。
 - **交付物**：
   - `app/core/providers/`（统一适配器：Gemini / OpenAI / 阿里通义千问 / 火山方舟豆包 / Flux / PixAI / ComfyUI，支持工作区托管 Key + 成员 BYOK 个人覆盖 + Mock 替身）与 `/settings/connections` 加密存 Key 及测活；
   - `modules/studio_image/` + `features/studio-image/`：
@@ -99,9 +100,10 @@
     - **零费用确定性参考图自动排序与保留/替换提示词编排器**（切换画风保留手改段落）+ 可选多模态压缩图 AI 优化 + 一键复制配方与图序；
     - 无限画布卷帘对比、Lovart 对象悬浮工具条、候选胶片条、`studio_recipes` 配方库保存/复用、存入当前空间 `Images/` 记录血缘、满意成图一键「沉淀为新案例（草稿态）」与 `data-studio-node-id` 选区上报。
 - **验收标准**：Mock 模式下选入肖像/白模/服装 → 合成 → 存入资料空间 → 资料空间可见带 3 条血缘记录的产物。
+- **组图回归**　同一人、两款服装各三视图和三个姿势排出六镜。试拍通过后续拍五镜。单镜修订保留父版本及其他五镜的审片结论。核对独立查看器、矩阵审片、生成记录、定稿与再创作的版本一致性。多人独立绑定与跨批次续作另见[组图工作流](../02-modules/03-image-series.md)。
 
 ### 任务卡 `T3.2` · Python 6 端文档编译器与场景 3 文档排版（`/studio/doc`）
-- **必读契约**：[03-creative-studio.md](../02-modules/03-creative-studio.md) §3、`specs/contracts/doc-ast-v1.schema.json`、`prototype/js/views/studio-doc.js`
+- **必读契约**：[03-creative-studio.md](../02-modules/03-creative-studio.md) §3、`specs/contracts/doc-ast-v1.schema.json`、PPT 交互参考 `prototype/js/views/ppt-suite.js`，六端编译按契约实施
 - **交付物**：
   - `app/engines/doc_compiler/` 实现 6 个确定性编译器：`python-docx`、`python-pptx`、`openpyxl`（真实公式写入与求值缓存）、`jinja2` 响应式 HTML、`css-inline` 公众号白名单内联富文本、`playwright` 小红书 3:4 PNG 套图 `.zip`；
   - `modules/studio_doc/` + `features/studio-doc/`（左栏块编辑器 + 资料空间嵌图 + 右栏 6 端实时预览 Tab + 一键复制公众号富文本 + 多格式打包存入 `Docs_Publish/`）。
@@ -112,14 +114,14 @@
 ## Phase 4 · 场景 2 AI 视频生成与多轨 NLE + 场景 4 游戏 3D 与特效
 
 ### 任务卡 `T4.1` · 场景 2 AI 视频生成 (Flow) ⇄ 多轨剪辑 NLE（`/studio/video`）
-- **必读契约**：[03-creative-studio.md](../02-modules/03-creative-studio.md) §2、`specs/contracts/timeline-v2.schema.json`、`prototype/js/views/studio-video.js`
+- **必读契约**：[03-creative-studio.md](../02-modules/03-creative-studio.md) §2、`specs/contracts/timeline-v2.schema.json`、`prototype/js/views/video-suite.js`
 - **交付物**：
   - `modules/studio_video/`：Veo 3.1 / Gemini Omni / Kling Provider 适配器（Mock 生成真实短 MP4）+ `TimelineProjectV2` 存取 + `engines/video_ffmpeg.py`（`create_subprocess_exec` 安全拼合视频轨 + BGM 轨 + 导出 `.srt`）；
   - `features/studio-video/`：`✨ AI 视频生成`（4 模式、运镜胶囊、原生音频开关、分镜池）⇄ `✂️ 多轨剪辑 NLE`（3 栏专业暗色工作区 + 多轨时间轴 + Descript 文本删气口 + 存入 `Videos/`）。
 - **验收标准**：Mock 模式下生成 2 个分镜 → 送入时间轴 → FFmpeg 渲染出真实可播放 MP4 + SRT → 存入资料空间并支持 Range 拖动。
 
 ### 任务卡 `T4.2` · 场景 4 游戏 3D / VFX / 2D 像素 / 3D 预演（`/studio/game3d`）
-- **必读契约**：[03-creative-studio.md](../02-modules/03-creative-studio.md) §4、`prototype/js/views/studio-game3d.js`、`studio-pixel.js`、`studio-previs.js`
+- **必读契约**：[03-creative-studio.md](../02-modules/03-creative-studio.md) §4、游戏资产原型 `prototype/js/views/game-suite.js`
 - **交付物**：
   - `modules/studio_game3d/`：Tripo / Meshy 云端 3D 适配器（含 Mock `.glb` + `trimesh` 面数/骨骼校验 + PBR `.zip`）、`Pillow` Alpha VFX 序列帧拼图 + HLSL/UE5/Godot Shader、2D 像素与 Godot `.tres` 导出、3D 预演通道推入场景 1；
   - `features/studio-game3d/`：顶部 4 分段子模式（Three.js 3D 视口 5 视图模式 / VFX 动态播放与网格视图 / 2D 像素骨骼 / 3D 布光预演）；

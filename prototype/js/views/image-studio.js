@@ -147,7 +147,7 @@
       const item=await produce(plans[anchor]);
       if(plans[anchor].input.charId==='snow'&&plans[anchor].input.sample===1&&plans[anchor].input.ratio==='2:3')item.versions.push({img:path('snow-red'),origin:'换色推演',parent:0});
       if(key!==signature())return toast('配方已有变化，请重新试拍');
-      newBatch(draft,[item]);
+      newBatch(draft,[item]);batch.projectId=space();batch.created=Date.now();
       trial=plans.length>1?{batch:batch.id,signature:key,plans,anchor,items:[]}:null;
       if(trial)trial.items[anchor]=item;
       persist();
@@ -230,7 +230,7 @@
         return {name:ref.name,role:ref.key,roles:ref.roles||[ref.key],id:ref.id,rule:ref.rule,file:name,source:ref.source||null};
       });
       const input=r.input;
-      manifest.push({shot:prefix,name:r.name,caseSource:r.caseSource||null,source:find('char',input.charId)?.sourceUrl||null,rights:'待核对',model:input.model,ratio:input.ratio,resolution:input.resolution,style:input.styleId,styleMix:input.styleMix,grade:r.style?continuity.gradeOf(r.style,input.styleMix):null,styleName:r.style?.name||null,swatches:r.style?.swatches||null,styleSources:r.style?.files.map(v=>({role:v.role,source:v.sourceUrl||r.style.sourceUrl||null})),prompt:r.text,refs});
+      manifest.push({shot:prefix,seriesRow:r.seriesRow,actors:input.actors,returnName:r.ticket?prefix+'-'+r.ticket+'.png':null,name:r.name,caseSource:r.caseSource||null,source:find('char',input.charId)?.sourceUrl||null,rights:'待核对',model:input.model,ratio:input.ratio,resolution:input.resolution,style:input.styleId,styleMix:input.styleMix,grade:r.style?continuity.gradeOf(r.style,input.styleMix):null,styleName:r.style?.name||null,swatches:r.style?.swatches||null,styleSources:r.style?.files.map(v=>({role:v.role,source:v.sourceUrl||r.style.sourceUrl||null})),prompt:r.text,refs});
       rows.push({file:`${prefix}/prompt.txt`,text:r.text});
     }
     rows.push(...extras,{file:'manifest.json',text:JSON.stringify({title,version:1,shots:manifest},null,2)});
@@ -242,7 +242,7 @@
     o.versions.push({img,origin,parent:o.version,recipe:frame(o).recipe||o.recipe,...details});
     if(frame(o).pending)o.picked=true;
     o.version=o.versions.length-1;
-    resetView('compare');persist();CS.render();
+    resetView('compare');persist();CS.light?.publish(o,true);CS.render();
   }
   function repair(){
     const o=current(),v=frame(o),r=v.recipe||o.recipe;
@@ -404,6 +404,7 @@
   }
   im.works.unshift(archive(s.title,batch.items,'草稿','服装穿搭/机能户外',['山脊晨光','机能穿搭','回眸']));
   function reuse(w,index) {
+    if(w.draft?.seriesPlan)return CS.series.reopen(w,index);
     if(w.draft?.wire)return CS.wirePlan.reopen(w,index);
     remember();
     const shot=w.shots?.[index];
@@ -444,18 +445,31 @@
   }
   function save() {
     const items=continuity.audit(batch.items.filter(o=>o.picked)).valid;
+    const approved=items.filter(o=>frame(o).review?.result==='通过');
+    const total=batch.remaining?.length||batch.items.length;
     if(!items.length) return toast('尚未选片');
     openDialog({title:'保存作品',body:`<div class="is-form">
-      <div class="is-row">${CS.ICONS.folder} ${esc(CS.projectName(space()))} · 已选 ${items.length} 张</div>
+      <div class="is-row">${CS.ICONS.folder} ${esc(CS.projectName(space()))} · 可用 ${items.length} 张 · 已通过 ${approved.length} / ${total}</div>
       <label class="is-field">作品名称<input class="input" id="swTitle" value="${esc(batch.draft.wire?batch.draft.title:s.title)}"></label>
       <label class="is-field">作品分类<input class="input" id="swCat" value="${items[0].recipe.input.snow?'人像摄影/汉服':'图像创作'}"></label>
-      <label class="is-field">特征标签<input class="input" id="swTags" value="${esc([items[0].recipe.input.stylePreset,...items[0].recipe.refs.map(r=>short(r.name))].join('，'))}"></label>
-      ${field('swStatus','作品状态',['草稿','定稿'],'草稿')}</div>`,
+      <label class="is-field">特征标签<input class="input" id="swTags" value="${esc([...new Set([items[0].recipe.input.stylePreset,...items[0].recipe.refs.map(r=>short(r.name))].filter(Boolean))].join('，'))}"></label>
+      ${field('swStatus','作品状态',['草稿','定稿'],'草稿')}<div id="swScope"></div></div>`,
       foot:cancel+'<button class="btn btn-primary" id="swConfirm">保存作品</button>',onMount(body,foot){
-        foot.querySelector('#swConfirm').onclick=()=>{
+        const status=body.querySelector('#swStatus'),button=foot.querySelector('#swConfirm'),scope=body.querySelector('#swScope');
+        function showScope(){
+          const final=status.value==='定稿',partial=approved.length<total;
+          button.disabled=final&&partial;
+          scope.innerHTML=final?(!approved.length?'暂无通过版本':partial?'<label><input id="swPartial" type="checkbox"> 仅定稿已通过的 '+approved.length+' 张，剩余 '+(total-approved.length)+' 镜待处理</label>':'全组已通过'):'草稿保留当前所选版本与审片记录';
+          const partialToggle=scope.querySelector('input');
+          if(partialToggle)partialToggle.onchange=()=>button.disabled=!partialToggle.checked;
+        }
+        status.onchange=showScope;showScope();
+        button.onclick=()=>{
           const value=k=>body.querySelector('#sw'+k).value.trim();
           if (!value('Title')) return toast('请填写作品名称');
-          const w=archive(value('Title'),items,value('Status'),value('Cat')||'未分类',value('Tags').split(/[,，]/).map(t=>t.trim()).filter(Boolean));
+          const final=status.value==='定稿';
+          if(final&&(!approved.length||approved.length<total&&!scope.querySelector('input')?.checked))return;
+          const w=archive(value('Title'),final?approved:items,value('Status'),value('Cat')||'未分类',value('Tags').split(/[,，]/).map(t=>t.trim()).filter(Boolean));
           im.works.unshift(w);persist();
           closeDialog();
           Object.assign(im,{worksTab:'all',worksCat:'all',worksModel:'all',worksTag:'all',worksPage:1,worksQuery:''});
@@ -553,11 +567,13 @@
   }
   CS.imageTools={useCase,setSlot,unlocked,change,reuse,makeCase,toVideo,copyText,download,downloadOptions,readPhoto,id};
 
-  // Keep the prototype's working set in the current tab only. Never persist service settings.
+  // Shared preview data is local to this browser origin. Never include service settings.
 
   const sessionKey='creator-studio.image-session.v2';
-  const blobKey='creator-studio.image-tab.v3';
-  let dbPromise=null,tabId,writeVersion=0,large=false,opening=false;
+  const sharedKey='creator-studio.image-workspace.v4';
+  let stale=false,lastSaved;
+  window.addEventListener('storage',e=>{if(e.key===sharedKey&&!stale){stale=true;toast('其他标签页已更新，刷新后继续编辑');}});
+  let dbPromise=null,tabId,writeVersion=0,opening=false;
   function openDB(){
     return dbPromise||=new Promise((resolve,reject)=>{
       const req=indexedDB.open('studio-image-preview',1);
@@ -569,13 +585,13 @@
   async function storeSnapshot(value,version){
     try{
       const db=await openDB();
-      if(writeVersion!==version)return;
+      if(writeVersion!==version||stale)return;
       const tx=db.transaction('sessions','readwrite');
       const store=tx.objectStore('sessions');
       store.put({value,updated:Date.now()},tabId);
       await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);});
-      if(writeVersion!==version)return;
-      sessionStorage.setItem(sessionKey,JSON.stringify({tabId}));
+      if(writeVersion!==version||stale)return;
+      lastSaved=value;localStorage.setItem(sharedKey,JSON.stringify({tabId,version:id()}));
     }catch{toast('本地存储不足，请下载作品');}
   }
   // Canvas review shares the proofing tools while the quick draft keeps its trial.
@@ -595,32 +611,39 @@
       }
       batch=quick.batch;active=quick.active;quick=null;
     }
-    if(!inStudio||!['wire','review'].includes(state.desk)){
+    if(inStudio&&state.desk==='board'&&CS.series?.focus){
+      const run=CS.series.focus;
+      quick={batch,active,run};batch=run;active=run.active;return;
+    }
+    if(!inStudio||!['wire','review','board'].includes(state.desk)){
       state.wireReview=null;
       return;
     }
-    if(state.desk==='wire')state.wireReview=board?.last;
+    if(state.desk==='wire'||state.desk==='board'||(state.desk==='review'&&state.wireReview===undefined))state.wireReview=board?.last;
     const run=board?.runs[state.wireReview];
-    if(state.desk==='review'&&run){
+    if(['review','board'].includes(state.desk)&&run){
       quick={batch,active,run};batch=run;active=run.active;
     }
   }
   function persist() {
-    if(opening)return;
+    if(opening||stale)return;
     try {
       if(quick)quick.run.active=active;
       const kept=quick?.batch||batch;
+      if(kept.created){
+        im.quickRuns??={};im.quickRuns[kept.id]=kept;
+      }
       const originals=new Map();
-      const json=JSON.stringify({image:im,projects:state.projects,project:state.projectFilter,items:kept.items,draft:kept.draft,active:quick?.active??active,approval:kept.approval,trial:trial&&trial.batch===kept.id&&trial.signature===signature()?{anchor:trial.anchor,failed:trial.failed,frozen:trial.frozen}:null},(key,value)=>{
+      const json=JSON.stringify({image:im,projects:state.projects,project:state.projectFilter,quickId:kept.created?kept.id:null,items:kept.items,draft:kept.draft,active:quick?.active??active,approval:kept.approval,trial:trial&&trial.batch===kept.id&&trial.signature===signature()?{anchor:trial.anchor,failed:trial.failed,frozen:trial.frozen}:null},(key,value)=>{
         if(typeof value!=='string'||!value.startsWith('data:image/'))return value;
         if(!originals.has(value))originals.set(value,originals.size);
         return {localImage:originals.get(value)};
       });
-      const files=[...originals.keys()],version=++writeVersion;
-      large=large||json.length+files.reduce((sum,v)=>sum+v.length,0)>1700000;
-      if(large&&location.protocol!=='file:'){
-        tabId||=sessionStorage.getItem(blobKey)||id();
-        sessionStorage.setItem(blobKey,tabId);
+      const files=[...originals.keys()];
+      if(lastSaved?.json===json&&lastSaved.files.length===files.length&&files.every((v,i)=>v===lastSaved.files[i]))return;
+      const version=++writeVersion;
+      if(location.protocol!=='file:'){
+        tabId||='workspace-v4';
         return storeSnapshot({json,files},version);
       }
       sessionStorage.setItem(sessionKey,JSON.stringify({json,files}));
@@ -628,16 +651,17 @@
   }
   async function restore() {
     try{
-      let data=JSON.parse(sessionStorage.getItem(sessionKey));
+      let data=JSON.parse(localStorage.getItem(sharedKey)||sessionStorage.getItem(sessionKey));
       if(!data)return;
       if(data.tabId){
-        opening=true;large=true;tabId=data.tabId;
+        opening=true;tabId=data.tabId;
         const db=await openDB();
         data=await new Promise((resolve,reject)=>{
           const req=db.transaction('sessions').objectStore('sessions').get(tabId);
           req.onsuccess=()=>resolve(req.result?.value);req.onerror=()=>reject(req.error);
         });
         if(!data)throw Error('Missing tab');
+        lastSaved=data;
       }
       const cached=data.json?JSON.parse(data.json,(k,v)=>Number.isInteger(v?.localImage)?data.files[v.localImage]:v):data;
       Object.assign(s,cached.image.studio);
@@ -645,6 +669,7 @@
       state.projects=cached.projects;
       state.projectFilter=cached.project;
       if(cached.items?.length)newBatch(cached.draft,copy(cached.items),cached.active);
+      if(cached.quickId&&im.quickRuns?.[cached.quickId])batch=im.quickRuns[cached.quickId];
       batch.approval=cached.approval;
       if(cached.trial){
         trial={...cached.trial,batch:batch.id,plans:combinations(),signature:signature(),items:[]};

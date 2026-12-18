@@ -1,0 +1,677 @@
+/* Shared asset shelf and canvas */
+#wireStudio {
+  --shelf-w: clamp(280px, 18vw, 386px);
+}
+#wireStudio.sf-closed {
+  --shelf-w: 0px;
+}
+#wireStudio.sf-closed .sf-dock {
+  display: none;
+}
+#wireStudio #plane {
+  margin-left: var(--shelf-w);
+}
+#wireStudio #sfToggle {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+}
+#wireStudio.sf-closed #sfToggle {
+  color: var(--ink-2);
+  background: transparent;
+  border-color: var(--border);
+}
+#wireStudio .toolbar {
+  left: calc(var(--shelf-w) + 20px);
+  top: auto;
+  bottom: 18px;
+  flex-direction: row;
+  gap: 2px;
+}
+#wireStudio .toolbar button[data-new] {
+  height: 32px;
+  width: fit-content;
+  flex-direction: row;
+  gap: 6px;
+  font-size: 12px;
+}
+#wireStudio footer {
+  display: none;
+}
+#wireStudio footer:has(#tip:not(:empty)) {
+  box-shadow: none;
+  background: none;
+  border: none;
+}
+#wireStudio .sf-pack-count {
+  position: absolute;
+  bottom: 6px;
+  left: 6px;
+  background: color-mix(in srgb, var(--bg-dark-panel) 76%, transparent);
+  font-size: 11px;
+  color: var(--ink-inv);
+  padding: 3px 6px;
+  border-radius: 5px;
+}
+#wireStudio #example {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(6px, -50%);
+}
+#wireStudio #startMix {
+  transform: translate(calc(-100% - 6px), -50%);
+}
+#wireStudio #menu {
+  z-index: 18;
+}
+.sf-dock {
+  position: absolute;
+  left: 0;
+  top: 48px;
+  bottom: 0;
+  width: var(--shelf-w);
+  border-right: 1px solid var(--border);
+  padding: 16px 14px 0;
+}
+.shelf {
+  background: var(--bg-app);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 14px;
+  color: var(--ink-1);
+  font-variant-numeric: tabular-nums;
+}
+.sf-page.page-wide {
+  padding: 26px 30px 0;
+  gap: 18px;
+}
+.sf-top,
+.sf-actions,
+.sf-filters,
+.sf-bar,
+.sf-foot,
+.shelf nav,
+.sf-history button,
+.sf-ref,
+#sfFiles > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sf-top,
+.sf-bar,
+.sf-foot {
+  justify-content: space-between;
+}
+.sf-top h2 {
+  font-size: 22px;
+  letter-spacing: -0.5px;
+}
+.sf-dock h2 {
+  font-size: 16px;
+}
+.shelf small,
+.sf-history small,
+.sf-plan small,
+.sf-inspect small {
+  display: block;
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 400;
+}
+.sf-top small {
+  max-width: 150px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.sf-dock .sf-bar {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+:is(#wireStudio, .stage) .shelf button {
+  height: 32px;
+  padding: 0 9px;
+  font-size: 13px;
+  white-space: nowrap;
+  width: fit-content;
+  border-radius: 8px;
+}
+:is(#wireStudio, .stage) .shelf .btn-primary {
+  color: var(--ink-inv);
+  background: var(--accent);
+  display: flex;
+  gap: 5px;
+}
+:is(#wireStudio, .stage) .shelf .btn-secondary {
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+}
+:is(#wireStudio, .stage) .shelf button:hover {
+  background: var(--bg-hover);
+  color: var(--accent);
+}
+.shelf nav {
+  gap: 18px;
+  border-bottom: 1px solid var(--border);
+}
+:is(#wireStudio, .stage) .shelf nav button {
+  display: flex;
+  align-items: center;
+  height: 38px;
+  padding: 0 3px;
+  gap: 7px;
+  color: var(--ink-2);
+  font-size: 14px;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+}
+:is(#wireStudio, .stage) .shelf nav button[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.sf-dock nav {
+  justify-content: space-between;
+  gap: 0;
+}
+.sf-search input.input {
+  width: 320px;
+  background: var(--bg-subtle);
+  border-color: transparent;
+}
+.sf-dock .sf-search input.input {
+  width: 100%;
+}
+.sf-filters {
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.sf-dock .sf-filters {
+  gap: 1px;
+  justify-content: space-between;
+}
+:is(#wireStudio, .stage) .shelf .sf-filters button {
+  font-size: 12px;
+  height: 28px;
+  color: var(--ink-2);
+  padding: 0 10px;
+}
+#wireStudio .sf-dock .sf-filters button {
+  padding: 0 7px;
+}
+:is(#wireStudio, .stage) .shelf .sf-filters [aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+.sf-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(214px, 1fr));
+  grid-auto-rows: max-content;
+  gap: 22px 18px;
+  padding: 2px 4px 14px 2px;
+  scrollbar-width: thin;
+  align-content: start;
+}
+.sf-dock .sf-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 10px;
+}
+.sf-card {
+  min-width: 0;
+  cursor: grab;
+}
+.sf-card:active {
+  cursor: grabbing;
+}
+.sf-card:focus-visible,
+.sf-card:hover .sf-art {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.sf-art {
+  aspect-ratio: 1/1.07;
+  background: var(--bg-subtle);
+  position: relative;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.sf-dock .sf-art {
+  aspect-ratio: 1.13;
+}
+.sf-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 30%;
+  pointer-events: none;
+}
+.sf-garment .sf-art img,
+.sf-rig .sf-art img {
+  object-fit: contain;
+  object-position: center;
+}
+.sf-garment .sf-art {
+  background: var(--bg-dark-panel);
+}
+.sf-face .sf-art img {
+  transform: scale(2.25);
+  transform-origin: 45% 49%;
+}
+.sf-art span {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: color-mix(in srgb, var(--bg-dark-panel) 72%, transparent);
+  color: var(--ink-inv);
+  font-size: 11px;
+  border-radius: 6px;
+  padding: 2px 6px;
+}
+.sf-caption {
+  position: relative;
+  padding: 9px 26px 0 1px;
+}
+.sf-caption b,
+.sf-caption small,
+.sf-shot span {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sf-caption b {
+  font-size: 14px;
+  font-weight: 580;
+  line-height: 1.6;
+}
+.sf-dock .sf-caption {
+  padding-top: 5px;
+  padding-right: 21px;
+}
+.sf-dock .sf-caption b {
+  font-size: 12px;
+}
+#wireStudio .sf-dock .sf-caption small {
+  font-size: 11px;
+}
+:is(#wireStudio, .stage) .sf-card .sf-caption button {
+  position: absolute;
+  right: 0;
+  top: 10px;
+  padding: 0;
+  width: 23px;
+  height: 23px;
+  color: var(--ink-2);
+  background: var(--bg-subtle);
+}
+.sf-colors {
+  display: flex;
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  height: 12px;
+}
+.sf-colors i {
+  flex: 1;
+}
+.sf-foot {
+  border-top: 1px solid var(--border);
+  min-height: 56px;
+  flex: none;
+}
+.sf-foot > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sf-empty {
+  grid-column: 1/-1;
+  padding: 48px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  color: var(--ink-3);
+}
+.sf-inspect,
+.sf-plan {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(255px, 1fr);
+  gap: 22px;
+}
+.sf-inspect section,
+.sf-plan section,
+.sf-ref > div {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-items: start;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sf-inspect h2 {
+  font-size: 20px;
+}
+.sf-inspect p,
+.sf-plan p {
+  color: var(--ink-2);
+  line-height: 1.7;
+  font-size: 13px;
+}
+.sf-label {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 6px;
+  font-size: 12px;
+  padding: 4px 8px;
+}
+.sf-hero {
+  width: 100%;
+  height: 48vh;
+  background: var(--bg-subtle);
+  object-fit: contain;
+  border-radius: 10px;
+}
+.sf-minis,
+.sf-reflist {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sf-minis {
+  margin-top: 14px;
+}
+.sf-minis button {
+  font-size: 12px;
+  display: grid;
+  gap: 6px;
+}
+.sf-minis img,
+.sf-reflist img {
+  width: 52px;
+  height: 62px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.sf-minis [aria-pressed='true'] img {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.sf-ref img {
+  width: 40%;
+  max-height: 45vh;
+  object-fit: contain;
+  border-radius: 10px;
+}
+.sf-ref {
+  gap: 24px;
+}
+#sfFiles {
+  max-height: 34vh;
+  overflow: auto;
+}
+#sfFiles > div {
+  justify-content: space-between;
+  padding: 5px;
+}
+#sfFiles span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#sfFiles .input {
+  max-width: 130px;
+}
+#sfIssue {
+  color: var(--danger);
+}
+.sf-history button {
+  gap: 14px;
+  text-align: left;
+  padding: 10px 6px;
+  border-bottom: 1px solid var(--border);
+  max-width: 100%;
+}
+.sf-history img {
+  width: 50px;
+  height: 60px;
+  object-fit: cover;
+  border-radius: 7px;
+}
+.sf-history button b {
+  font-size: 12px;
+  color: var(--ink-2);
+  margin-left: 20px;
+}
+#sfShots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-content: start;
+  max-height: 57vh;
+  overflow: auto;
+  padding: 3px;
+}
+.sf-shot {
+  padding: 7px;
+  display: grid;
+  gap: 4px;
+  text-align: left;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  font-size: 12px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.sf-shot[aria-pressed='true'] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.sf-shot div {
+  height: clamp(82px, 11vh, 140px);
+  display: flex;
+  gap: 3px;
+}
+.sf-shot img {
+  width: 0;
+  flex: 1;
+  height: 100%;
+  object-fit: contain;
+  background: var(--bg-subtle);
+  border-radius: 6px;
+}
+.sf-plan label {
+  display: grid;
+  gap: 7px;
+  width: 100%;
+  font-size: 13px;
+}
+.sf-plan textarea {
+  width: 100%;
+  resize: vertical;
+}
+.pending-proof {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  min-height: 0;
+  overflow: auto;
+}
+.pending-proof > div {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.pending-proof img {
+  width: 90px;
+  height: 112px;
+  object-fit: contain;
+  background: var(--bg-subtle);
+  border-radius: 8px;
+}
+.pending-proof figcaption {
+  text-align: center;
+}
+@media (max-width: 1550px) {
+  #wireStudio .toolbar button[data-new] {
+    padding: 0 8px;
+  }
+  #wireStudio header {
+    padding: 0 14px;
+    gap: 6px;
+  }
+  #wireStudio #canvasName {
+    width: 185px;
+  }
+}
+#wireStudio {
+  --scene: var(--ink-2);
+}
+#wireStudio .port {
+  height: 40px;
+}
+#wireStudio .sf-dock .sf-filters button {
+  padding: 0 6px;
+}
+.sf-face .sf-art img {
+  object-position: 50% 49%;
+}
+#wireStudio .thumbs button {
+  max-width: 54px;
+}
+.dt-work[data-view='review'] .dt-wall {
+  container-type: size;
+  align-content: start;
+  gap: 14px 12px;
+  padding: 4px;
+}
+.dt-wall button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  text-align: left;
+  gap: 6px;
+  font-size: 12px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-surface);
+}
+.dt-wall button[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.dt-wall button img {
+  grid-column: 1/-1;
+  margin: 0;
+  height: max(132px, calc(50cqh - 58px));
+  background: var(--bg-subtle);
+  border-radius: 6px;
+}
+.dt-wall button span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.dt-wall button em {
+  font-style: normal;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: var(--bg-subtle);
+  color: var(--ink-2);
+}
+.dt-wall [data-verdict='通过'] em {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.dt-wall [data-verdict='重做'] em,
+.dt-wall [data-verdict='局修'] em {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.dt-wall [data-verdict='待回传'] img {
+  opacity: 0.55;
+}
+@media (max-width: 1550px) {
+  .dt-work[data-view='review'] .dt-stagebar {
+    gap: 5px;
+  }
+  .dt-work[data-view='review'] .dt-stagebar .btn {
+    font-size: 12px;
+    padding: 0 7px;
+  }
+  .dt-work[data-view='review'] .dt-stagebar .dt-tabs {
+    gap: 8px;
+  }
+  #wireStudio .toolbar button[data-new] {
+    padding: 0 6px;
+  }
+}
+#wireStudio .print {
+  width: 300px;
+}
+#wireStudio .print b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 210px;
+  font-size: 13px;
+}
+#wireStudio .pinned-image {
+  display: block;
+  height: 420px;
+  width: 280px;
+  padding: 0;
+  margin: 0 9px;
+  overflow: hidden;
+  cursor: zoom-in;
+  background: var(--panel);
+}
+#wireStudio .pinned-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+#wireStudio.print-only #cards article:not(.print),
+#wireStudio.print-only #wires,
+#wireStudio.print-only #palette,
+#wireStudio.print-only header > :is(#add, #blank, #layout, #export, #state) {
+  visibility: hidden;
+  pointer-events: none;
+}
+#wireStudio.print-only #showPrints,
+#wireStudio .under .pin-btn {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+#wireStudio .result .under {
+  gap: 2px;
+}
+#wireStudio .result .under > button {
+  padding: 0 5px;
+}
+#wireStudio .result .under > small {
+  font-size: 11px;
+  white-space: nowrap;
+}
+#wireStudio .result .under > span {
+  white-space: nowrap;
+}
+@media (max-width: 1550px) {
+  #wireStudio #state {
+    display: none;
+  }
+}

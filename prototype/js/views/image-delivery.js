@@ -40,14 +40,18 @@
           const [w,h]=r.digest.split(':')[0].split('x').map(Number);
           const [a,b]=r.item.recipe.input.ratio.split(':').map(Number);
           r.warn=Math.abs(w/h-a/b)>.025;
-          r.include=!r.warn;
+          const ticket=r.file.name.match(/-cs([a-f0-9]{16})(?=[.-])/i)?.[1];
+          const expected=r.item.recipe.ticket;
+          if(ticket&&'cs'+ticket!==expected)r.problem='批次或配方不符';
+          else if(!ticket)r.manual=true;
+          r.include=!r.warn&&!r.manual&&!r.problem;
         }
       }catch{r.problem='文件无法读取';}
     }
     if(batch!==A.batch)return;
     const missing=items.filter(o=>!counts.has(index(o)+1)).map(o=>pad(index(o)));
-    shell.openDialog({title:'按镜号回传',wide:true,body:`<div class="cc-import"><div class="dt-line">文件名以镜号开头，如 04-薄纱.png<span>${missing.length?'沿用现版 · '+missing.join(' / '):'镜号齐全'}</span></div>
-       ${records.map((r,i)=>`<label><input type="checkbox" data-file-row="${i}" ${r.include?'checked':''} ${r.problem?'disabled':''}>${r.img?`<img src="${r.img}" alt="">`:'<i></i>'}<span>${esc(r.file.name)}</span><span>${esc(r.item?.recipe.name||'—')}</span><small class="${r.problem||r.warn?'cc-warn':''}">${r.problem||(r.warn?'比例不符，核对后勾选':'新增 v'+(r.item.versions.length+1))}</small></label>`).join('')}</div>`,
+    shell.openDialog({title:'按镜号回传',wide:true,body:`<div class="cc-import"><div class="dt-line">按任务包文件名回传，只有镜号时手动核对<span>${missing.length?'沿用现版 · '+missing.join(' / '):'镜号齐全'}</span></div>
+       ${records.map((r,i)=>`<label><input type="checkbox" data-file-row="${i}" ${r.include?'checked':''} ${r.problem?'disabled':''}>${r.img?`<img src="${r.img}" alt="">`:'<i></i>'}<span>${esc(r.file.name)}</span><span>${esc(r.item?.recipe.name||'—')}</span><small class="${r.problem||r.warn?'cc-warn':''}">${r.problem||(r.warn?'比例不符，核对后勾选':r.manual?'仅镜号匹配，需核对':'新增 v'+(r.item.versions.length+1))}</small></label>`).join('')}</div>`,
        foot:`<span id="ccCount" class="is-space"></span><button class="btn btn-secondary" data-close-dialog>取消</button>${btn('import','确认回传',true)}`,
        onMount(body,foot){
          const el=foot.querySelector('[data-do=import]');
@@ -65,7 +69,7 @@
              if(A.frame(o).pending)o.picked=true;
              o.version=o.versions.length-1;
            }
-           shell.closeDialog();A.choose(items.indexOf(updates[0].item));A.persist();CS.render();
+           CS.light?.publish(updates.at(-1).item,true);shell.closeDialog();A.choose(items.indexOf(updates[0].item));A.persist();CS.render();
          };
        }});
   }

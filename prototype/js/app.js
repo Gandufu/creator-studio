@@ -4,6 +4,7 @@ window.CS = window.CS || {};
   function navigate(route, desk) {
     var st = window.CS.state;
     if (st.route.startsWith('img-')) window.CS.imageTools.persist();
+    if(route!=='img-studio'||desk!=='series')window.CS.series?.reset();
     st.activeEditor = null;
     st.selectedIds = [];
     if (route !== 'img-studio' || st.route !== route) st.desk = 'generate';
@@ -29,7 +30,9 @@ window.CS = window.CS || {};
 
   function render() {
     var st = window.CS.state;
+    window.CS.disposeBoard?.();
     window.CS.disposeWire?.();
+    if(st.route==='img-studio'&&st.desk==='board')window.CS.light.ensure();
     window.CS.imageSession.syncReview();
     var app = document.getElementById('app');
     var stage = document.getElementById('stage');
@@ -176,7 +179,7 @@ window.CS = window.CS || {};
       return;
     }
     if (params.get('route') && window.CS.shell.ROUTE_META[params.get('route')]) {
-      navigate(params.get('route'));
+      navigate(params.get('route'),params.get('work'));
       return;
     }
 
@@ -188,5 +191,5 @@ window.CS = window.CS || {};
   window.CS.closeEditor = closeEditor;
   window.CS.render = render;
 
-  document.addEventListener('DOMContentLoaded', async ()=>{await window.CS.imageReady;boot();});
+  document.addEventListener('DOMContentLoaded', async ()=>{await window.CS.imageReady;window.CS.series.seed();boot();});
 })();

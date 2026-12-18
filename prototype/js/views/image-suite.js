@@ -975,16 +975,17 @@ window.CS.views = window.CS.views || {};
               '<div class="field"><label>分类</label><input class="input" id="cmCat" value="' + esc(category) + '"></div>' +
               '<div class="field"><label>标签（逗号分隔）</label><input class="input" id="cmTags" value="' + esc(tags) + '"></div>' +
             '</div>' +
-            '<div><div class="od-spec-label">原始提示词' + (cur.promptOverride ? ' · 本张' : ' · 整组') + '</div><div class="code-box" style="white-space:pre-wrap;">' + esc(activePrompt) + '</div></div>' +
+            '<div><div class="od-spec-label">' + (c.seriesDemo?'画面描述':'原始提示词') + (cur.promptOverride ? ' · 本张' : ' · 整组') + '</div><div class="code-box" style="white-space:pre-wrap;">' + esc(activePrompt) + '</div></div>' +
             (cur.promptZh?'<div class="is-quote">'+esc(cur.promptZh)+'</div>':cur.promptOverride||cur.inherit===false?'':'<div class="is-quote">'+esc(c.promptZh)+'</div>') +
             '<label class="is-field">整组映射时，本张只取<select class="select" id="cmRole">'+['构图','光影','取色','质感','笔触','空间层次','场景','仅文字'].map(v=>'<option '+(cur.role===v?'selected':'')+'>'+v+'</option>').join('')+'</select></label>'+
             '<label class="is-field">本张改写<textarea class="textarea" rows="2" id="cmVariant">'+esc(cur.custom??'')+'</textarea></label>'+
-            '<div class="is-row"><button class="btn btn-secondary btn-sm" id="cmSeries">整组映射</button><button class="btn btn-secondary btn-sm" id="cmStyle">取风格</button><button class="btn btn-secondary btn-sm" id="cmSet">整组取风格</button><select class="select" id="cmTransfer" style="width:112px"><option value="">存为参考</option><option value="char">角色</option><option value="pose">姿势</option><option value="costume">服装</option></select></div>' +
+            '<div class="is-row"><button class="btn btn-primary btn-sm" id="cmCanvas">组图编排</button><button class="btn btn-secondary btn-sm" id="cmSeries">整组映射</button><button class="btn btn-secondary btn-sm" id="cmStyle">取风格</button><button class="btn btn-secondary btn-sm" id="cmSet">整组取风格</button><select class="select" id="cmTransfer" style="width:112px"><option value="">存为参考</option><option value="char">角色</option><option value="pose">姿势</option><option value="costume">服装</option></select></div>' +
             '<div class="is-row"><button class="btn btn-secondary btn-sm" id="cmCopy">复制本张</button><button class="btn btn-secondary btn-sm" id="cmText">只用文字</button><button class="btn btn-secondary btn-sm" id="cmScene">用作场景</button><button class="btn btn-secondary btn-sm" id="cmFrame">只取构图</button></div>' +
           '</div>' +
         '</div>';
       body.querySelector('#cmRole').onchange=e=>{cur.role=e.target.value;};
       body.querySelector('#cmVariant').oninput=e=>{cur.custom=e.target.value;};
+      body.querySelector('#cmCanvas').onclick=()=>window.CS.series.fromCase(c);
       body.querySelector('#cmSeries').onclick=()=>window.CS.imagePlan.sheet(c);
       body.querySelector('#cmTransfer').onchange=e=>{if(e.target.value)window.CS.imageLab.open(e.target.value,'extract',cur.img);};
       body.querySelector('#cmSet').onclick=()=>window.CS.imageLab.open('style','upload',c.media.filter(x=>x.role!=='仅文字').map((x,i)=>({img:x.img,role:x.role||['取色','光影','质感'][i]||'取色',sourceUrl:c.sourceUrl})));

@@ -2,13 +2,14 @@
   'use strict';
   const { state, esc, imageSession: A, wirePlan: W, desks: D } = CS;
   const cache = new WeakMap();
+  let startComparison = new URLSearchParams(location.search).get('view') === 'prints';
   D.renderers.wire = (root) => {
     const board = W.create(),
       bank = W.catalog(board);
     root.id = 'wireStudio';
     root.classList.add('page-canvas');
-    root.innerHTML = `<header><button class="outline" id="add">＋ 添加组件</button><button id="layout">整理画布</button><div class="line"></div><button class="ic" id="undo" title="撤销" aria-label="撤销"></button><button class="ic" id="redo" title="重做" aria-label="重做"></button><div class="line"></div><input id="canvasName" maxlength="48" aria-label="画布名称" value="${esc(board.title)}"><div class="grow"></div><small id="state"></small><button class="outline" id="export">导出计划</button></header>
-<main id="plane"><button id="startMix" class="outline">＋ 新建合成</button><div id="world"><svg id="wires"></svg><div id="cards"></div></div></main>
+    root.innerHTML = `<header><button id="sfToggle" class="outline">${CS.ICONS.folder} 素材库</button><button class="outline" id="add">＋ 添加组件</button><button class="primary" id="sgOpen">组图编排</button><button id="layout">整理画布</button><div class="line"></div><button class="ic" id="undo" title="撤销" aria-label="撤销"></button><button class="ic" id="redo" title="重做" aria-label="重做"></button><div class="line"></div><input id="canvasName" maxlength="48" aria-label="画布名称" value="${esc(board.title)}"><div class="grow"></div><small id="state"></small><button id="showPrints">只看成品</button><button id="blank">空白画布</button><button class="outline" id="export">导出计划</button></header>
+<aside id="sfDock"></aside><main id="plane"><button id="startMix" class="outline">＋ 新建合成</button><button id="example" class="outline">雪窗模板</button><div id="world"><svg id="wires"></svg><div id="cards"></div></div></main>
 <div class="toolbar" id="palette"></div>
 <footer><span id="tip">拖动标题移动组件 · 从彩色圆点拉线 · 双击空白添加</span></footer>
 <div id="scale"><button id="minus">−</button><button id="pct"></button><button id="plus">＋</button><div class="line"></div><button id="fit">适应画布</button></div>
@@ -21,13 +22,24 @@
       wires = $('#wires'),
       menu = $('#menu'),
       dialog = $('dialog');
-    const types = ['person', 'wear', 'pose', 'style'],
-      names = { person: '人像', wear: '服装', pose: '白模', style: '风格', mix: '图像合成', result: '选片' },
+    const types = ['person', 'wear', 'pose', 'style', 'scene'],
+      names = {
+        person: '人像',
+        wear: '服装',
+        pose: '白模',
+        style: '风格',
+        scene: '场景',
+        mix: '图像合成',
+        result: '选片',
+        print: '成图',
+        edit: '版本',
+      },
       hue = (k) => (types.includes(k) ? `var(--${k})` : 'var(--accent)');
     const drawings = {
       person: 'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21v-2q0-5 8-5t8 5v2',
       wear: 'M8 3q4 6 8 0l6 4-3 5-2-1v10H7V11l-2 1-3-5z',
       pose: 'M14 4a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M4 8l8 2 8-2 M12 10v5l-5 6 M12 15l5 6',
+      scene: 'M3 4h18v16H3zM3 17l5-6 4 4 3-3 6 6M15 8h1',
       style: 'M20 11a9 9 0 1 0-9 10q3 0 2-3t3-3q4 0 4-4 M6 11h.5M9 7h.5M14 7h.5M17 10h.5',
       mix: 'M11 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z M19 2v5M16.5 4.5h5 M19 16v6M16 19h6',
       result: 'M3 4h18v16H3z M3 17l6-6 5 5 3-3 4 4 M14 8h1',
@@ -60,7 +72,7 @@
 
     // A library slot can be edited later. Keep its selected version with the board.
     function freezeAsset(id) {
-      if (!/^(c-|pose-|wear-|s-)/.test(id)) return id;
+      if (!/^(c-|pose-|wear-|scene-|s-)/.test(id)) return id;
       const item = bank[id];
       const key = 'snapshot-' + A.id();
       const snapshot = { ...structuredClone(item), id: key, snapshotOf: id };
@@ -76,9 +88,10 @@
       persist();
     };
     const groups = {
-      person: ['同一人', '逐人试拍'],
-      wear: ['同一款', '逐款试穿'],
-      pose: ['同一动作', '逐姿势'],
+      person: ['同一人', '逐人试拍', '按套包'],
+      wear: ['同一款', '按图试穿', '按套包'],
+      pose: ['同一动作', '逐姿势', '按套包'],
+      scene: ['同一场景', '逐场景'],
       style: ['混合参考', '逐风格'],
     };
 
@@ -99,7 +112,7 @@
     const listen = (name, fn) => window.addEventListener(name, fn, { signal: events.signal });
     function persist() {
       board.graph = graph;
-      board.view = { scale, tx, ty, w: plane.clientWidth, h: plane.clientHeight };
+      board.view = { ...(savedView || { scale, tx, ty }), w: plane.clientWidth, h: plane.clientHeight };
       clearTimeout(write);
       write = setTimeout(A.persist, 120);
     }
@@ -132,7 +145,7 @@
         ids: [],
         model: state.image.studio.model,
         off: [],
-        each: type === 'wear' || type === 'pose',
+        each: type === 'wear' || type === 'pose' ? 2 : false,
         mode: 'cross',
         active: 0,
         prompt: W.prompt,
@@ -145,13 +158,25 @@
     }
     const input = (n, k) => node(graph.links.find(([a, b]) => b === n.id && node(a).type === k)?.[0]);
     const pairs = (type) => (type === 'result' ? ['mix'] : type === 'mix' ? types : []);
+    function setsFor(n, all = false) {
+      const ids = n.ids.filter((id) => bank[id] && (all || !n.off.includes(id)));
+      if (n.each === 2) {
+        const grouped = new Map();
+        for (const id of ids) {
+          const key = bank[id].asset || id;
+          if (!grouped.has(key)) grouped.set(key, []);
+          grouped.get(key).push(id);
+        }
+        return [...grouped.values()];
+      }
+      return n.each ? ids.map((id) => [id]) : ids.length ? [ids] : [];
+    }
     function plan(m) {
       if (!m) return { size: 0, missing: ['合成'] };
       const sets = types.map((t) => {
         const n = input(m, t);
         if (!n) return [];
-        const ids = n.ids.filter((id) => !n.off.includes(id) && bank[id]);
-        return n.each ? ids.map((id) => [id]) : ids.length ? [ids] : [];
+        return setsFor(n);
       });
       const missing = types.filter((k, i) => !sets[i].length && (i < 3 || input(m, k))).map((t) => names[t]);
       const dims = sets.map((a) => a.length || 1),
@@ -197,6 +222,11 @@
         return;
       }
       const tasks = Array.from({ length: z.size }, (_, i) => W.compile(m, z.item(i), i, bank));
+      m.tickets ??= {};
+      for (const r of tasks) {
+        const key = JSON.stringify([r.wireInputs, r.text, r.input.model]);
+        r.ticket = m.tickets[key] ??= 'cs' + A.id().slice(0, 16);
+      }
       const error = D.check(tasks).find((v) => v.stop);
       if (error) {
         tell(error.message);
@@ -208,12 +238,12 @@
       const tasks = recipes(m);
       if (tasks) A.inspect(tasks, i);
     }
-    async function run(m, index) {
+    async function run(m, index, trial = false, destination = 'review') {
       const tasks = recipes(m);
       if (!tasks) return;
       root.inert = true;
       try {
-        await W.review(board, m, tasks, index, root, graph);
+        await W.review(board, m, tasks, index, root, graph, trial, destination);
       } catch (e) {
         tell('组图准备失败，请检查素材后重试');
       } finally {
@@ -221,17 +251,286 @@
       }
     }
 
+    function schedule(m, idx) {
+      const tasks = recipes(m);
+      if (!tasks) return;
+      let selected = Math.min(idx, tasks.length - 1);
+      const changes = { ...m.notes };
+      const key = (r) => JSON.stringify(r.wireInputs);
+      shellDialog();
+      function shellDialog() {
+        CS.shell.openDialog({
+          title: '出图计划 · ' + tasks.length + ' 镜',
+          wide: true,
+          body: `<div class="sf-plan"><div id="sfShots"></div><section id="sfLens"></section></div>`,
+          foot: `<span class="is-space" id="sfEstimate"></span><button id="sfApply" class="btn btn-secondary">保存排镜</button><button id="sfAll" class="btn btn-secondary">整组送审</button><button id="sfTrial" class="btn btn-primary"></button>`,
+          onMount(body, f) {
+            function draw() {
+              const lens = body.querySelector('#sfLens'),
+                r = tasks[selected];
+              lens.innerHTML = `<h3>第 ${D.pad(selected)} 镜</h3><p>${esc(r.name)}</p><div class="sf-reflist">${r.refs.map((x) => `<img title="${esc(x.name)}" src="${esc(x.img)}" alt="">`).join('')}</div>
+              <label>本镜补充<textarea class="textarea" placeholder="仅调整这一镜…" rows="3" maxlength="500">${esc(changes[key(r)] || '')}</textarea></label>
+              <small>${esc(m.model)} · ${r.input.ratio} · ${r.input.resolution}</small><p id="sfRunInfo"></p>`;
+              lens.querySelector('textarea').oninput = (e) => {
+                changes[key(r)] = e.target.value;
+                update();
+              };
+              update();
+            }
+            function update() {
+              const rows = tasks.map((t, i) => W.compile({ ...m, notes: changes }, t.wireInputs, i, bank));
+              let keep = 0;
+              body.querySelector('#sfShots').innerHTML = rows
+                .map((r, i) => {
+                  const old = W.prior(board, m, r),
+                    v = old && A.frame(old);
+                  const ready = v && !v.pending,
+                    local = W.sample(r);
+                  if (ready) keep++;
+                  const status = ready ? v.review?.result || '沿用' : local ? '本地样片' : '需回传';
+                  return `<button class="sf-shot" data-plan-shot="${i}" aria-pressed="${selected === i}"><div>${ready ? `<img src="${esc(v.img)}" alt="">` : ['wear', 'pose'].map((k) => `<img src="${esc(images[r.wireInputs[k][0]])}" alt="">`).join('')}</div><span>${D.pad(i)} · ${esc(r.name)}</span><small>${status}${changes[key(r)] ? ' · 已调整' : ''}</small></button>`;
+                })
+                .join('');
+              body.querySelectorAll('[data-plan-shot]').forEach(
+                (el) =>
+                  (el.onclick = () => {
+                    selected = +el.dataset.planShot;
+                    draw();
+                  }),
+              );
+              const old = W.prior(board, m, rows[selected]);
+              body.querySelector('#sfRunInfo').textContent =
+                old && !A.frame(old).pending
+                  ? '沿用已有版本'
+                  : W.sample(rows[selected])
+                    ? '本地样片 · 不计费'
+                    : '暂无样片，导出任务包后按镜回传';
+              f.querySelector('#sfTrial').textContent = '试拍 ' + D.pad(selected);
+              f.querySelector('#sfEstimate').textContent = `沿用 ${keep} 镜 · 新增 ${rows.length - keep} 镜`;
+            }
+            function accept() {
+              save();
+              m.notes = changes;
+              const result = graph.nodes.find((n) => n.type === 'result' && input(n, 'mix') === m);
+              if (result) result.active = selected;
+              CS.shell.closeDialog();
+              render();
+            }
+            f.querySelector('#sfApply').onclick = accept;
+            f.querySelector('#sfAll').onclick = () => {
+              accept();
+              run(m, selected);
+            };
+            f.querySelector('#sfTrial').onclick = () => {
+              accept();
+              run(m, selected, tasks.length > 1);
+            };
+            draw();
+          },
+        });
+      }
+    }
+    const light = CS.light;
+    function output(n) {
+      if (n.type === 'print' || n.type === 'edit') return n.img ? n : null;
+      const m = input(n, 'mix'),
+        z = plan(m);
+      if (!z.size) return;
+      const r = W.compile(m, z.item(n.active), n.active, bank);
+      const o = W.prior(board, m, r);
+      const v = o ? A.frame(o) : W.sample(r);
+      if (!v || v.pending) return;
+      return { img: v.img, label: D.pad(n.active) + ' · ' + r.name, parent: o?.version || 0, shotId: o?.id, r };
+    }
+    function targetRun(data) {
+      const runs = [
+        board.runs[board.last],
+        ...Object.values(board.runs),
+        ...(board.past || []),
+        ...Object.values(state.image.quickRuns || {}).filter((run) => run.projectId === A.space()),
+      ];
+      for (const run of runs) {
+        const item = run?.items.find(
+          (o) => (!data.shotId || o.id === data.shotId) && o.versions.some((v) => v.img === data.img && !v.pending),
+        );
+        if (item) return { run, item, parent: item.versions.findIndex((v) => v.img === data.img) };
+      }
+    }
+    function registerPreview(n, data) {
+      if (!data || data.shotId || n.type !== 'result') return;
+      const m = input(n, 'mix'),
+        tasks = recipes(m);
+      if (!tasks) return;
+      const ids = new Set([n.id, m.id, ...graph.links.filter((l) => l[1] === m.id).map((l) => l[0])]);
+      const wire = structuredClone({
+        nodes: graph.nodes.filter((o) => ids.has(o.id)),
+        links: graph.links.filter((l) => l.every((id) => ids.has(id))),
+      });
+      const items = tasks.map((recipe) => {
+        const existing = W.prior(board, m, recipe);
+        if (existing) {
+          const prev = structuredClone(existing);
+          prev.recipe.order = recipe.order;
+          for (const v of prev.versions) if (v.recipe) v.recipe.order = recipe.order;
+          return prev;
+        }
+        const v = W.sample(recipe);
+        if (v && recipe.style) v.origin = '调色前';
+        return {
+          id: A.id(),
+          version: 0,
+          picked: !!v,
+          recipe,
+          versions: [v || { img: recipe.refs[0].img, pending: true, origin: '待回传' }],
+        };
+      });
+      W.keepRun(board, m, {
+        id: A.id(),
+        branch: m.id,
+        created: Date.now(),
+        active: n.active,
+        draft: { wire, title: board.title, model: m.model, trialIndex: n.active, ratio: '2:3', resolution: '2K' },
+        items,
+      });
+      data.shotId = items[n.active].id;
+      A.persist();
+      shelf.draw();
+    }
+    function derivative(src, key, pos) {
+      const data = output(src);
+      if (!data) return tell('先选择成图');
+      registerPreview(src, data);
+      if (['wear', 'pose'].includes(key)) {
+        const found = targetRun(data);
+        if (!found) {
+          tell('打开成品画板后选择换装或姿势');
+          return;
+        }
+        return light.remix(found.run, found.item, found.parent, key);
+      }
+      if (key === 'ref') return CS.shelf.asRef(data.img, data.label);
+      if (key === 'download') return CS.imageTools.download(data.img, data.label);
+      if (savedView) focusPrints(false);
+      save();
+      const target = targetRun(data);
+      const x = Math.max(pos?.[0] || 0, src.x + 410);
+      let y = pos ? pos[1] - 200 : src.y + 50;
+      while (graph.nodes.some((o) => Math.abs(o.x - x) < 325 && Math.abs(o.y - y) < 520)) y += 525;
+      const n = make('edit', x, y);
+      n.base = {
+        img: data.img,
+        label: data.label.replace(/ · v[0-9]+$/, ''),
+        shotId: target?.item.id,
+        parent: target?.parent || 0,
+        recipe: data.r,
+      };
+      n.key = key;
+      n.amount = 68;
+      link(src, n);
+      sel = n.id;
+      render();
+      fit({ ids: [src.id, n.id] });
+    }
+    function choices(src, x, y, pos) {
+      pop(
+        x,
+        y,
+        '<label>从这张图继续</label>' +
+          Object.entries({
+            ...(src.type === 'result' || targetRun(output(src) || {})?.run.draft.wire
+              ? { wear: '更换服装', pose: '更换姿势' }
+              : {}),
+            ...light.treatments,
+            ref: '用作参考',
+            download: '下载原图',
+          })
+            .map(([k, v]) => `<button value="${k}">${v}</button>`)
+            .join(''),
+        (v) => derivative(src, v, pos),
+      );
+    }
+    function editCard(n) {
+      const src = graph.links.find((l) => l[1] === n.id);
+      return `<div class="title">${ico('mix')}<b>${light.treatments[n.key]}</b><div class="grow"></div><button class="ic" data-btn="unpin" title="移除">${ico('del')}</button></div>
+      ${src ? port(n, 'in', node(src[0]).type, 215) : ''}${n.img ? port(n, 'out', 'edit', 215) : ''}
+      <div class="lt-edit"><img src="${esc(n.img || n.base.img)}" alt="调整预览"><small>${esc(n.base.label)} · v${n.base.parent + 1}</small>
+      <label>强度 <input type="range" min="1" max="100" data-strength value="${n.amount}"><output>${n.amount}%</output></label>
+      <div>${n.img ? `<button data-btn="versionBoard">查看版本</button>` : '<span>本地预览</span>'}<button class="primary" data-btn="applyEdit" ${n.img ? 'disabled' : ''}>${n.img ? '已存 v' + (n.parent + 1) : '保存新版'}</button></div></div>`;
+    }
+    async function refreshEdit(n) {
+      const current = $('#' + n.id);
+      if (!current) return;
+      const amount = n.amount,
+        button = current.querySelector('[data-btn=applyEdit]');
+      button.disabled = true;
+      try {
+        const img = await light.adjust(n.base.img, n.key, amount);
+        if (!current.isConnected || n.amount !== amount) return;
+        current.querySelector('.lt-edit img').src = img;
+        button.disabled = false;
+        button.textContent = '保存新版';
+      } catch {
+        tell('预览失败，请重新调整');
+      }
+    }
+    function commitEdit(n) {
+      let target = targetRun(n.base);
+      if (!target) return tell('请先将原片送审入库');
+      const { run, item, parent } = target;
+      const img = $('#' + n.id + ' .lt-edit img').src;
+      light.addVersion(item, img, light.treatments[n.key] + ' ' + n.amount + '%', parent, {
+        treatment: n.key,
+        amount: n.amount,
+      });
+      n.img = img;
+      n.shotId = item.id;
+      n.parent = item.version;
+      n.label = n.base.label + ' · ' + light.treatments[n.key];
+      if (board.runs[run.branch] === run) {
+        board.last = run.branch;
+        run.active = run.items.indexOf(item);
+      }
+      board.shelfTab = 'outputs';
+      shelf.draw();
+      render();
+      tell('已入库 · v' + (item.version + 1));
+    }
+    CS.boardFromWire = () => {
+      const out =
+        graph.nodes.find((o) => o.id === sel && o.type === 'result') ||
+        graph.nodes.find((o) => o.type === 'result' && input(o, 'mix')?.id === board.last) ||
+        graph.nodes.find((o) => o.type === 'result' && input(o, 'mix'));
+      const m = out && input(out, 'mix');
+      if (m && plan(m).size && !board.runs[m.id]) return run(m, out.active, false, 'board');
+      if (m && board.runs[m.id]) {
+        board.last = m.id;
+        const run = board.runs[m.id],
+          i = run.items.findIndex((o) => o.recipe.order === out.active);
+        if (i >= 0) run.active = i;
+      }
+      state.desk = 'board';
+      CS.render();
+    };
     function port(n, side, role, top) {
       const on = side === 'out' ? graph.links.some((v) => v[0] === n.id) : !!input(n, role);
       return `<button class="socket ${side} ${on ? '' : 'blank'}" data-side="${side}" data-role="${role}" title="${names[role]}${side === 'in' ? '输入' : '输出'}" aria-label="${names[role]}${side === 'in' ? '输入' : '输出'}" style="top:${top}px;--h:${hue(role)}"></button>`;
     }
     const topBar = (n) =>
-      `<div class="title">${ico(n.type, 18)}<span>${names[n.type]}</span>${types.includes(n.type) ? `<small>${n.ids.length - n.off.length} / ${n.ids.length}</small>` : ''}<div class="grow"></div>${n.type === 'mix' ? '<small class="tip">配方</small>' : ''}${n.type === 'result' ? '<small class="tip">组图预览</small>' : ''}<button class="ic" title="组件菜单" data-btn="more">${ico('more')}</button></div>`;
+      `<div class="title">${ico(n.type, 18)}<span>${names[n.type]}</span>${types.includes(n.type) ? `<small>${n.ids.length - n.off.length} / ${n.ids.length}</small>` : ''}<div class="grow"></div>${n.type === 'mix' ? '<small class="tip">配方</small>' : ''}${n.type === 'result' ? '<button data-btn="openBoard" class="tip">成品画板 ↗</button>' : ''}<button class="ic" title="组件菜单" data-btn="more">${ico('more')}</button></div>`;
     function source(n) {
       const k = n.type;
+      const pictures = n.each === 2 ? setsFor(n, true) : n.ids.map((id) => [id]);
       return (
         topBar(n) +
-        `<div class="photos">${n.ids.map((id, i) => `<button data-toggle="${i}" draggable="true" aria-pressed="${!n.off.includes(id)}" class="${n.off.includes(id) ? 'off' : ''}" title="${esc(titles[id])}"><img alt="" src="${esc(images[id])}" draggable="false" data-id="${esc(id)}" data-fit="${k}"><i>${n.off.includes(id) ? '' : '✓'}</i></button>`).join('') || '<button class="empty" data-btn="pick">＋ 选择素材</button>'}</div>
+        `<div class="photos">${
+          pictures
+            .map((set) => {
+              const id = set.find((v) => !n.off.includes(v)) || set[0],
+                i = n.ids.indexOf(id);
+              return `<button data-toggle="${i}" draggable="true" aria-pressed="${!n.off.includes(id)}" class="${n.off.includes(id) ? 'off' : ''}" title="${esc(titles[id])}"><img alt="" src="${esc(images[id])}" draggable="false" data-id="${esc(id)}" data-fit="${k}">${set.length > 1 ? `<span class="sf-pack-count">${set.length} 视图</span>` : ''}<i>${n.off.includes(id) ? '' : '✓'}</i></button>`;
+            })
+            .join('') || '<button class="empty" data-btn="pick">＋ 选择素材</button>'
+        }</div>
  <div class="under"><select data-group aria-label="分组方式">${groups[k].map((v, i) => `<option value="${i}" ${i === +n.each ? 'selected' : ''}>${v}</option>`).join('')}</select><div class="grow"></div><button data-btn="pick">选材</button><button data-btn="upload" title="添加本地图片" class="ic">${ico('add')}</button></div>${port(n, 'out', k, 94)}`
       );
     }
@@ -242,10 +541,10 @@
         `<div class="ports">${types
           .map((k, i) => {
             const a = input(n, k);
-            return `<div class="port" style="--h:${hue(k)}"><span class="tag">${ico(k, 16)}</span><b>${names[k]}</b><div class="grow"></div>${a ? `<button class="meta" data-edit="${k}">${a.ids.length > a.off.length ? a.ids.length - a.off.length + ' 张 · ' + groups[k][+a.each] : '选材 ＋'}</button><button class="ic" title="断开${names[k]}" data-unlink="${k}">${ico('del', 13)}</button>` : `<button class="pick" data-connect="${k}">${i === 3 ? '可选' : '接入'} ＋</button>`}</div>`;
+            return `<div class="port" style="--h:${hue(k)}"><span class="tag">${ico(k, 16)}</span><b>${names[k]}</b><div class="grow"></div>${a ? `<button class="meta" data-edit="${k}">${a.ids.length > a.off.length ? (a.each === 2 ? setsFor(a).length + ' 组 · ' + (a.ids.length - a.off.length) + ' 张' : a.ids.length - a.off.length + ' 张 · ' + groups[k][+a.each]) : '选材 ＋'}</button><button class="ic" title="断开${names[k]}" data-unlink="${k}">${ico('del', 13)}</button>` : `<button class="pick" data-connect="${k}">${i >= 3 ? '可选' : '接入'} ＋</button>`}</div>`;
           })
           .join('')}</div>
- ${types.map((k, i) => port(n, 'in', k, 86 + i * 49)).join('')}${port(n, 'out', 'mix', 224)}
+ ${types.map((k, i) => port(n, 'in', k, 82 + i * 40)).join('')}${port(n, 'out', 'mix', 224)}
  <div class="modes">${[
    ['cross', '全组合'],
    ['pair', '顺序配对'],
@@ -256,8 +555,19 @@
        `<button class="${n.mode === k ? 'on' : ''}" data-mode="${k}" title="${k === 'pair' ? '较短的一组从头循环' : v}">${v}</button>`,
    )
    .join('')}</div>
- <div class="calc">${z.missing.length ? '缺少 ' + z.missing.join('、') : n.mode === 'pair' ? '按顺序循环搭配' : n.mode === 'one' ? '各取首项' : z.dims[0] + ' 人 × ' + z.dims[1] + ' 款 × ' + z.dims[2] + ' 姿势' + (z.dims[3] > 1 ? ' × ' + z.dims[3] + ' 风格' : '')}<b>${z.size} 张</b></div>
- <div class="prompt"><textarea placeholder="描述画面、光线和细节…" maxlength="1600" aria-label="创作描述">${esc(n.prompt)}</textarea></div><div class="commands"><button class="outline" data-btn="plan" ${z.size && z.size <= 48 ? '' : 'disabled'}>看配方</button><button class="primary" data-btn="review" ${z.size && z.size <= 48 ? '' : 'disabled'}>${z.size > 48 ? '上限 48 镜' : '组图送审'} ${ico('result', 15)}</button></div>`
+ <div class="calc">${
+   z.missing.length
+     ? '缺少 ' + z.missing.join('、')
+     : n.mode === 'pair'
+       ? '按顺序循环搭配'
+       : n.mode === 'one'
+         ? '各取首项'
+         : z.dims
+             .map((d, i) => (i < 3 || d > 1 ? d + [' 人', ' 款', ' 姿势', ' 风格', ' 场景'][i] : ''))
+             .filter(Boolean)
+             .join(' × ')
+ }<b>${z.size} 张</b></div>
+ <div class="prompt"><textarea placeholder="描述画面、光线和细节…" maxlength="1600" aria-label="创作描述">${esc(n.prompt)}</textarea></div><div class="commands"><button class="outline" data-btn="series">编组</button><button class="outline" data-btn="plan" ${z.size && z.size <= 48 ? '' : 'disabled'}>看配方</button><button class="primary" data-btn="review" ${z.size && z.size <= 48 ? '' : 'disabled'}>${z.size > 48 ? '上限 48 镜' : '排镜试拍'} ${ico('result', 15)}</button></div>`
       );
     }
 
@@ -290,11 +600,77 @@
       return (
         topBar(n) +
         port(n, 'in', 'mix', 283) +
-        `<button class="frame" data-btn="${photo ? 'zoom' : 'plan'}" ${!z.size ? 'disabled' : ''}>${photo ? `<img alt="当前样片" src="${esc(photo.img)}"><span class="mark">${esc(photo.origin)} · ${esc(titles[current.wear[0]].split(' · ')[0])} · ${esc(titles[current.pose[0]])}</span>` : `<div class="empty-msg">${ico('result', 27)}${z.size ? '待回传 · 查看配方' : '待连接 ' + z.missing.join('、')}</div>`}</button>
- <div class="thumbs">${thumbs}</div><div class="under"><button data-next="-1" ${!z.size ? 'disabled' : ''}>←</button><span>${z.size ? i + 1 : 0} / ${z.size}</span><button data-next="1" ${!z.size ? 'disabled' : ''}>→</button><div class="grow"></div>${footer}<button data-btn="pack" ${!z.size || z.size > 48 ? 'disabled' : ''}>任务包</button></div>`
+        (photo
+          ? port(n, 'out', 'result', 250) + '<button class="lt-pull" data-btn="pull">拉线续作 ↗</button>'
+          : '') +
+        `<button class="frame" draggable="${!!photo}" data-btn="${photo ? 'zoom' : 'plan'}" ${!z.size ? 'disabled' : ''}>${photo ? `<img alt="当前样片" src="${esc(photo.img)}"><span class="mark">${esc(photo.origin)} · ${esc(titles[current.wear[0]].split(' · ')[0])} · ${esc(titles[current.pose[0]])}</span>` : `<div class="empty-msg">${ico('result', 27)}${z.size ? '待回传 · 查看配方' : '待连接 ' + z.missing.join('、')}</div>`}</button>
+ <div class="thumbs">${thumbs}</div><div class="under"><button data-next="-1" ${!z.size ? 'disabled' : ''}>←</button><span>${z.size ? i + 1 : 0} / ${z.size}</span><button data-next="1" ${!z.size ? 'disabled' : ''}>→</button><div class="grow"></div>${photo ? '<button data-btn="pin" class="pin-btn">放到画布</button>' : ''}${footer}<button data-btn="pack" ${!z.size || z.size > 48 ? 'disabled' : ''}>任务包</button></div>`
       );
     }
 
+    const pins = () => graph.nodes.filter((o) => o.type === 'print');
+    let savedView;
+    function focusPrints(on) {
+      if (on && !pins().length) return tell('先从选片或生成记录放入图片');
+      if (on && !savedView) savedView = { tx, ty, scale };
+      root.classList.toggle('print-only', on);
+      $('#showPrints').textContent = on ? '返回连线' : `只看成品 ${pins().length}`;
+      if (on) fit({ ids: pins().map((n) => n.id) });
+      else if (savedView) {
+        ({ tx, ty, scale } = savedView);
+        savedView = null;
+        transform();
+      }
+    }
+    function pin(img, label, position) {
+      if (!img) return;
+      save();
+      const list = pins(),
+        col = list.length % 3,
+        row = Math.floor(list.length / 3);
+      const x = position
+        ? position[0] - 148
+        : Math.max(1160, ...graph.nodes.filter((v) => v.type !== 'print').map((v) => v.x + 400)) + col * 330;
+      const y = position ? position[1] - 200 : row * 545;
+      const n = make('print', x, y);
+      n.img = img;
+      n.label = label;
+      sel = n.id;
+      render();
+      if (!position || savedView) focusPrints(true);
+    }
+    function printCard(n) {
+      return (
+        port(n, 'out', 'print', 215) +
+        `<div class="title">${ico('result')}<b title="${esc(n.label)}">${esc(n.label)}</b><div class="grow"></div><button data-btn="unpin" class="ic" title="移出画布">${ico('del')}</button></div>
+        <button class="pinned-image" data-btn="zoom"><img src="${esc(n.img)}" draggable="false" alt="成品大图"></button>
+        <div class="under"><button data-btn="downloadPin">下载</button><div class="grow"></div><button data-btn="refPin">用作参考</button></div>`
+      );
+    }
+    function comparePrints() {
+      if (savedView || pins().length) return focusPrints(!savedView);
+      const out = graph.nodes.find((n) => n.type === 'result' && input(n, 'mix'));
+      if (!out) return tell('从生成记录拖入一张图片');
+      const m = input(out, 'mix'),
+        z = plan(m),
+        current = out.active;
+      const v = z.size && preview(m, z, current);
+      if (!v) return tell('本镜待回传，先选择有成图的镜头');
+      const shot = z.item(current);
+      const match = Array.from({ length: Math.min(z.size, 48) }, (_, i) => i).find((i) => {
+        const r = z.item(i);
+        return (
+          i !== current &&
+          ['person', 'pose', 'style', 'scene'].every((k) => r[k].join() === shot[k].join()) &&
+          preview(m, z, i)
+        );
+      });
+      registerPreview(out, output(out));
+      pin(v.img, board.title + ' · ' + D.pad(current));
+      if (match !== undefined) pin(preview(m, z, match).img, board.title + ' · ' + D.pad(match));
+    }
+    $('#showPrints').onclick = comparePrints;
+    $('#sgOpen').onclick=()=>D.nav('series');
     function worldPoint(x, y) {
       const r = plane.getBoundingClientRect();
       return [(x - r.x - tx) / scale, (y - r.y - ty) / scale];
@@ -305,13 +681,11 @@
       $('#pct').textContent = Math.round(scale * 100) + '%';
       plane.style.backgroundPosition = `${tx}px ${ty}px`;
     }
-    function fit() {
-      const rects = graph.nodes.map((n) => [
-        n.x,
-        n.y,
-        n.x + $('#' + n.id).offsetWidth,
-        n.y + $('#' + n.id).offsetHeight,
-      ]);
+    function fit(focus) {
+      if (savedView) focus = { ids: pins().map((n) => n.id) };
+      const rects = graph.nodes
+        .filter((n) => !focus?.ids || focus.ids.includes(n.id))
+        .map((n) => [n.x, n.y, n.x + $('#' + n.id).offsetWidth, n.y + $('#' + n.id).offsetHeight]);
       if (!rects.length) {
         scale = 1;
         tx = 0;
@@ -323,13 +697,18 @@
         max = (i) => Math.max(...rects.map((r) => r[i]));
       const w = max(2) - min(0),
         h = max(3) - min(1);
-      scale = Math.max(0.12, Math.min(1.65, (plane.clientWidth - 138) / w, (plane.clientHeight - 96) / h));
-      tx = 90 + (plane.clientWidth - 118 - w * scale) / 2 - min(0) * scale;
+      scale = Math.max(0.12, Math.min(1.65, (plane.clientWidth - 64) / w, (plane.clientHeight - 96) / h));
+      tx = (plane.clientWidth - w * scale) / 2 - min(0) * scale;
       ty = 24 + (plane.clientHeight - 96 - h * scale) / 2 - min(1) * scale;
       transform();
     }
     function point(id, side, role) {
-      const r = $('#' + id + ` .${side}[data-role="${role}"]`).getBoundingClientRect();
+      const socket = $('#' + id + ` .${side}[data-role="${role}"]`);
+      if (!socket) {
+        const n = node(id);
+        return [n.x + 300, n.y + 220];
+      }
+      const r = socket.getBoundingClientRect();
       return worldPoint(r.x + r.width / 2, r.y + r.height / 2);
     }
     function path(a, b) {
@@ -356,14 +735,18 @@
       pending = null;
       $('#tip').textContent = '拖动标题移动组件 · 从彩色圆点拉线 · 双击空白添加';
       persist();
-      $('#startMix').hidden = !!graph.nodes.length;
+      $('#example').hidden = $('#startMix').hidden = !!graph.nodes.length;
       cards.innerHTML = graph.nodes
         .map(
           (n) =>
-            `<article id="${n.id}" data-studio-node-id="img:${A.space()}:wire-${n.id}" class="${n.type} ${n.id === sel ? 'selected' : ''}" style="left:${n.x}px;top:${n.y}px;--h:${hue(n.type)}">${n.type === 'mix' ? mix(n) : n.type === 'result' ? result(n) : source(n)}</article>`,
+            `<article id="${n.id}" data-studio-node-id="img:${A.space()}:wire-${n.id}" class="${n.type} ${n.id === sel ? 'selected' : ''}" style="left:${n.x}px;top:${n.y}px;--h:${hue(n.type)}">${n.type === 'mix' ? mix(n) : n.type === 'result' ? result(n) : n.type === 'print' ? printCard(n) : n.type === 'edit' ? editCard(n) : source(n)}</article>`,
         )
         .join('');
+      if (!pins().length && savedView) focusPrints(false);
+
+      if (!savedView) $('#showPrints').textContent = pins().length ? '只看成品 ' + pins().length : '成品对照';
       refreshSelection(sel);
+      graph.nodes.filter((n) => n.type === 'edit' && !n.img).forEach(refreshEdit);
       $('#undo').disabled = !undo.length;
       $('#redo').disabled = !redo.length;
       const total = graph.nodes.filter((n) => n.type === 'mix').reduce((v, n) => v + plan(n).size, 0);
@@ -378,10 +761,13 @@
         const i = counts[n.type] || 0;
         counts[n.type] = i + 1;
         if (n.type === 'mix') {
-          n.x = 404;
+          n.x = 365;
           n.y = 79 + i * 654;
+        } else if (['print', 'edit'].includes(n.type)) {
+          n.x = 1160 + (i % 3) * 330;
+          n.y = Math.floor(i / 3) * 545;
         } else if (n.type === 'result') {
-          n.x = 824;
+          n.x = 750;
           n.y = 20 + i * 654;
         } else {
           n.x = 0;
@@ -433,7 +819,7 @@
       end();
       render();
     }
-    function newCard(type, x, y) {
+    function newCard(type, x, y, dropped = false) {
       const width = type === 'mix' ? 292 : type === 'result' ? 340 : 272;
       const height = type === 'mix' ? 500 : type === 'result' ? 600 : 193;
       while (
@@ -452,17 +838,17 @@
       save();
       const n = make(type, x, y);
       sel = n.id;
-      if (type === 'mix') n.prompt = '';
+
       if (type === 'mix') {
         const dest = make('result', x + 420, y - 59);
         link(n, dest);
       }
       render();
-      fit();
+      if (!dropped) fit();
     }
     function newSpot(k) {
       return [
-        types.includes(k) ? 0 : k === 'mix' ? 404 : 824,
+        types.includes(k) ? 0 : k === 'mix' ? 365 : 750,
         Math.max(
           0,
           ...graph.nodes
@@ -593,9 +979,11 @@
       const [x, y] = newSpot('mix'),
         m = make('mix', x, y);
       m.prompt = parent.prompt;
+      m.notes = structuredClone(parent.notes || {});
       m.mode = parent.mode;
       m.model = parent.model;
-      if (board.runs[parent.id]) board.runs[m.id] = structuredClone(board.runs[parent.id]);
+      if (board.runs[parent.id])
+        board.runs[m.id] = { ...structuredClone(board.runs[parent.id]), branch: m.id, id: A.id() };
       const dst = make('result', x + 420, Math.max(y - 59, newSpot('result')[1]));
       link(m, dst);
       for (const role of types) {
@@ -627,6 +1015,20 @@
         : null;
     }
     cards.oninput = (e) => {
+      if (e.target.matches('[data-strength]')) {
+        const n = node(e.target.closest('article').id);
+        n.amount = +e.target.value;
+        e.target.nextElementSibling.textContent = n.amount + '%';
+        if (n.img) {
+          delete n.img;
+          graph.links = graph.links.filter((edge) => edge[0] !== n.id);
+          e.target.closest('article').querySelector('.out')?.remove();
+          lines();
+        }
+        refreshEdit(n);
+        persist();
+        return;
+      }
       if (!e.target.matches('textarea')) return;
       const m = node(e.target.closest('article').id);
       m.prompt = e.target.value;
@@ -642,7 +1044,7 @@
     cards.onchange = (e) => {
       if (e.target.matches('select')) {
         save();
-        node(e.target.closest('article').id).each = !!+e.target.value;
+        node(e.target.closest('article').id).each = +e.target.value;
         render();
       }
     };
@@ -659,10 +1061,27 @@
       const n = node(b.closest('article').id),
         d = b.dataset,
         m = n.type === 'mix' ? n : input(n, 'mix');
+      if (d.btn === 'pull') return choices(n, e.clientX, e.clientY);
+      if (d.btn === 'applyEdit') return commitEdit(n);
+      if (d.btn === 'versionBoard') {
+        const found = targetRun(n);
+        if (!found) return tell('请先保存新版');
+        const { run, item, parent } = found;
+        item.version = parent;
+        if (board.runs[run.branch] === run) {
+          board.last = run.branch;
+          run.active = run.items.indexOf(item);
+          board.focus=run.branch;
+          state.desk = 'board';
+          CS.render();
+        } else light.versionDialog(item);
+        return;
+      }
       if (d.toggle != null) {
         const id = n.ids[+d.toggle];
         save();
-        n.off = n.off.includes(id) ? n.off.filter((v) => v !== id) : [...n.off, id];
+        const bundle = n.each === 2 ? setsFor(n, true).find((set) => set.includes(id)) : [id];
+        n.off = n.off.includes(id) ? n.off.filter((v) => !bundle.includes(v)) : [...new Set([...n.off, ...bundle])];
         render();
       }
       if (d.mode) {
@@ -702,21 +1121,60 @@
         n.active = (n.active + +d.next + z.size) % z.size;
         render();
       }
+      if (n.type === 'result' && (d.shot != null || d.next)) {
+        const data = output(n);
+        if (data) light.publishImage(data.img, data.label, '画布选片');
+      }
+      if (d.btn === 'openBoard') {
+        CS.boardFromWire();
+        return;
+      }
       if (d.btn === 'pick') pick(n);
       if (d.btn === 'upload') {
         uploadTo = n.id;
         pickSelection = null;
         $('#upload').click();
       }
-      if (d.btn === 'plan') inspect(m, n.active);
+      if (d.btn === 'plan')
+        inspect(
+          m,
+          n.type === 'mix'
+            ? graph.nodes.find((o) => o.type === 'result' && input(o, 'mix') === m)?.active || 0
+            : n.active,
+        );
       if (['pack', 'delta'].includes(d.btn)) {
         const tasks = recipes(m);
         if (tasks)
           A.jobPack(d.btn === 'delta' ? tasks.filter((r) => !W.prior(board, m, r)) : tasks, [], board.title);
       }
+      if (d.btn === 'series') return CS.series.fromMix(m,plan(m),bank);
       if (d.btn === 'review')
-        run(m, graph.nodes.find((o) => o.type === 'result' && input(o, 'mix') === m)?.active || 0);
-      if (d.btn === 'zoom') modal('组图预览', `<img id="full" src="${esc(b.querySelector('img').src)}" alt="">`);
+        schedule(m, graph.nodes.find((o) => o.type === 'result' && input(o, 'mix') === m)?.active || 0);
+      if (d.btn === 'pin') registerPreview(n, output(n));
+      if (d.btn === 'pin')
+        pin(
+          b.closest('article').querySelector('.frame img').getAttribute('src'),
+          board.title + ' · ' + D.pad(n.active),
+        );
+      if (d.btn === 'unpin') remove(n);
+      if (d.btn === 'refPin') {
+        focusPrints(false);
+        CS.shelf.asRef(n.img, n.label);
+      }
+      if (d.btn === 'downloadPin') CS.imageTools.download(n.img, n.label);
+      if (d.btn === 'zoom') {
+        const src = b.querySelector('img').getAttribute('src');
+        modal(
+          n.label || '组图预览',
+          `<img id="full" src="${esc(src)}" alt="">`,
+          '<button class="primary" id="sfRef">用作参考</button>',
+        );
+        $('#sfRef').onclick = () => {
+          dialog.close();
+          focusPrints(false);
+          CS.shelf.asRef(src, n.label || board.title + ' · ' + D.pad(n.active));
+        };
+      }
       if (d.btn === 'more')
         pop(
           e.clientX,
@@ -778,7 +1236,7 @@
         render();
         return;
       }
-      if (e.target.closest('button,select,textarea') && !socket) return;
+      if (e.target.closest('input,button,select,textarea') && !socket) return;
 
       if (socket) {
         arm(socketInfo(socket));
@@ -834,6 +1292,11 @@
       const tmp = drag;
       drag = null;
       plane.classList.remove('moving');
+      if (tmp.kind === 'wire' && pending?.side === 'out' && ['print', 'edit', 'result'].includes(pending.role)) {
+        const src = node(pending.id);
+        end();
+        return choices(src, e.clientX, e.clientY, tmp.moved ? worldPoint(e.clientX, e.clientY) : null);
+      }
       if (tmp.kind === 'wire' && tmp.moved && pending) {
         const hit = document.elementFromPoint(e.clientX, e.clientY),
           socket = hit?.closest('.socket'),
@@ -874,6 +1337,11 @@
     };
 
     cards.ondragstart = (e) => {
+      const frame = e.target.closest('.frame');
+      if (frame && frame.querySelector('img')) {
+        e.dataTransfer.setData('text/x-print', frame.closest('article').id);
+        return;
+      }
       const thumb = e.target.closest('[data-toggle]');
       if (!thumb) return;
       e.dataTransfer.setData(
@@ -911,6 +1379,7 @@
           n.off = [];
         }
         n.ids.push(...added);
+        shelf.draw();
         if (dialog.open) dialog.close();
         render();
         tell('已加入 ' + added.length + ' 张图片' + (files.length > added.length ? ' · 部分无法读取' : ''));
@@ -932,9 +1401,33 @@
       cards.querySelectorAll('.drop').forEach((el) => el.classList.remove('drop'));
       const type = e.dataTransfer.getData('text/x-studio'),
         pos = worldPoint(e.clientX, e.clientY);
-      if ([...types, 'mix', 'result'].includes(type)) return newCard(type, pos[0] - 100, pos[1] - 20);
+      if ([...types, 'mix', 'result'].includes(type)) return newCard(type, pos[0] - 100, pos[1] - 20, true);
       const n = node(e.target.closest('article')?.id);
 
+      const outputNode = node(e.dataTransfer.getData('text/x-print'));
+      if (outputNode?.type === 'result') registerPreview(outputNode, output(outputNode));
+      if (outputNode?.type === 'result')
+        return pin(
+          $('#' + outputNode.id + ' .frame img')?.getAttribute('src'),
+          board.title + ' · ' + D.pad(outputNode.active),
+          pos,
+        );
+      const cardIndex = e.dataTransfer.getData('text/x-shelf');
+      if (cardIndex) {
+        const row = shelf.get(+cardIndex);
+        if (!row) return;
+        if (row.kind) return CS.shelfTarget(row, n, pos);
+        if (!n || !types.includes(n.type)) return pin(row.imgs[0], row.name, pos);
+        CS.shelf
+          .convert(row.imgs[0], row.name, n.type)
+          .then((v) => {
+            if (!root.isConnected) return;
+            board.uploads[v.id] = v;
+            CS.shelfTarget({ kind: n.type, ids: [v.id] }, n, pos);
+          })
+          .catch(() => tell('图片无法读取'));
+        return;
+      }
       const pic = e.dataTransfer.getData('text/x-wire-picture');
       if (pic) {
         let from, j;
@@ -948,8 +1441,14 @@
         if (!id || n?.type !== origin.type) return tell('拖到同类组件中');
         const target = e.target.closest('[data-toggle]');
         save();
-        n.ids = n.ids.filter((v) => v !== id);
-        n.ids.splice(target ? +target.dataset.toggle : n.ids.length, 0, id);
+        const moved = origin.each === 2 ? setsFor(origin, true).find((set) => set.includes(id)) : [id];
+        const dest = target ? n.ids[+target.dataset.toggle] : null;
+        if (moved.includes(dest)) return;
+        n.ids = n.ids.filter((v) => !moved.includes(v));
+        let at = dest ? n.ids.indexOf(dest) : n.ids.length;
+        if (origin === n && target && +target.dataset.toggle > j)
+          at += n.each === 2 ? setsFor(n, true).find((set) => set.includes(dest)).length : 1;
+        n.ids.splice(at, 0, ...moved);
         render();
         return;
       }
@@ -1001,6 +1500,7 @@
     $('#redo').onclick = () => history(redo, undo);
     listen('keydown', (e) => {
       if (e.key === 'Escape') {
+        if (savedView && !dialog.open) focusPrints(false);
         drag = null;
         menu.hidden = true;
         end();
@@ -1034,12 +1534,121 @@
       resize.disconnect();
       clearTimeout(timer);
       clearTimeout(write);
+      CS.shelfTarget = CS.refreshBank = null;
+      CS.boardFromWire = null;
       CS.disposeWire = null;
       A.persist();
     };
+    const shelf = CS.shelf.mount($('#sfDock'), board, true);
+    root.classList.toggle('sf-closed', !!board.closed);
+    $('#sfToggle').onclick = () => {
+      board.closed = root.classList.toggle('sf-closed');
+      fit();
+    };
+    $('#example').onclick = () => {
+      save();
+      reset();
+    };
+    $('#blank').onclick = () => {
+      save();
+      sel = '';
+      graph = { nodes: [], links: [] };
+      board.shelfTab = 'assets';
+      shelf.draw();
+      render();
+      fit();
+    };
+    CS.refreshBank = () => {
+      Object.assign(bank, W.catalog(board));
+      list();
+    };
+    CS.shelfTarget = (row, target, pos) => {
+      if (row.pin) return pin(row.imgs[0], row.name);
+      focusPrints(false);
+      CS.refreshBank();
+      const k = row.kind;
+      if (!types.includes(k) || row.ids.some((id) => !bank[id])) return tell('当前项目找不到素材');
+      const mixes = graph.nodes.filter((o) => o.type === 'mix');
+      const current = node(sel);
+      let m = target?.type === 'mix' ? target : current?.type === 'mix' ? current : mixes.at(-1);
+      if (target && target.type !== k && target.type !== 'mix') target = null;
+      save();
+      if (!m && !graph.nodes.length) {
+        m = make('mix', 365, 79);
+        link(m, make('result', 750, 20));
+      }
+      let n = target?.type === k ? target : !row.separate && m ? input(m, k) : null;
+      let fitNew = false;
+      if (!n) {
+        const spot = newSpot(k);
+        if (pos && !target && graph.nodes.length > 2) {
+          const [x, y] = [pos[0] - 130, pos[1] - 65];
+          if (
+            !graph.nodes.some(
+              (o) =>
+                x + 285 > o.x &&
+                y + 215 > o.y &&
+                x < o.x + $('#' + o.id).offsetWidth + 12 &&
+                y < o.y + $('#' + o.id).offsetHeight + 12,
+            )
+          )
+            spot.splice(0, 2, x, y);
+        }
+        n = make(k, ...spot);
+        fitNew =
+          n.y * scale + ty + 210 * scale > plane.clientHeight - 65 ||
+          n.y * scale + ty < 0 ||
+          n.x * scale + tx < 0 ||
+          n.x * scale + tx + 280 * scale > plane.clientWidth;
+        if (m && !input(m, k) && !row.separate) link(n, m);
+      }
+      const existing = new Map(n.ids.map((id) => [bank[id]?.snapshotOf || id, id]));
+      const incoming = row.ids.map((id) => existing.get(id) || freezeAsset(id));
+      if (k === 'person' && n.ids.length && incoming.every((id) => !n.ids.includes(id)) && !row.separate) {
+        n.ids = [];
+        n.off = [];
+      }
+      n.ids = [...new Set([...n.ids, ...incoming])];
+      n.off = n.off.filter((id) => !incoming.includes(id));
+      if (k === 'wear' || k === 'pose') n.each = 2;
+      sel = n.id;
+      render();
+      if (row.separate) shelf.draw();
+      if (fitNew || graph.nodes.length <= 3) fit();
+      tell('已加入' + names[k] + ' · ' + row.ids.length + ' 张');
+    };
+    if (!graph && CS.shelfItem) graph = { nodes: [], links: [] };
     if (!graph) reset();
     else {
       renderInitial();
+    }
+    if (CS.shelfItem) {
+      const item = CS.shelfItem;
+      CS.shelfItem = null;
+      CS.shelfTarget(item);
+    }
+    if (board.focus) {
+      const id = board.focus;
+      delete board.focus;
+      sel = id;
+      refreshSelection(id);
+      const targets=graph.links.filter(l=>l[0]===id).map(l=>l[1]);
+      const sources=graph.links.filter(l=>l[1]===id).map(l=>l[0]);
+      fit({ids:[id,...sources,...targets]});
+    }
+    if (startComparison) {
+      startComparison = false;
+      comparePrints();
+    }
+    if (CS.outputIntent) {
+      const data = CS.outputIntent;
+      delete CS.outputIntent;
+      pin(data.img, data.label);
+      const src = node(sel);
+      src.shotId = data.id;
+      src.parent = data.parent;
+      if (data.key !== 'pin') derivative(src, data.key);
+      persist();
     }
     function renderInitial() {
       const v = board.view;

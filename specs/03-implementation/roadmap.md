@@ -1,6 +1,6 @@
 # Creator Studio v5.0 生产级全栈实施路线图（Spec-Driven Roadmap）
 
-> **当前状态**：v5.0 产品方案、工程技术架构（`specs/01-architecture/`）、视觉系统（`specs/DESIGN.md`）、机器可读契约（`specs/contracts/`）与零构建交互原型（`prototype/`）已全部定稿。
+> 当前可运行范围见[交互原型指南](../../prototype/README.md)。以下阶段为正式实施计划，验收记录见[检查清单](acceptance-checklist.md)。
 > **最终锁定 B/S 技术栈（Figma + Figma MCP 形态）**：
 > - **浏览器前端**：`TypeScript + React 19 + Vite 6`（通过 FastAPI OpenAPI 自动生成强类型客户端）；
 > - **统一后端 + MCP + 文档/媒体管线**：`Python 3.12 + FastAPI + SQLAlchemy 2 + Alembic + 官方 MCP Python SDK + PostgreSQL 17`；
@@ -30,6 +30,7 @@
 ## Phase 3 · 场景 1 图像合成 + 场景 3 `DocAST v1` 6 端确定性编译闭环
 - 实现 `ProviderRegistry`（统一管理 Gemini / OpenAI / 阿里通义千问 / 火山豆包 / Flux / PixAI / Veo / Kling / Tripo / Meshy 工作区托管与成员 BYOK 加密凭据 + `ENABLE_MOCK_PROVIDERS=true` 零费用替身）；
 - **场景 1 图像合成**：4 结构化主槽（主图/人像/服装/姿势[视角+通道]）+ 局部蒙版 + 零费用确定性参考图排序与提示词编排器 + 可选 AI 优化 + 复制配方/存为配方/沉淀新案例 + 无限画布/卷帘对比/T-Pose 三视图/智能抠图 → 写入当前空间 `Images/`；
+- **图像工作流**　对齐统一素材库、连线和系列计划，按批次冻结输入，支持试拍、续拍、成品画板、独立查看器、版本派生、矩阵审片与定稿复用。多人身份绑定、跨批次续作和多组交付见[组图工作流](../02-modules/03-image-series.md)，相关契约待评审。
 - **场景 3 文档与排版**：Tiptap 块编辑器驱动 `DocAST v1` + Python `engines/doc_compiler`（`python-docx` / `python-pptx` / `openpyxl` 动态公式 / `jinja2` 单文件 HTML / `css-inline` 公众号内联富文本 / `playwright` 小红书 3:4 PNG 套图 `.zip`）→ 实时 6 端预览与多格式派生入库 `Docs_Publish/`。
 
 ## Phase 4 · 场景 2 AI 视频生成与多轨剪辑 NLE + 场景 4 游戏 3D / VFX / 2D 像素 / 预演

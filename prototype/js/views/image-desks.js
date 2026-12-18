@@ -2,9 +2,9 @@
 
   'use strict';
   const {esc,shell,state,imageEngine:E,imageSession:A,imageTools:T,imageLab:lab}=CS,im=state.image,s=im.studio;
-  const names={wire:'连线画布',generate:'快捷创作',character:'角色制作',pose:'白模制作',wardrobe:'服装制作',style:'风格实验',review:'组图审片'};
+  const names={wire:'连线画布',board:'成品画板',generate:'快捷创作',character:'角色制作',pose:'白模制作',wardrobe:'服装制作',style:'风格实验',review:'组图审片'};
   const renderers={},pad=n=>String(n+1).padStart(2,'0');
-  const nav=(key)=>{state.desk=key;CS.render();};
+  const nav=(key)=>{if(CS.series?.route(key))return;if(key==='board'&&CS.boardFromWire)return CS.boardFromWire();state.desk=key;CS.render();};
   const btn=(key,title,primary=false,disabled=false)=>`<button data-do="${key}" class="btn btn-${primary?'primary':'secondary'}" ${disabled?'disabled':''}>${esc(title)}</button>`;
   const choices=(arr,v,id)=>`<select class="select" aria-label="${id}" id="${id}">${arr.map(([k,label])=>`<option value="${esc(k)}" ${String(k)===String(v)?'selected':''}>${esc(label)}</option>`).join('')}</select>`;
   const input=(name,title,v,min,max,unit='')=>`<label class="dt-range"><span>${title}<output>${v}${unit}</output></span><input type="range" data-unit="${unit}" id="${name}" min="${min}" max="${max}" value="${v}"></label>`;
@@ -115,7 +115,7 @@
     const shown=key==='wire'?CS.wirePlan.lastRun()||A.batch:A.batch;
     const counts=CS.continuity.audit(shown.items.filter(o=>A.frame(o).review?.result==='通过')).valid.length;
     bar.innerHTML=`<nav>${Object.entries(names).map(([k,title])=>`<button data-desk="${k}" aria-current="${key===k?'page':'false'}">${title}${k==='review'?`<em>${counts}/${shown.items.length}</em>`:''}</button>`).join('')}</nav>
-    <div class="dt-project"><span>${esc(key==='wire'?'图像生成':shown.draft.wire?shown.draft.title:s.title)}</span><i></i>${key==='wire'?'本地画布':shown.draft.wire?'画布选片':A.busy?'制作中':A.trial?.failed?'部分失败':A.trial?'待确认':A.batch.approval?'已续拍':'本地演示'}</div>`;
+    <div class="dt-project"><span>${esc(key==='wire'?'图像生成':shown.draft.wire||shown.draft.series?shown.draft.title:s.title)}</span><i></i>${key==='wire'?'本地画布':shown.draft.series?'组图样片':shown.draft.wire?'画布选片':A.busy?'制作中':A.trial?.failed?'部分失败':A.trial?'待确认':A.batch.approval?'已续拍':'本地演示'}</div>`;
     stage.prepend(bar);
     bar.querySelectorAll('button').forEach(el=>el.onclick=()=>{if(!A.busy)nav(el.dataset.desk);});
     if(key!=='generate'){

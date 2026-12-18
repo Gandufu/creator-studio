@@ -1,6 +1,20 @@
 # 02 · 信息架构与导航收敛规范（v5.0 平行双模架构）
 
-> 本规范正式终结旧版 `5 + 1` 与 `4 + 2` 的路径分歧，确立 **「平行对等入口 + 顶栏双模上下文总线 + 独立设置治理子壳」** 的终极信息架构。
+下文的路径表示正式应用目标。当前静态原型使用查询参数，打开方法见[原型指南](../../prototype/README.md)。
+
+### 图像创作入口对照
+
+| 原型页面 | 查询参数 | 用途 |
+| --- | --- | --- |
+| 图像生成台 | `?route=img-studio&work=wire` | 默认进入连线画布。`work=generate` 打开快捷创作 |
+| 组图编排 | `?route=img-studio&work=series` | 连线画布内的组图模式，支持多角色绑定、跨案例风格、续作与审片 |
+| 成品画板 | `?route=img-studio&work=board` | 查看当前镜头及版本。独立窗口由画板或矩阵打开 |
+| 组图审片 | `?route=img-studio&work=review` | 从画板点「矩阵审片」可带入当前镜头。快捷创作的审片支持单张、并排和全组 |
+| 专业制作 | `?route=img-studio` 加 `&work=character`、`pose`、`wardrobe` 或 `style` | 角色制作、白模制作、服装制作、风格实验 |
+| 统一素材库 | `?route=img-library` | 素材、生成记录、作品。角色档案与参考图库沿用 `img-chars`、`img-refs` |
+| 作品与套图、案例与提示词 | `?route=img-works`、`?route=img-cases` | 前者管理保存的作品，后者管理创作参考及原词 |
+
+画板、审片和独立查看器共享图片。独立查看器只读，不单独建立项目、批次或版本。
 
 ---
 
@@ -28,7 +42,7 @@
 | **工作与资产** | **01. 项目管理** | `/projects` | Linear + Frame.io | 项目卡片墙、跨模态任务看板（待生图/剪辑/排版/3D 验收）、项目设定锁、新建项目自动建 Drive 目录、渠道复盘 |
 | | **02. 资料空间** | `/space` | Playbook + Google Drive + Frame Set | **统一承载全局复用库 / 自由草稿箱 / 项目资料 + 人像/服装/白模分面筛选 + 版权状态机**；卡片支持版本堆叠、Drive 绿标、多模态在线 Inspector、单文件多格式/打包 `.zip` 本地下载、一键推入 4 大场景复用 |
 | | **03. 灵感与提示词** | `/inspiration` | Frame Set | 图文案例 5 列画廊（多图逐词拆解）、纯提示词 5 列文字卡、清单预检与 X/Twitter 批量去重采集、审核入馆 |
-| **四大自由创作台** | **04. 图像合成** | `/studio/image` | Lovart AI + WeShop AI | 4 结构化输入槽（肖像/白模/服装/蒙版）+ 无限画布/卷帘对比/悬浮工具条 + T-Pose 三视图 |
+| **四大自由创作台** | **04. 图像合成** | `/studio/image` | Lovart AI + WeShop AI | 连线画布、快捷创作、角色与素材制作、成品画板、版本比较和组图审片 |
 | | **05. 视频生成与剪辑** | `/studio/video` | Google Flow + Veo/Omni + 剪映 Web | 双子模式无缝串联：`AI 视频生成`（文生/首尾帧/Ingredients 多参考锁/镜头延展/运镜/原生音频/分镜池）⇄ `多轨剪辑 NLE`（Descript 文本删气口/Beat-Snap/Whisper 字幕） |
 | | **06. 文档与排版** | `/studio/doc` | Gamma + 秀米 / 壹伴 | 统一块编辑器 `DocAST v1` + 右侧 6 端实时切换预览（Word/PPT/Excel 公式/HTML/公众号内联手机预览/小红书 3:4 套图切片） |
 | | **07. 游戏 3D 与特效** | `/studio/game3d` | Tripo + Meshy + PixelLab | 顶部 4 分段子模式清晰隔离：`3D 建模与绑骨` · `游戏 VFX 序列帧/Shader` · `2D 像素与骨骼` · `3D 构图布光预演` |

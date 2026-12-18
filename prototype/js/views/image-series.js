@@ -1,0 +1,1452 @@
+(function () {
+  'use strict';
+  const {
+    imageSession: A,
+    imageEngine: E,
+    imageTools: T,
+    desks: D,
+    wirePlan: W,
+    continuity: C,
+    state,
+    shell,
+    esc,
+  } = CS;
+  const im = state.image,
+    id = A.id,
+    copy = structuredClone,
+    pad = D.pad;
+  const sources = [
+    [
+      'bloom',
+      '风遇花',
+      '2132734696845136160',
+      '花下回眸',
+      '侧身回望，花影照亮发丝与飘带',
+      '迎风垂眸',
+      '轻垂双眼，杏色轻纱随风扬起',
+    ],
+    [
+      'book',
+      '竹影与诗书',
+      '2130223619607613754',
+      '溪畔读卷',
+      '侧坐石畔，低头看书，溪流虚化',
+      '竹下执扇',
+      '竹林间执扇望向镜头，浅青衣襟',
+    ],
+    [
+      'night',
+      '夜窗海棠',
+      '2128780124355252724',
+      '临窗闻香',
+      '暖色轮廓光，闭眼轻嗅白海棠',
+      '镜里花',
+      '圆镜框景，前景虚焦，视线落在镜中',
+    ],
+    [
+      'robe',
+      '西安战国袍',
+      '2132374261335781466',
+      '城上琵琶',
+      '白袍红带，城墙前背身执琵琶',
+      '伞下听风',
+      '侧身撑伞，红色衣带横向飘动',
+    ],
+    [
+      'river',
+      '暗河微光',
+      '2130583772936741120',
+      '水岸回望',
+      '蓝绿暗调，洞口斜光，回望水面',
+      '指尖涟漪',
+      '垂眸触水，涟漪反射冷光',
+    ],
+    [
+      'pine',
+      '松枝凝雪',
+      '2133128142856573279',
+      '雪中三联',
+      '保留原帖横幅三联构图，白衣、落雪与松枝',
+      '枕雪',
+      '俯拍闭眼侧脸，雪地柔光，白衣黑发',
+    ],
+  ];
+  const cases = sources.map(([k, title, n, a, b, c, d]) => {
+    const sourceUrl = 'https://x.com/yueliangji62497/status/' + n;
+    const media = [a, c].map((label, i) => ({ label, img: `assets/series/${k}${i}.jpg`, promptOverride: i ? d : b }));
+    return {
+      id: 'x-' + k,
+      title,
+      sourceUrl,
+      author: '@yueliangji62497',
+      source: 'X',
+      status: '草稿',
+      rights: '待核对',
+      category: '人像摄影',
+      tags: ['汉服', '组图'],
+      model: '未注明',
+      cover: media[0].img,
+      media,
+      promptOriginal: '',
+      promptZh: '',
+      seriesDemo: true,
+    };
+  });
+  function seed() {
+    for (const c of [...cases].reverse()) if (!im.cases.some((x) => x.id === c.id)) im.cases.unshift(copy(c));
+  }
+  function library() {
+    const b = W.create(),
+      bank = W.catalog(b);
+    for (const c of im.cases)
+      c.media?.forEach((m, i) => {
+        if (m.img)
+          bank[c.id + '-' + i] = {
+            id: c.id + '-' + i,
+            kind: 'photo',
+            name: m.label || c.title + ' ' + pad(i),
+            img: m.img,
+            source: c.sourceUrl,
+            note:
+              m.custom ||
+              m.promptZh ||
+              m.promptOverride ||
+              (m.inherit === false ? '' : c.promptZh || c.promptOriginal),
+            group: c.title,
+          };
+      });
+    return bank;
+  }
+  function asset(x) {
+    if (!x) return null;
+    const { id, name, img, source, note, group } = x;
+    return { id, name, img, source, note, group };
+  }
+  const file = (x, role) => ({ img: x.img, role, sourceUrl: x.source, name: x.name });
+  const freshStyle = () => ({ id: id(), name: '新风格', files: [], prompt: '', grade: { mix: 34 } });
+  function group(title) {
+    return { id: id(), title, cast: {}, rows: [], style: freshStyle(), prompt: '', ratio: '2:3', round: 0 };
+  }
+  function shot(x, actors = []) {
+    return {
+      id: id(),
+      base: asset(x),
+      title: x?.name || '新画面',
+      note: x?.note || '',
+      actors,
+      changes: {},
+      scene: null,
+    };
+  }
+  function example() {
+    const g = group('花间纪 · 东方式人像'),
+      bank = library();
+    g.prompt = '轻盈自然，保留衣料纹理与微风的动势。';
+    g.style = {
+      id: id(),
+      name: '春日柔光',
+      prompt: '浅暖肤色，柔和高光，前景虚化，细腻胶片颗粒。',
+      files: [file(bank['x-bloom-0'], '取色'), file(bank['x-book-1'], '光影'), file(bank['x-night-0'], '质感')],
+      swatches: ['#302730', '#73585a', '#b48c76', '#e4c3aa', '#fff1da'],
+      grade: { mix: 28 },
+    };
+    for (const [i, c] of cases.slice(0, 3).entries()) {
+      const key = 'ABC'[i];
+      g.cast[key] = { person: asset(bank[c.id + '-0']) };
+      for (let j = 0; j < 2; j++) g.rows.push(shot(bank[c.id + '-' + j], [key]));
+    }
+    return g;
+  }
+  function workspace() {
+    im.seriesSpaces ??= {};
+    const ws = (im.seriesSpaces[A.space()] ??= { groups: [] });
+    if (!ws.groups.length) ws.groups.push(example());
+    return ws;
+  }
+  const current = () => workspace().groups[0];
+  const selected = (g) => g.rows.find((x) => x.id === g.active) || g.rows[0];
+  const chosen = (row) => row?.out && A.frame(row.out);
+  const castFor = (g, r, k) => ({ ...g.cast[k], ...r.changes[k] });
+  const styleFor = (g, r) => (r.style === undefined ? g.style : r.style);
+  const gradeFor = (s) => C.gradeOf(s, s?.grade?.mix);
+  const assetKey = (x) => (x ? [x.id, ...(x.views || []).map((v) => v.id)] : null);
+  const keyFor = (g, r) =>
+    JSON.stringify([
+      assetKey(r.base),
+      r.note,
+      !!r.noPeople,
+      g.prompt,
+      g.ratio,
+      assetKey(r.scene),
+      styleFor(g, r)?.id,
+      r.actors.map((k) => [k, ...['person', 'wear', 'pose'].map((t) => assetKey(castFor(g, r, k)[t]))]),
+    ]);
+  const changed = (g, r) => !!r.out && chosen(r).key !== keyFor(g, r);
+  const status = (g, r) => (changed(g, r) ? '需复核' : !r.out ? '待生成' : chosen(r).review?.result || '待审');
+  const pending = (g, r) => !r.out || changed(g, r);
+  function compile(g, r) {
+    const style = styleFor(g, r),
+      refs = [],
+      actors = [];
+    function add(x, key, rule) {
+      if (!x) return;
+      for (const v of [x, ...(x.views || [])])
+        refs.push({ key, id: v.id, name: v.name, img: v.img, source: v.source, rule });
+    }
+    r.actors.forEach((k, i) => {
+      const { person, wear, pose } = castFor(g, r, k);
+      const position =
+        r.actors.length === 1
+          ? '主体'
+          : r.actors.length === 2
+            ? ['画面左侧', '画面右侧'][i]
+            : '从左至右第 ' + (i + 1) + ' 位';
+      const label = '角色 ' + k + ' · ' + position;
+      actors.push({ slot: k, position, identity: person?.id, wear: wear?.id, pose: pose?.id });
+      add(person, 'char', label + '，仅锁定此人的五官与脸型，不混用其他角色特征。');
+      add(wear, 'costume', label + '，保留此人服装的剪裁、颜色、纹样。');
+      add(pose, 'pose', label + '，只取此人的动作、重心与朝向。');
+    });
+    add(r.base, 'main', '取构图和景别，人物以独立绑定为准。');
+    add(r.scene, 'main', '只取环境和背景，替换原场景。');
+    if (style) refs.push(...C.styleRefs(style));
+    const prompt = [
+      g.prompt,
+      r.note,
+      actors.length ? '出场顺序　' + r.actors.join(' → ') : r.noPeople ? '无人画面，排除人像。' : '',
+      style?.files.length || style?.prompt
+        ? '风格　' + style.name + ' · ' + style.grade.mix + '%　' + (style.prompt || '')
+        : '',
+      g.ratio,
+    ]
+      .filter(Boolean)
+      .join('\n');
+    const input = {
+      task: 'series',
+      prompt,
+      actors,
+      model: '外部图像模型',
+      ratio: g.ratio,
+      resolution: '2K',
+      poseIds: actors.map((a) => a.pose).filter(Boolean),
+      costumeIds: actors.map((a) => a.wear).filter(Boolean),
+      charId: actors[0]?.identity,
+      styleId: style?.id,
+      styleMix: style?.grade.mix,
+    };
+    return D.compile({
+      input,
+      order: g.rows.indexOf(r),
+      name: r.title,
+      type: actors.length ? '人物' : '自由',
+      refs: C.mergeRefs(refs),
+      style: copy(style),
+      ticket: r.dispatch?.ticket,
+      caseSource: r.base?.source,
+      seriesRow: r.id,
+    });
+  }
+  function validate(g, rows) {
+    for (const r of rows) {
+      const people = r.actors.map((k) => castFor(g, r, k).person);
+      if (people.some((p) => !p)) return r.title + ' 缺少身份参考';
+      if (new Set(people.map((p) => p.img)).size < people.length) return r.title + ' 有重复身份';
+      if (!r.base && !r.note && !g.prompt && !people.length) return '补充画面要求或参考图';
+    }
+  }
+  function record(g, r, img, origin, round, recipe = compile(g, r), key = keyFor(g, r)) {
+    const o = (r.out ??= { id: id(), version: 0, picked: true, recipe, versions: [] });
+    const parent = o.versions.length ? o.version : undefined;
+    o.versions.push({ img, origin, parent, recipe, round, key, created: Date.now() });
+    o.version = o.versions.length - 1;
+    CS.light.publish(o, true);
+  }
+  function runs() {
+    return (im.seriesSpaces?.[A.space()]?.groups || []).flatMap((g) => {
+      const items = [...g.rows, ...(g.removed || [])].map((r) => r.out).filter(Boolean);
+      return items.length
+        ? [{ id: g.id, draft: { series: g.id, title: g.title }, items, created: g.updated, projectId: A.space() }]
+        : [];
+    });
+  }
+  let focus,
+    screen = 'edit',
+    panel = 'shot',
+    left = 'posts',
+    kind = 'person',
+    filter = '全部',
+    axis = '顺序',
+    drag;
+  const picks = new Set();
+  function reset() {
+    focus = null;
+    panel = 'shot';
+    screen = 'edit';
+    left = 'posts';
+    filter = '全部';
+    axis = '顺序';
+    drag = null;
+    picks.clear();
+  }
+  function enter(g, review = false) {
+    reset();
+    const ws = workspace();
+    ws.groups = [g, ...ws.groups.filter((x) => x.id !== g.id)];
+    if (review) screen = 'review';
+    shell.closeDialog();
+    A.persist();
+    CS.navigate('img-studio', 'series');
+  }
+  function fromCase(c) {
+    const g = group(c.title),
+      bank = library();
+    g.rows = c.media
+      .map((_, i) => bank[c.id + '-' + i])
+      .filter(Boolean)
+      .map((x) => shot(x));
+    if (!g.rows.length) return shell.toast('案例没有图片');
+    g.prompt = c.promptZh || c.promptOriginal || '';
+    enter(g);
+  }
+  // Materialize the wire plan before leaving the graph. Each shot keeps its own view set.
+  function fromMix(m, plan, bank) {
+    if (plan.size > 48) return toast('每组最多 48 张');
+    const g = group(W.title()),
+      [people, attire, poses, styles, scenes] = plan.sets;
+    g.prompt = m.prompt;
+    const bundle = (ids) => {
+      const x = asset(bank[ids?.[0]]);
+      if (x && ids.length > 1) x.views = ids.slice(1).map((k) => asset(bank[k]));
+      return x;
+    };
+    const look = (ids) => {
+      const refs = ids.map((k) => bank[k]);
+      const s = copy(refs[0]?.style || freshStyle());
+      s.grade = gradeFor(s);
+      s.files = refs.flatMap((x) => x.style?.files || [file(x, '取色')]);
+      return s;
+    };
+    g.style = look(styles[0] || []);
+    if (people.length > 4) return toast('编组最多四位角色，请精简人像组');
+    people.forEach((ids, i) => (g.cast['ABCD'[i]] = { person: bundle(ids) }));
+    const count = plan.size || Math.max(1, scenes.length, attire.length, poses.length, people.length, styles.length);
+    if (count > 48) return toast('每组最多 48 张');
+    for (let i = 0; i < count; i++) {
+      const v = plan.item(i),
+        k = 'ABCD'[people.indexOf(v.person)];
+      const row = shot(null, k ? [k] : []);
+      row.title = '画面 ' + pad(i);
+      row.scene = bundle(v.scene);
+      if (k) row.changes[k] = { wear: bundle(v.wear), pose: bundle(v.pose) };
+      if (styles.length > 1) row.style = look(v.style);
+      if (plan.size) {
+        const recipe = W.compile(m, v, i, bank),
+          sample = W.sample(recipe);
+        row.title = recipe.name;
+        row.note = m.notes?.[JSON.stringify(v)] || '';
+        if (sample) row.preview = sample.img;
+      }
+      g.rows.push(row);
+    }
+    enter(g);
+  }
+  function reopen(work, index) {
+    state.projectFilter = work.projectId;
+    const g = copy(work.draft.seriesPlan);
+    g.id = id();
+    g.title = work.title + ' · 副本';
+    if (index != null) g.rows = [g.rows[index]];
+    g.rows.forEach((r, i) => {
+      delete r.dispatch;
+      r.out = copy(work.shots[index ?? i]);
+      r.out.id = id();
+    });
+    enter(g);
+  }
+  function openOutput(run, o, j) {
+    const g = workspace().groups.find((x) => x.id === run.draft.series);
+    const r = g.rows.find((x) => x.out === o);
+    if (!r) {
+      if (g.rows.length >= 48) return toast('组图已满，无法恢复');
+      const removed = g.removed.find((x) => x.out === o);
+      g.rows.push(removed);
+      g.removed = g.removed.filter((x) => x !== removed);
+      g.active = removed.id;
+    } else g.active = r.id;
+    o.version = j;
+    enter(g, true);
+  }
+  function board(g) {
+    const rows = g.rows.filter((x) => x.out);
+    if (!rows.length) return shell.toast('暂无样片，请先试拍或回传');
+    rows.forEach((x) => (x.out.recipe.order = g.rows.indexOf(x)));
+    focus = {
+      id: g.id,
+      projectId: A.space(),
+      items: rows.map((x) => x.out),
+      active: Math.max(0, rows.indexOf(selected(g))),
+      draft: { series: g.id, title: g.title },
+    };
+    state.desk = 'board';
+    CS.render();
+  }
+  function route(key) {
+    const inBoard = state.desk === 'board' && focus?.projectId === A.space();
+    if (inBoard || state.desk === 'series') {
+      if (inBoard) current().active = current().rows.find((r) => r.out === A.current())?.id;
+      if (key === 'board') {
+        board(current());
+        return true;
+      }
+      focus = null;
+      if (key === 'review') {
+        screen = 'review';
+        filter = '全部';
+        CS.light.matrixRequested = false;
+        state.desk = 'series';
+        CS.render();
+        return true;
+      }
+      if (key === 'wire' && inBoard && !CS.outputIntent) {
+        screen = 'edit';
+        state.desk = 'series';
+        CS.render();
+        return true;
+      }
+    }
+    focus = null;
+  }
+  const popup = shell.openDialog,
+    toast = shell.toast;
+  const btn = (act, text, cls = '', disabled = false, title = '') =>
+    `<button data-sg="${esc(act)}" class="${cls}" ${disabled ? 'disabled' : ''} ${title ? 'title="' + esc(title) + '"' : ''}>${text}</button>`;
+  const image = (x, cls = '') => (x?.img ? `<img draggable="false" alt="" class="${cls}" src="${esc(x.img)}">` : '');
+  const options = (list, value) =>
+    list.map(([k, l]) => `<option value="${esc(k)}"${k === value ? ' selected' : ''}>${esc(l)}</option>`).join('');
+  const menu = (field, list, value) =>
+    `<select aria-label="${esc(field)}" data-field="${field}">${options(list, value)}</select>`;
+  const input = (field, value, label, max = 48) =>
+    `<input data-field="${field}" maxlength="${max}" aria-label="${label}" placeholder="${label}" value="${esc(value || '')}">`;
+  const area = (field, value, label) =>
+    `<textarea data-field="${field}" maxlength="1000" rows="3" aria-label="${label}" placeholder="${label}">${esc(value || '')}</textarea>`;
+  const line = (name, actions = '') => `<div class="sg-line"><b>${name}</b>${actions}</div>`;
+  const roles = ['取色', '光影', '质感', '笔触', '空间', '构图'];
+  function render(root) {
+    const ws = workspace(),
+      g = current(),
+      bank = library();
+    if (!g.rows.some((r) => picks.has(r.id))) picks.clear();
+    root.classList.add('sg', 'page-canvas');
+    const q = (s) => root.querySelector(s);
+    let busy = false;
+    const affected = () => (picks.size ? g.rows.filter((x) => picks.has(x.id)) : [selected(g)].filter(Boolean));
+    const save = () => {
+      g.updated = Date.now();
+      A.persist();
+    };
+    const item = (key) => bank[key];
+    function media(x) {
+      return `<button draggable="true" data-src="${esc(x.id)}" data-sg="source:${esc(x.id)}" title="${esc(x.name)}">${image(x)}<span>${esc(x.name)}</span></button>`;
+    }
+    function rail() {
+      if (left === 'posts')
+        return im.cases
+          .filter((c) => c.media?.length && bank[c.id + '-0'])
+          .map(
+            (c) => `<section>
+        ${line(esc(c.title), btn('map:' + c.id, '＋ 整组', 'link'))}
+        <div class="sg-pics">${c.media
+          .map((_, i) => item(c.id + '-' + i))
+          .filter(Boolean)
+          .map(media)
+          .join('')}</div>
+        <div class="sg-info">${c.seriesDemo ? `<a href="${c.sourceUrl}" target="_blank" rel="noreferrer">X 原帖 ↗</a>` : esc(c.source || '案例')}${btn('tone:' + c.id, '取风格', 'link')}</div></section>`,
+          )
+          .join('');
+      if (left === 'looks')
+        return im.styles
+          .map(
+            (s, i) =>
+              `<section>${line(esc(s.name), btn('use:' + i, '套用', 'link'))}<div class="sg-pics">${s.files.map((x, j) => `<button data-sg="use:${i}">${image(x)}<span>${esc(x.role)}</span></button>`).join('')}</div></section>`,
+          )
+          .join('');
+      return `<section>${menu('kind', Object.entries({ person: '人像', wear: '服装', pose: '白模', scene: '场景', photo: '参考图' }), kind)}
+        <label class="sg-file">＋ 导入图片<input hidden type="file" multiple accept="image/*" data-upload="material"></label>
+        <div class="sg-pics">${Object.values(bank)
+          .filter((x) => x.kind === kind && !x.snapshotOf)
+          .map(media)
+          .join('')}</div></section>`;
+    }
+    function card(r) {
+      const i = g.rows.indexOf(r),
+        v = chosen(r),
+        label = status(g, r);
+      return `<article class="sg-card" tabindex="0" draggable="true" data-row="${r.id}" data-drop="row" data-sg="select:${r.id}"
+          data-studio-node-id="img:${g.id}:shot-${r.id}" aria-current="${selected(g) === r}" data-picked="${picks.has(r.id)}">
+        <div class="sg-photo ${v?.origin === '站位预演' ? 'sg-duo' : ''}">${(!v || changed(g, r)) && r.actors.length > 1 ? `<div class="sg-split">${r.actors.map((k) => `<div>${image(castFor(g, r, k).person)}<b>${k}</b></div>`).join('')}</div>` : image(v || r.base || r.scene || (r.preview && { img: r.preview }) || castFor(g, r, r.actors[0]).person) || '<span class="sg-empty">＋ 参考图</span>'}
+          ${btn('pick:' + r.id, picks.has(r.id) ? '✓' : pad(i), 'sg-num')}<span class="sg-badge" data-status="${label}">${label}</span>
+          <div class="sg-over">${g.cover === r.id ? '★ ' : ''}${esc(r.actors.join(' · ') || (r.noPeople ? '无人' : '自由'))}
+            <span>${(!v || changed(g, r)) && r.actors.length > 1 ? '站位参考' : v ? 'v' + (r.out.version + 1) + ' · ' + esc(v.origin) : r.base ? '构图参考' : '排镜'}</span></div>
+        </div><div class="sg-caption"><b>${esc(r.title)}</b>${btn('copy:' + r.id, '＋', 'sg-copy', false, '同风格续作')}</div></article>`;
+    }
+    function gallery() {
+      const rows = g.rows.filter((r) => filter === '全部' || status(g, r) === filter);
+      if (!rows.length)
+        return `<div class="sg-blank">${g.rows.length ? '没有符合条件的图片' : '还没有画面'}${g.rows.length ? btn('all', '查看全部') : btn('new', '＋ 添加画面', 'primary')}</div>`;
+      if (axis === '顺序') return `<div class="sg-grid">${rows.map(card).join('')}</div>`;
+      const label = (r) =>
+        axis === '人物'
+          ? r.actors.join(' + ') || '无绑定'
+          : axis === '风格'
+            ? styleFor(g, r)?.name || '无风格'
+            : axis === '场景'
+              ? r.scene?.name || r.base?.group || '未指定'
+              : r.actors
+                  .map((k) => castFor(g, r, k).wear?.name)
+                  .filter(Boolean)
+                  .join(' / ') || '未指定';
+      const column = (r) =>
+        axis === '场景' ? r.actors.join(' + ') || '无绑定' : r.scene?.name || r.base?.group || '未指定';
+      const shown = g.rows;
+      const cols = [...new Set(shown.map(column))],
+        keys = [...new Set(shown.map(label))];
+      return `<div class="sg-matrix" style="--n:${cols.length}"><b>${axis} / ${axis === '场景' ? '人物' : '场景'}</b>${cols.map((k) => `<b>${esc(k)}</b>`).join('')}
+        ${keys
+          .map(
+            (k) =>
+              `<strong>${esc(k)}</strong>` +
+              cols
+                .map((c) => {
+                  const group = shown.filter((r) => label(r) === k && column(r) === c);
+                  const visible = group.filter((r) => rows.includes(r));
+                  return `<div>${visible.map(card).join('') || (group.length ? '已筛除' : '未排镜')}</div>`;
+                })
+                .join(''),
+          )
+          .join('')}</div>`;
+    }
+
+    function bindings(r, shared) {
+      const keys = Object.keys(g.cast);
+      const pick = (k, t, label) => {
+        const source = shared ? g.cast[k] : castFor(g, r, k),
+          x = source[t];
+        const list = Object.values(bank).filter(
+          (y) => !y.snapshotOf && (y.kind === t || (t === 'person' && y.kind === 'photo')),
+        );
+        if (x && !list.some((y) => y.id === x.id)) list.unshift(x);
+        const custom = !shared && Object.hasOwn(r.changes[k] || {}, t);
+        return `<div class="sg-bind" data-drop="bind:${k}:${t}">${image(x)}<small>${label}</small>
+        ${menu('bind:' + k + ':' + t, [['', t === 'person' ? '选择人像' : '不指定'], ...list.map((y) => [y.id, y.name])], x?.id || '')}
+        ${custom ? btn('inherit:' + k + ':' + t, '↶', 'link', false, '恢复整组设定') : ''}</div>`;
+      };
+      const list = shared ? keys : r.actors;
+      return `<div class="sg-cast">${line(
+        shared ? '整组角色' : '出场人物',
+        shared
+          ? btn('actor', '＋ 新角色', 'link', keys.length >= 4)
+          : btn('swap', '交换站位', 'link', list.length < 2),
+      )}
+        ${
+          !shared
+            ? `<div class="sg-chips">${keys.map((k) => btn('toggle:' + k, k, list.includes(k) ? 'on' : '')).join('')}
+        ${btn('none', '无人', r.noPeople ? 'on' : '')}${btn('cast', '管理', 'link')}</div>`
+            : ''
+        }
+        ${list
+          .map(
+            (
+              k,
+              i,
+            ) => `<div class="sg-role">${line('角色 ' + k, shared ? btn('removeActor:' + k, '移除', 'link') : `<small>${list.length === 1 ? '主体' : list.length === 2 ? ['左侧', '右侧'][i] : '位置 ' + (i + 1)}</small>`)}
+          ${pick(k, 'person', '身份')}${pick(k, 'wear', '服装')}${pick(k, 'pose', '姿势')}</div>`,
+          )
+          .join('')}
+        </div>`;
+    }
+    function inspector(r) {
+      const s = g.style,
+        v = chosen(r);
+      if (panel === 'style')
+        return `<section data-drop="style">${line('整组风格', btn('styles', '风格库', 'link'))}
+        ${input('lookName', s.name, '风格名称')}<div class="sg-swatches">${(s.swatches || []).map((x) => `<i style="background:${/^#[a-f0-9]{6}$/i.test(x) ? x : 'transparent'}"></i>`).join('')}</div>
+        ${s.files
+          .map(
+            (f, i) =>
+              `<div class="sg-bind">${image(f)}${menu(
+                'purpose:' + i,
+                roles.map((k) => [k, k]),
+                f.role,
+              )}${btn('delRef:' + i, '×', 'link')}</div>`,
+          )
+          .join('')}
+        <div class="sg-drop" data-drop="style">＋ 拖入风格参考</div>
+        ${line('影响强度', '<output>' + s.grade.mix + '%</output>')}<input type="range" aria-label="风格强度" min="0" max="100" data-field="strength" value="${s.grade.mix}">
+        ${area('direction', s.prompt, '风格描述')}${line(btn('saveLook', '存为风格', 'primary', !s.files.length), btn('freeze', '仅续作用', '', !g.rows.some((x) => x.out), '保留已生成图片的原风格'))}
+        <small>本地预览取色、对比与颗粒。笔触和空间写入配方。</small></section>`;
+      if (panel === 'group' || !r)
+        return `<section>${line(
+          '共同要求',
+          menu(
+            'ratio',
+            ['2:3', '3:4', '1:1', '16:9', '9:16'].map((x) => [x, x]),
+            g.ratio,
+          ),
+        )}
+        ${area('prompt', g.prompt, '共用提示词')}${bindings(null, true)}</section>`;
+      if (screen === 'review')
+        return `<section>${line('第 ' + pad(g.rows.indexOf(r)) + ' 张', btn('focus', '放大查看', 'link', !v))}
+        <h3>${esc(r.title)}</h3><small>${v ? esc(v.origin) + ' · 批次 ' + v.round : '暂无成图'}　${status(g, r)}</small>
+        ${
+          v
+            ? `<div class="sg-chips">${['通过', '局修', '重做', '待审'].map((k) => btn('mark:' + k, k, status(g, r) === k ? 'on' : '', changed(g, r))).join('')}</div>
+          ${area('reviewNote', v.review?.note, '审片意见')}
+          ${line('版本 · ' + r.out.versions.length, btn('retry', '再试一张', 'link'))}
+          <div class="sg-versions">${CS.light.versions(r.out)}</div>`
+            : ''
+        }
+        ${line('构图与身份', btn('recipe', '看配方', 'link'))}
+        <div class="sg-references">${[r.base, ...r.actors.map((k) => castFor(g, r, k).person), r.scene]
+          .filter(Boolean)
+          .map((x) => image(x))
+          .join('')}</div>
+        <p>${esc(r.note || g.prompt)}</p>
+        ${line(btn('edit', '修改本张'), btn('cover', g.cover === r.id ? '★ 封面' : '设为封面', '', !v))}
+        ${line('<label class="sg-file">回传本张<input type="file" data-upload="return" hidden accept="image/*"></label>', btn('viewer', '独立窗口', '', !v))}
+        ${line(btn('copy:' + r.id, '同风格续作', 'link'), btn('packOne', '本张任务', 'link'))}</section>`;
+      const scenes = Object.values(bank).filter((x) => x.kind === 'scene' || x.kind === 'photo');
+      return `<section>${line(picks.size ? '批量 · ' + picks.size + ' 张' : '画面 ' + pad(g.rows.indexOf(r)), btn('recipe', '看配方', 'link'))}
+        ${input('title', r.title, '画面名称')}${area('note', r.note, '本张动作、表情、道具与构图')}
+        ${line('背景', btn('removeBase', '清除构图', 'link', !r.base))}
+        <div class="sg-bind" data-drop="scene">${image(r.scene || r.base)}${menu('scene', [['', '沿用画面'], ...scenes.map((x) => [x.id, x.name])], r.scene?.id || '')}</div>
+        ${line('本张风格')}${menu('localStyle', [['default', '沿用整组'], ['none', '清除风格'], ...im.styles.map((s) => [s.id, s.name]), ...(r.style && !im.styles.some((s) => s.id === r.style.id) ? [[r.style.id, r.style.name + ' · 已固定']] : [])], r.style === undefined ? 'default' : r.style?.id || 'none')}
+        ${bindings(r, false)}
+        ${line(btn('copy:' + r.id, '同风格续作'), btn('delete', '移出组图', 'link'))}
+        </section>`;
+    }
+    function draw(scroll = false) {
+      const r = selected(g),
+        review = screen === 'review',
+        n = g.rows.length;
+      const pos = ['.sg-assets', '.sg-center', '.sg-inspector'].map((s) => q(s)?.scrollTop || 0);
+      const dirty = g.rows.filter((x) => pending(g, x)).length,
+        approved = g.rows.filter((x) => status(g, x) === '通过').length;
+      const states = ['全部', '待生成', '待审', '通过', '局修', '重做', '需复核'];
+      root.innerHTML = `<header class="sg-head">${btn('exit', '‹ 连线画布', 'link')}
+        ${menu(
+          'groups',
+          ws.groups.map((x) => [x.id, x.title]),
+          g.id,
+        )}${btn('rename', '改名', 'link')}${btn('blank', '＋ 新组')}
+        <div class="sg-tabs">${btn('edit', '组图编排', review ? '' : 'on')}${btn('review', '审片 ' + approved + '/' + n, review ? 'on' : '')}</div>
+        <span class="sg-spacer"></span>${review ? '<label class="sg-file">批量回传<input data-upload="batch" type="file" multiple hidden accept="image/*"></label>' : ''}${btn('pack', '任务包', '', !n)}${btn('board', '成品画板', '', !g.rows.some((x) => x.out))}${btn('archive', '存为作品', 'primary', !g.rows.some((x) => x.out))}
+        </header><div class="sg-main">
+        <aside class="sg-left"><div class="sg-tabs">${[
+          ['posts', '案例'],
+          ['assets', '素材'],
+          ['looks', '风格'],
+        ]
+          .map(([k, l]) => btn('left:' + k, l, left === k ? 'on' : ''))
+          .join('')}</div>
+        <div class="sg-assets">${rail()}</div></aside>
+        <main><div class="sg-strip">
+        <div class="sg-style" data-sg="style" data-drop="style" tabindex="0">${g.style.files
+          .slice(0, 3)
+          .map((x) => image(x))
+          .join('')}<div><small>共用风格 · ${g.style.grade.mix}%</small><b>${esc(g.style.name)}　›</b></div></div>
+        <div class="sg-people" data-sg="cast" data-drop="cast">${Object.entries(g.cast)
+          .map(([k, v]) => `<span>${image(v.person)}<em>${k}</em></span>`)
+          .join('')}${btn('cast', '＋ 角色', 'link')}</div>
+        <span class="sg-spacer"></span>${btn('new', '＋ 加画面', '', n >= 48)}</div>
+        <div class="sg-toolbar"><b>${review ? '组图审片' : '画面顺序'} · ${n}</b>
+          ${
+            review
+              ? menu(
+                  'filter',
+                  states.map((k) => [
+                    k,
+                    k + (k === '全部' ? '' : ' ' + g.rows.filter((x) => status(g, x) === k).length),
+                  ]),
+                  filter,
+                )
+              : '<small>拖动排序</small>'
+          }
+          <span class="sg-spacer"></span>${
+            review
+              ? menu(
+                  'axis',
+                  ['顺序', '人物', '服装', '场景', '风格'].map((k) => [k, k === '顺序' ? '拍摄顺序' : k + '矩阵']),
+                  axis,
+                )
+              : btn('group', '共同设定', 'link')
+          }
+          ${btn('selectAll', picks.size ? '取消选择' : '多选', 'link', !n)}
+        </div>
+        <div class="sg-center" data-drop="append">${gallery()}</div>
+        ${picks.size ? `<div class="sg-bulk">已选 ${picks.size} ${btn('mark:通过', '通过')}${btn('mark:重做', '重做')}${btn('download', '导出')}${btn('delete', '移出')}${btn('clear', '×')}</div>` : ''}
+        <footer><div><strong>${approved} / ${n} 通过</strong><small>${dirty} 待处理 · ${n - dirty} 沿用 · 本地样片</small></div>
+          <span class="sg-spacer"></span>${btn('trial', picks.size ? '试选中' : '试拍本张', '', !n)}
+          ${dirty ? btn('run', g.round ? '续拍 ' + dirty + ' 张' : '整组试样', 'primary') : btn('more', '同风格续作', 'primary', !n)}</footer></main>
+        <aside class="sg-right"><div class="sg-tabs">${[
+          ['shot', review ? '审片' : '本张'],
+          ['group', '整组'],
+          ['style', '风格'],
+        ]
+          .map(([k, l]) => btn(k, l, panel === k ? 'on' : ''))
+          .join('')}</div>
+          <div class="sg-inspector">${inspector(r)}</div></aside></div>`;
+      ['.sg-assets', '.sg-center', '.sg-inspector'].forEach((s, i) => (q(s).scrollTop = pos[i]));
+      if (r) {
+        state.selection = {
+          studio: 'image',
+          spaceId: A.space(),
+          nodeId: 'img:' + g.id + ':shot-' + r.id,
+          role: 'series',
+          assetId: r.out?.id || r.base?.id,
+          version: r.out?.version,
+        };
+        if (r.out) CS.light.publish(r.out);
+        if (scroll) q('.sg-card[aria-current=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
+      const top = document.querySelector('.dt-project');
+      if (top) top.textContent = '组图 · ' + g.title;
+      const badge = document.querySelector('[data-desk=review] em');
+      if (badge) badge.textContent = approved + '/' + n;
+      for (const el of document.querySelectorAll('[data-desk]'))
+        el.setAttribute('aria-current', el.dataset.desk === (review ? 'review' : 'wire') ? 'page' : 'false');
+    }
+    function show(name) {
+      panel = name;
+      draw();
+      q('.sg-inspector').scrollTop = 0;
+    }
+    function update(scroll = false) {
+      save();
+      draw(scroll);
+    }
+    function active(row) {
+      g.active = row?.id;
+      panel = 'shot';
+      if (row && !picks.has(row.id)) picks.clear();
+      update(true);
+      q('.sg-inspector').scrollTop = 0;
+    }
+    function append(rows) {
+      if (rows.length + g.rows.length > 48) return toast('每组最多 48 张');
+      if (!rows.length) return;
+      picks.clear();
+      screen = 'edit';
+      filter = '全部';
+      axis = '顺序';
+      g.rows.push(...rows);
+      active(rows[0]);
+    }
+    function extend(r) {
+      const refs = im.cases
+        .flatMap((c) => c.media?.map((_, i) => bank[c.id + '-' + i]) || [])
+        .filter((x) => x && !g.rows.some((y) => y.base?.img === x.img));
+      const chosenRefs = new Set();
+      const style = styleFor(g, r);
+      popup({
+        title: '同风格续作 · ' + (style?.name || '沿用本张'),
+        wide: true,
+        body: `<div class="sg-next"><p>沿用 ${esc(r.title)} 的风格与角色　·　选择新构图</p><div>${refs.map((x, i) => `<button data-more="${i}" aria-pressed="false">${image(x)}<span>${esc(x.name)}</span></button>`).join('')}</div></div>`,
+        foot: '<button data-close-dialog class="btn btn-secondary">取消</button><button id="sgClone" class="btn btn-secondary">复制本张</button><button class="btn btn-primary" disabled id="sgAppend">追加</button>',
+        onMount(body, f) {
+          const add = f.querySelector('#sgAppend');
+          body.querySelectorAll('[data-more]').forEach(
+            (el) =>
+              (el.onclick = () => {
+                const x = refs[+el.dataset.more];
+                if (chosenRefs.has(x)) chosenRefs.delete(x);
+                else chosenRefs.add(x);
+                el.setAttribute('aria-pressed', chosenRefs.has(x));
+                add.disabled = !chosenRefs.size;
+                add.textContent = '追加 ' + chosenRefs.size + ' 张';
+              }),
+          );
+          function finish(list) {
+            if (g.rows.length + list.length > 48) return toast('每组最多 48 张');
+            const { out, dispatch, ...rest } = r;
+            shell.closeDialog();
+            append(
+              list.map((x) => ({
+                ...copy(rest),
+                id: id(),
+                style: copy(style),
+                base: copy(x ? asset(x) : r.base),
+                note: x ? x.note || '' : r.note,
+                title: x?.name || r.title + ' · 续作',
+              })),
+            );
+          }
+          f.querySelector('#sgClone').onclick = () => finish([null]);
+          add.onclick = () => finish([...chosenRefs]);
+        },
+      });
+    }
+    function assign(x, r) {
+      if (!x || !r) return;
+      const k = r.actors[0];
+      if (x.kind === 'scene') r.scene = asset(x);
+      else if (x.kind === 'photo') {
+        r.base = asset(x);
+        r.title = x.name;
+        r.note = x.note || '';
+      } else if (['person', 'pose', 'wear'].includes(x.kind)) {
+        if (!k && x.kind === 'person') {
+          const key = Object.keys(g.cast).find((k) => g.cast[k].person?.img === x.img) || addActor(x);
+          if (key) {
+            r.actors = [key];
+            r.noPeople = false;
+          }
+        } else if (!k) return toast('先指定出场人物');
+        else if (r.actors.length > 1) return toast('拖到右侧对应角色的槽位');
+        else (r.changes[k] ??= {})[x.kind] = asset(x);
+      }
+    }
+    function addActor(x) {
+      const k = 'ABCD'.split('').find((n) => !g.cast[n]);
+      if (!k) {
+        toast('每组最多四位角色');
+        return;
+      }
+      g.cast[k] = { person: asset(x) };
+      return k;
+    }
+    function bind(k, t, x) {
+      if (panel === 'group') g.cast[k][t] = asset(x);
+      else for (const row of affected()) if (row.actors.includes(k)) (row.changes[k] ??= {})[t] = asset(x);
+    }
+    async function palette(s) {
+      const files = s.files.filter((f) => f.role === '取色');
+      if (!files.length) {
+        s.swatches = [];
+        return;
+      }
+      const colors = await Promise.all(files.map((f) => E.palette(f.img)));
+      s.swatches = colors[0].map(
+        (_, i) =>
+          '#' +
+          [1, 3, 5]
+            .map((j) =>
+              Math.round(colors.reduce((n, a) => n + parseInt(a[i].slice(j, j + 2), 16), 0) / colors.length)
+                .toString(16)
+                .padStart(2, '0'),
+            )
+            .join(''),
+      );
+    }
+    async function touchStyle() {
+      const s = g.style;
+      s.id = id();
+      try {
+        await palette(s);
+      } catch {
+        toast('参考图取色失败');
+      }
+      save();
+      show('style');
+    }
+    async function addRefs(rows) {
+      if (g.style.files.length + rows.length > 12) return toast('最多 12 张风格参考');
+      for (const x of rows)
+        if (x && !g.style.files.some((f) => x.img === f.img))
+          g.style.files.push(file(x, roles[g.style.files.length % 3]));
+      await touchStyle();
+    }
+
+    function exportPlan(rows) {
+      const error = validate(g, rows);
+      if (error) return toast(error);
+      if (!rows.length) return;
+      rows.forEach((r) => {
+        const key = keyFor(g, r);
+        if (r.dispatch?.key !== key) r.dispatch = { ticket: 'cs' + id().slice(0, 16), key };
+      });
+      save();
+      A.jobPack(
+        rows.map((r) => compile(g, r)),
+        [],
+        g.title,
+      );
+    }
+    async function sample(rows, trial = false) {
+      const error = validate(g, rows);
+      if (error) return toast(error);
+      if (!rows.length || busy) return;
+      if (
+        !trial &&
+        g.trial?.some((k) => g.rows.some((r) => r.id === k && !pending(g, r) && status(g, r) !== '通过'))
+      ) {
+        const row = g.rows.find((r) => g.trial.includes(r.id) && !pending(g, r) && status(g, r) !== '通过');
+        screen = 'review';
+        filter = '全部';
+        active(row);
+        return toast('先核对试拍画面');
+      }
+      const jobs = rows.map((r) => ({
+        r,
+        recipe: compile(g, r),
+        key: keyFor(g, r),
+        actors: r.actors.map((k) => castFor(g, r, k).person.img),
+      }));
+      busy = true;
+      root.inert = true;
+      root.setAttribute('aria-busy', 'true');
+      try {
+        for (const j of jobs) {
+          const { recipe, r, actors } = j;
+          let src = r.base?.img || r.scene?.img || r.preview || actors[0];
+          if (!src || (r.noPeople && r.base && !r.scene)) {
+            exportPlan(rows);
+            return;
+          }
+          if (r.noPeople) src = r.scene?.img || src;
+          if (actors.length > 1) src = await E.contact(actors, actors.length);
+          const s = recipe.style;
+          if (s?.files.length) {
+            if (!s.swatches?.length) await palette(s);
+            const settings = C.settings(s, gradeFor(s));
+            if (!s.swatches.length) delete settings.tone;
+            j.img = await E.process(src, settings);
+          } else j.img = src;
+          j.origin = actors.length > 1 ? '站位预演' : s?.files.length ? '调色样片' : '参考样片';
+        }
+        if (!root.isConnected || g !== current()) return;
+        g.round++;
+        jobs.forEach((j) => record(g, j.r, j.img, j.origin, g.round, j.recipe, j.key));
+        g.trial = trial ? [...new Set([...(g.trial || []), ...rows.map((r) => r.id)])] : null;
+        screen = 'review';
+        filter = '全部';
+        picks.clear();
+        active(rows[0]);
+        toast('第 ' + g.round + ' 批 · 新增 ' + jobs.length + ' 张样片');
+      } catch (err) {
+        toast('参考图读取失败，请检查素材');
+      } finally {
+        root.inert = false;
+        busy = false;
+        root.removeAttribute('aria-busy');
+      }
+    }
+    async function receive(files) {
+      const seen = new Set(),
+        rows = [];
+      for (const f of files) {
+        const ticket = f.name.match(/-(cs[a-f0-9]{16})[.]/i)?.[1];
+        const row = ticket && g.rows.find((x) => x.dispatch?.ticket === ticket);
+        const key = row && keyFor(g, row);
+        let error = !row ? '无法匹配任务' : key !== row.dispatch.key ? '配方已变更' : seen.has(row) ? '重复镜号' : '';
+        let img;
+        if (!error) {
+          try {
+            img = await T.readPhoto(f);
+            if (rows.some((x) => x.img === img) || g.rows.some((x) => chosen(x)?.img === img)) error = '重复图片';
+          } catch {
+            error = '图片无法读取';
+          }
+          if (!error) seen.add(row);
+        }
+        rows.push({ row, key, img, error, name: f.name });
+      }
+      if (!root.isConnected || current() !== g) return;
+      const ok = rows.filter((x) => !x.error);
+      popup({
+        title: '回传核对 · ' + ok.length + ' / ' + rows.length,
+        body: `<div class="cc-import">${rows.map((x) => `<label>${x.img ? image(x) : '<i></i>'}<span>${esc(x.name)}</span><b>${esc(x.error || x.row?.title)}</b></label>`).join('')}</div>`,
+        foot: `<button data-close-dialog class="btn btn-secondary">取消</button><button id="sgConfirm" class="btn btn-primary" ${ok.length ? '' : 'disabled'}>确认回传</button>`,
+        onMount(b, f) {
+          f.querySelector('#sgConfirm').onclick = () => {
+            g.round++;
+            for (const x of ok) record(g, x.row, x.img, '批量回传', g.round);
+            shell.closeDialog();
+            filter = '全部';
+            picks.clear();
+            active(ok[0].row);
+          };
+        },
+      });
+    }
+    function archive() {
+      const eligible = g.rows.filter((r) => r.out && !changed(g, r));
+      const passed = eligible.filter((r) => status(g, r) === '通过');
+      popup({
+        title: '存为作品',
+        body: `<div class="is-form"><input class="input" aria-label="作品名称" value="${esc(g.title)}">
+        <p>通过 ${passed.length} / ${g.rows.length}　·　草稿可收录 ${eligible.length} 张</p>
+        <label><input type="checkbox"> 仅收录已通过的 ${passed.length} 张</label></div>`,
+        foot: `<button data-close-dialog class="btn btn-secondary">取消</button><button id="sgDraft" class="btn btn-secondary" ${eligible.length ? '' : 'disabled'}>存草稿</button><button id="sgFinal" class="btn btn-primary" ${passed.length ? '' : 'disabled'}>定稿</button>`,
+        onMount(b, f) {
+          function commit(final) {
+            const only = b.querySelector('[type=checkbox]').checked;
+            if (final && !only && passed.length !== g.rows.length) return toast('尚未齐套，可勾选部分定稿');
+            const rows = only || final ? passed : eligible;
+            if (!rows.length) return toast('暂无可收录图片');
+            if (final && C.audit(rows.map((x) => x.out)).valid.length < rows.length)
+              return toast('含重复画面，请重新选片');
+            const title = b.querySelector('input').value.trim() || g.title;
+            const w = A.archive(
+              title,
+              rows.map((x) => x.out),
+              final ? '定稿' : '草稿',
+              '图像创作',
+              [g.style.name],
+            );
+            const plan = { ...g, removed: [], rows: rows.map(({ out, ...r }) => r), active: rows[0].id, trial: null };
+            w.draft = { title, seriesPlan: copy(plan) };
+            w.cover = chosen(rows.find((r) => r.id === g.cover) || rows[0]).img;
+            im.works.unshift(w);
+            save();
+            shell.closeDialog();
+            toast('已存入作品与套图');
+          }
+          f.querySelector('#sgDraft').onclick = () => commit(false);
+          f.querySelector('#sgFinal').onclick = () => commit(true);
+        },
+      });
+    }
+    function rename() {
+      popup({
+        title: '组图名称',
+        body: input('rename', g.title, '组图名称').replace('<input', '<input class="input"'),
+        foot: '<button class="btn btn-secondary" data-close-dialog>取消</button><button class="btn btn-primary" id="sgSave">保存</button>',
+        onMount(b, f) {
+          f.querySelector('#sgSave').onclick = () => {
+            g.title = b.querySelector('input').value.trim() || g.title;
+            shell.closeDialog();
+            update();
+          };
+        },
+      });
+    }
+    function mark(result) {
+      const rows = affected().filter((x) => x.out && !changed(g, x));
+      for (const x of rows) {
+        const f = chosen(x);
+        f.review = { ...f.review, result };
+      }
+      if (!rows.length) return toast('只可标记当前配方的成图');
+      picks.clear();
+      if (filter !== '全部' && filter !== result) g.active = g.rows.find((x) => status(g, x) === filter)?.id;
+      update();
+    }
+    function remove() {
+      const ids = new Set(affected().map((r) => r.id));
+      const before = g.rows;
+      g.removed ??= [];
+      g.removed.push(...before.filter((x) => ids.has(x.id) && x.out));
+      g.rows = g.rows.filter((x) => !ids.has(x.id));
+      picks.clear();
+      active(g.rows[0]);
+      const back = q('.sg-toolbar');
+      back.insertAdjacentHTML('beforeend', btn('undoRemove', '撤销移出', 'link'));
+      back.lastElementChild.onclick = (e) => {
+        e.stopPropagation();
+        g.rows = before;
+        g.removed = g.removed.filter((x) => !ids.has(x.id));
+        update();
+      };
+    }
+    function change(field, value) {
+      const [k, a, t] = field.split(':'),
+        r = selected(g);
+      switch (k) {
+        case 'groups':
+          return enter(ws.groups.find((x) => x.id === value));
+        case 'kind':
+          kind = value;
+          break;
+        case 'axis':
+          axis = value;
+          break;
+        case 'filter':
+          filter = value;
+          picks.clear();
+          g.active = g.rows.find((x) => filter === '全部' || status(g, x) === filter)?.id;
+          break;
+        case 'title':
+          r.title = value.trim() || '画面';
+          break;
+        case 'note':
+          affected().forEach((x) => (x.note = value));
+          break;
+        case 'prompt':
+        case 'ratio':
+          g[k] = value;
+          break;
+        case 'reviewNote':
+          chosen(r).review = { ...chosen(r).review, note: value };
+          break;
+        case 'scene':
+          affected().forEach((x) => (x.scene = asset(item(value))));
+          break;
+        case 'bind':
+          bind(a, t, item(value));
+          break;
+        case 'localStyle':
+          for (const x of affected()) {
+            if (value === 'default') delete x.style;
+            else x.style = value === 'none' ? null : look(im.styles.find((s) => s.id === value));
+          }
+          break;
+        case 'lookName':
+          g.style.name = value.trim() || '新风格';
+          break;
+        case 'strength':
+          g.style.grade.mix = Number(value);
+          g.style.id = id();
+          break;
+        case 'direction':
+          g.style.prompt = value;
+          g.style.id = id();
+          break;
+        case 'purpose':
+          g.style.files[a].role = value;
+          return touchStyle();
+      }
+      if (['title', 'note', 'reviewNote', 'lookName', 'direction', 'prompt'].includes(k)) {
+        save();
+        const old = q('.sg-center').scrollTop;
+        q('.sg-center').innerHTML = gallery();
+        q('.sg-center').scrollTop = old;
+        q('.sg-style b').textContent = g.style.name + '　›';
+        const dirty = g.rows.filter((x) => pending(g, x)).length;
+        const approved = g.rows.filter((x) => status(g, x) === '通过').length;
+        q('footer small').textContent = dirty + ' 待处理 · ' + (g.rows.length - dirty) + ' 沿用 · 本地样片';
+        q('footer strong').textContent = approved + ' / ' + g.rows.length + ' 通过';
+        const primary = q('footer .primary');
+        primary.dataset.sg = dirty ? 'run' : 'more';
+        primary.textContent = dirty ? (g.round ? '续拍 ' + dirty + ' 张' : '整组试样') : '同风格续作';
+        primary.disabled = !g.rows.length;
+        q('[data-sg=review]').textContent = '审片 ' + approved + '/' + g.rows.length;
+        document.querySelector('[data-desk=review] em').textContent = approved + '/' + g.rows.length;
+        return;
+      }
+      update();
+    }
+    function look(s) {
+      return { ...copy(s), grade: gradeFor(s) };
+    }
+    function action(code) {
+      const [k, a, t] = code.split(':'),
+        r = selected(g),
+        row = g.rows.find((x) => x.id === a);
+      const c = im.cases.find((x) => x.id === a),
+        x = item(a);
+      switch (k) {
+        case 'exit':
+          return D.nav('wire');
+        case 'edit':
+        case 'review':
+          screen = k;
+          axis = '顺序';
+          filter = '全部';
+          picks.clear();
+          return show('shot');
+        case 'style':
+        case 'group':
+        case 'shot':
+          return show(k);
+        case 'cast':
+          return show('group');
+        case 'board':
+        case 'focus':
+          return board(g);
+        case 'viewer':
+          return CS.light.openViewer();
+        case 'left':
+          left = a;
+          draw();
+          q('.sg-assets').scrollTop = 0;
+          return;
+        case 'styles':
+          left = 'looks';
+          return show('style');
+        case 'new':
+          return append([shot(null)]);
+        case 'rename':
+          return rename();
+        case 'blank':
+          return enter(group('新组图 ' + (ws.groups.length + 1)));
+        case 'more':
+          return extend(r);
+        case 'copy':
+          return extend(row);
+        case 'select':
+          if (picks.size) return action('pick:' + a);
+          return active(row);
+        case 'pick':
+          if (picks.has(a)) picks.delete(a);
+          else {
+            picks.add(a);
+            g.active = a;
+          }
+          break;
+        case 'clear':
+          picks.clear();
+          break;
+        case 'selectAll':
+          if (picks.size) picks.clear();
+          else g.rows.filter((x) => filter === '全部' || filter === status(g, x)).forEach((x) => picks.add(x.id));
+          break;
+        case 'delete':
+          return remove();
+        case 'download': {
+          const outputs = affected()
+            .filter((x) => x.out && !changed(g, x))
+            .map((x) => ({ src: chosen(x).img, title: x.title }));
+          if (outputs.length) A.downloadOptions(outputs);
+          else toast('暂无可导出成图');
+          return;
+        }
+        case 'all':
+          filter = '全部';
+          break;
+        case 'map':
+          return append(
+            c.media
+              .map((_, i) => item(c.id + '-' + i))
+              .filter(Boolean)
+              .map((v) => shot(v)),
+          );
+        case 'source':
+          if (panel === 'style') return addRefs([x]);
+          if (x.kind === 'photo') return append([shot(x)]);
+          if (panel === 'group' && x.kind === 'person') {
+            addActor(x);
+            break;
+          }
+          if (!r) {
+            const k = x.kind === 'person' && addActor(x);
+            return append([shot(k ? null : x, k ? [k] : [])]);
+          }
+          affected().forEach((row) => assign(x, row));
+          break;
+        case 'tone':
+          return addRefs(c.media.map((_, i) => item(c.id + '-' + i)).filter(Boolean));
+        case 'delRef':
+          g.style.files.splice(+a, 1);
+          return touchStyle();
+        case 'use':
+          g.style = look(im.styles[+a]);
+          save();
+          return show('style');
+        case 'saveLook': {
+          const s = copy(g.style);
+          s.id = id();
+          s.source = '组图 · ' + g.title;
+          q('.sg-assets').scrollTop = 0;
+          im.styles.unshift(s);
+          left = 'looks';
+          toast('已存入风格库');
+          break;
+        }
+        case 'freeze':
+          for (const x of g.rows) if (x.out && x.style === undefined) x.style = copy(chosen(x).recipe.style);
+          toast('已有图片保留原风格');
+          break;
+        case 'actor':
+          addActor();
+          break;
+        case 'removeActor':
+          if (g.rows.some((x) => x.actors.includes(a))) return toast('该角色仍在组图中出场');
+          delete g.cast[a];
+          g.rows.forEach((x) => delete x.changes[a]);
+          break;
+        case 'toggle':
+          for (const x of affected()) {
+            x.noPeople = false;
+            if (x.actors.includes(a)) x.actors = x.actors.filter((k) => k !== a);
+            else x.actors.push(a);
+          }
+          break;
+        case 'none':
+          affected().forEach((x) => {
+            x.actors = [];
+            x.noPeople = true;
+          });
+          break;
+        case 'swap':
+          affected().forEach((x) => x.actors.reverse());
+          break;
+        case 'removeBase':
+          affected().forEach((x) => (x.base = null));
+          break;
+        case 'inherit':
+          affected().forEach((x) => {
+            if (x.changes[a]) delete x.changes[a][t];
+          });
+          break;
+        case 'recipe':
+          return A.inspect([compile(g, r)]);
+        case 'pack':
+          return exportPlan(picks.size ? affected() : g.rows);
+        case 'packOne':
+          return exportPlan([r]);
+        case 'trial':
+          return sample(affected(), true);
+        case 'retry':
+          return sample([r], true);
+        case 'run':
+          return sample(g.rows.filter((x) => pending(g, x)));
+        case 'mark':
+          return mark(a);
+        case 'cover':
+          g.cover = r.id;
+          toast('已设为封面');
+          break;
+        case 'archive':
+          return archive();
+      }
+      update();
+    }
+    root.onclick = (e) => {
+      const version = e.target.closest('[data-version]');
+      if (version) {
+        selected(g).out.version = +version.dataset.version;
+        return update();
+      }
+      const btn = e.target.closest('[data-sg]');
+      if (btn) action(btn.dataset.sg);
+    };
+    root.ondblclick = (e) => {
+      if (e.target.closest('.sg-card') && selected(g)?.out) board(g);
+    };
+    root.onkeydown = (e) => {
+      if (e.target.matches('input,textarea,select')) return;
+      if (e.key === 'Enter' && e.target.matches('article')) return action(e.target.dataset.sg);
+      if (['ArrowLeft', 'ArrowRight'].includes(e.key)) {
+        const rows = g.rows.filter((x) => filter === '全部' || filter === status(g, x));
+        const next = rows[rows.indexOf(selected(g)) + (e.key === 'ArrowRight' ? 1 : -1)];
+        if (next) {
+          active(next);
+          q('.sg-card[aria-current=true]')?.focus();
+        }
+      }
+    };
+    root.oninput = (e) => {
+      const a = e.target;
+      if (a.matches('input:not([type]),textarea') && a.dataset.field) change(a.dataset.field, a.value);
+      if (a.dataset.field === 'strength') q('output').textContent = a.value + '%';
+    };
+    root.onchange = async (e) => {
+      const el = e.target,
+        { field, upload } = el.dataset;
+      if (field && el.matches('input:not([type]),textarea')) return;
+      if (field) return change(field, el.value);
+      if (!upload) return;
+      if (upload === 'batch') {
+        const files = Array.from(el.files);
+        el.value = '';
+        return receive(files);
+      }
+      const row = selected(g),
+        type = kind;
+      try {
+        for (const f of el.files) {
+          const img = await T.readPhoto(f);
+          if (upload === 'return') {
+            const err = validate(g, [row]);
+            if (err) return toast(err);
+            if (g.rows.some((x) => chosen(x)?.img === img)) return toast('重复图片，未导入');
+            record(g, row, img, '外部回传', ++g.round);
+          } else {
+            const x = { id: id(), kind: type === 'photo' ? 'scene' : type, img, name: f.name, source: '本地导入' };
+            W.create().uploads[x.id] = bank[x.id] = x;
+            if (type === 'photo') append([shot(x)]);
+          }
+        }
+        update();
+      } catch {
+        toast('导入失败，请检查图片');
+      }
+    };
+    root.ondragstart = (e) => {
+      const src = e.target.closest('[data-src],[data-row]');
+      if (!src) return;
+      drag = { ...src.dataset };
+      e.dataTransfer.setData('text/plain', drag.src || drag.row);
+    };
+    const unhover = () => root.querySelectorAll('.sg-hover').forEach((x) => x.classList.remove('sg-hover'));
+    root.ondragover = (e) => {
+      const area = e.target.closest('[data-drop]');
+      if (!area || !drag) return;
+      e.preventDefault();
+      unhover();
+      area.classList.add('sg-hover');
+    };
+    root.ondragend = () => {
+      drag = null;
+      unhover();
+    };
+    root.ondrop = (e) => {
+      e.preventDefault();
+      unhover();
+      const target = e.target.closest('[data-drop]');
+      if (!target || !drag) return;
+      const [where, k, t] = target.dataset.drop.split(':'),
+        row = g.rows.find((x) => x.id === target.dataset.row);
+      const moving = g.rows.find((x) => x.id === drag.row),
+        x = bank[drag.src];
+      drag = null;
+      if (moving) {
+        if (where === 'style' && (chosen(moving) || moving.base)) return addRefs([chosen(moving) || moving.base]);
+        if (where === 'row' || where === 'append') {
+          const dest = row ? g.rows.indexOf(row) : g.rows.length;
+          g.rows.splice(g.rows.indexOf(moving), 1);
+          g.rows.splice(dest, 0, moving);
+          return active(moving);
+        }
+        return;
+      }
+      if (!x) return;
+      if (where === 'style') return addRefs([x]);
+      if (where === 'bind') {
+        if (x.kind !== t && x.kind !== 'photo') return toast('素材类型不匹配');
+        bind(k, t, x);
+      } else if (where === 'cast') {
+        if (!['photo', 'person'].includes(x.kind)) return toast('请选择人像');
+        addActor(x);
+        panel = 'group';
+      } else if (where === 'scene') affected().forEach((r) => (r.scene = asset(x)));
+      else if (row) {
+        (picks.has(row.id) ? affected() : [row]).forEach((r) => assign(x, r));
+        return active(row);
+      } else return append([shot(x)]);
+      update();
+    };
+    draw();
+  }
+  D.renderers.series = render;
+  function extendBoard(o) {
+    const g = current(),
+      r = g.rows.find((x) => x.out === o);
+    if (!r || g.rows.length >= 48) return toast('无法追加画面');
+    const { out, dispatch, ...rest } = r;
+    const next = {
+      ...copy(rest),
+      id: id(),
+      title: r.title + ' · 续作',
+      style: copy(chosen(r).recipe.style),
+      base: { id: id(), img: chosen(r).img, name: r.title + ' · v' + (out.version + 1), source: '来自成品画板' },
+    };
+    g.active = next.id;
+    g.rows.push(next);
+    enter(g);
+  }
+  CS.series = {
+    extendBoard,
+    seed,
+    fromCase,
+    fromMix,
+    reopen,
+    openOutput,
+    route,
+    runs,
+    reset,
+    get focus() {
+      return focus?.projectId === A.space() ? focus : null;
+    },
+  };
+})();

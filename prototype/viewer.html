@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <title>独立查看器 · Creator Studio</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="styles/tokens.css?v=947" />
+    <link rel="stylesheet" href="styles/lighttable.css?v=947" />
+    <script defer src="js/viewer.js?v=947"></script>
+  </head>
+  <body id="projection">
+    <header>
+      <strong>Creator Studio　/　独立查看器</strong>
+      <nav>
+        <button data-track="selected">跟随选中</button><button data-track="latest">跟随生成</button
+        ><button data-track="lock">锁定图片</button>
+      </nav>
+      <button id="full">全屏</button>
+    </header>
+    <main><span>等待主画布选片</span><img hidden alt="当前图片" /></main>
+    <footer>
+      <b></b><small></small>
+      <div>
+        <button id="fit">适应</button><button id="actual">100%</button><button id="less">−</button><output></output
+        ><button id="more">＋</button>
+      </div>
+    </footer>
+  </body>
+</html>

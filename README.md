@@ -1,9 +1,18 @@
 # Creator Studio v5.0（Figma 形态跨模态 AI 创作与资产平台）
 
-> **自由即兴创作 × 项目进度管理 × 统一资料空间 × 标准 MCP 开放服务。**
-> 本仓库采用 **Spec 驱动工程架构（Spec-Driven Development）**，已完备沉淀产品方案、全栈工程架构与目录规范、29 张 PostgreSQL 17 表 DDL、机器可读 JSON Schema 契约、GPT/Codex 分阶段开发手册以及零构建直开的高保真交互原型。
+当前可运行的是[浏览器交互原型](prototype/README.md)。图像生成台已覆盖素材套包、连线排镜、成品画板、独立查看器、版本比较和矩阵审片。正式应用、服务端存储、模型调用、Google Drive 与 MCP 接入按[实施路线图](specs/03-implementation/roadmap.md)推进。
 
-## 核心形态与锁定技术栈（B/S 架构）
+## 快速体验
+
+在仓库根目录执行以下命令，然后用 Chrome 打开[组图编排](http://localhost:4409/?route=img-studio&work=series&theme=dark)、[成品画板](http://localhost:4409/?route=img-studio&work=board&theme=dark)或[连线画布](http://localhost:4409/?route=img-studio&work=wire&theme=dark)。
+
+```bash
+python3 -m http.server 4409 --bind 127.0.0.1 --directory prototype
+```
+
+[用「花间纪」体验组图编排](prototype/README.md) · [图像创作规格](specs/02-modules/03-creative-studio.md) · [组图创作与风格复用](specs/02-modules/03-image-series.md) · [验收清单](specs/03-implementation/acceptance-checklist.md)
+
+## 正式产品目标与技术栈（B/S 架构）
 
 - **产品形态（对标 Figma + Figma MCP）**：
   - 浏览器打开即用（支持本机自用 `APP_MODE=local` 与单台云服务器团队部署 `APP_MODE=server`，如供 Muse 使用），在网页内一站式完成四大场景创作，并全局查看**所有相关项目、跨模态任务进度看板与资料空间资产**；
@@ -27,7 +36,7 @@ creator-studio/
 │   ├── 02-modules/                     # 项目管理 / 资料空间 / 4 大创作台 / MCP v3 / Drive / 系统治理
 │   ├── 03-implementation/              # 6 阶段实施路线图、GPT/Codex 分阶段开发手册与交付验收总门禁
 │   └── contracts/                      # 机器可读 JSON Schemas（design-tokens / project-spec / doc-ast-v1 / timeline-v2 / mcp-tools / catalog-manifest-v1）
-└── prototype/                          # 零构建全功能联动高保真交互原型（Dark + Light 双主题）
+└── prototype/                          # 零构建浏览器交互原型（Dark + Light 双主题）
 ```
 
 ## 给 GPT / Codex 开始开发的标准入口
@@ -37,12 +46,3 @@ creator-studio/
 2. 目录规范与编码门禁：[specs/01-architecture/02-monorepo-and-coding-standards.md](specs/01-architecture/02-monorepo-and-coding-standards.md)
 3. 数据库与接口契约：[specs/01-architecture/03-database-schema.md](specs/01-architecture/03-database-schema.md) · [specs/01-architecture/04-api-and-worker-contracts.md](specs/01-architecture/04-api-and-worker-contracts.md) · `specs/contracts/*.json`
 4. 逐阶段任务卡：[specs/03-implementation/gpt-execution-guide.md](specs/03-implementation/gpt-execution-guide.md)（从 `T0.1` 开始）
-
-## 快速体验交互原型
-
-- **方式一（直接打开）**：用 Chrome / Safari 直接打开 [prototype/index.html](prototype/index.html)（零外部构建依赖，离线全功能可用）。
-- **方式二（本地静态服务）**：
-  ```bash
-  python3 -m http.server 4399 --bind 127.0.0.1 -d prototype
-  ```
-  浏览器访问 `http://127.0.0.1:4399/`。

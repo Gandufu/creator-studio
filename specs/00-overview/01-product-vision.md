@@ -1,5 +1,7 @@
 # 01 · 产品全景、源码级底座盘点与四层架构闭环（v5.0）
 
+> 当前可运行范围见[图像原型指南](../../prototype/README.md)。下文描述正式产品目标。
+
 > **核心定位**：面向真实长期生产的**平行双模跨模态 AI 创作与资产平台**——既支持从「项目管理」发起规范化跨模态任务与品牌/角色锁定，也支持随时单开四大自由创作场景即兴生产；全部产物以本机流式 CAS 为权威热库并默认镜像至 Google Drive 标准目录树，在「资料空间」内实现多模态在线检视、跨场景一键复用与双通道本地下载，并通过标准化 MCP v3 与 `SKILL.md` 生态暴露给外部 AI Agent 协同接管。
 
 ---
@@ -69,5 +71,5 @@ flowchart LR
 | CS-07 | 模型与本机引擎连接、MCP v3 Resources/分级 Tools/预算账本/Skills | MCP & Skills 中心 + 设置 → 模型连接 | [04-mcp-collaboration.md](../02-modules/04-mcp-collaboration.md) |
 | CS-09 | Google Drive OAuth/标准目录树/SHA-256 核验 + 单文件/整包本地直下 | 顶栏 Drive 胶囊 + 资料空间 + 设置 → 云盘 | [05-google-drive-delivery.md](../02-modules/05-google-drive-delivery.md) |
 | CS-11, CS-17 | 统一 `DocAST v1` 编译 6 端（Word/PPT/Excel/HTML/公众号/小红书）+ 渠道发布与复盘 | 文档与排版 + 项目管理 → 渠道复盘 | [03-creative-studio.md](../02-modules/03-creative-studio.md) |
-| CS-12, CS-13 | 图像四槽合成/无限画布/三视图 + 视频首尾帧/延展/文本剪辑/多轨 NLE | 图像合成 + 视频剪辑 | [03-creative-studio.md](../02-modules/03-creative-studio.md) |
+| CS-12, CS-13 | 图像连线与快捷创作、三视图、成品画板、版本与审片 + 视频首尾帧/延展/文本剪辑/多轨 NLE | 图像合成 + 视频剪辑 | [03-creative-studio.md](../02-modules/03-creative-studio.md) |
 | CS-14, CS-15, CS-16 | 游戏 3D 重拓扑绑骨 + Alpha VFX 序列帧 + 2D 像素骨骼 + 3D 构图布光预演 | 游戏 3D 与特效（4 分段子模式） | [03-creative-studio.md](../02-modules/03-creative-studio.md) |

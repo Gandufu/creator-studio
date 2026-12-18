@@ -11,12 +11,12 @@
   }
   const defaults = {
     person: ['face1', 'face2'],
-    wear: ['green', 'red'],
+    wear: ['green', 'robe1', 'robe2', 'red', 'robe4', 'robe5'],
     pose: ['p0', 'p1', 'p2'],
     style: ['s-snow-light'],
   };
   const prompt = '木格窗外飞雪，侧逆光照亮发梢。保留人物与服饰细节。';
-  const roles = { person: 'char', wear: 'costume', pose: 'pose', style: 'style' };
+  const roles = { person: 'char', wear: 'costume', pose: 'pose', style: 'style', scene: 'main' };
   const poses = ['snow-side', 'snow-down', 'snow-stand'];
   function catalog(b) {
     const bank = {};
@@ -59,8 +59,10 @@
     for (const [kind, items] of [
       ['wear', im.refs.costume],
       ['pose', im.refs.pose],
+      ['scene', im.refs.portrait],
     ]) {
       for (const x of items) {
+        if (['snow-dress', 'snow-red-robe'].includes(x.id) || poses.includes(x.id)) continue;
         const files = x.files?.length ? x.files : [{ img: x.thumb, role: x.variants?.[0] }];
         files.forEach((f, i) =>
           put(kind + '-' + x.id + '-' + i, kind, [x.name, f.view, f.role].filter(Boolean).join(' · '), f.img, {
@@ -94,13 +96,14 @@
     const refs = [],
       style = styleOf(shot.style.map((id) => bank[id]));
     const groups = Object.fromEntries(Object.entries(shot).map(([k, ids]) => [k, ids.map((id) => bank[id])]));
-    for (const kind of ['person', 'wear', 'pose']) {
-      groups[kind].forEach((x, i) => {
+    for (const kind of ['person', 'wear', 'pose', 'scene']) {
+      groups[kind]?.forEach((x, i) => {
         const rule = {
           person: i
             ? '补充同一人的轮廓与发型，以第一张身份图为准。'
             : '锁定五官比例、脸型、发际线与年龄感，不继承服装和动作。',
           wear: '仅参考服装，保持剪裁、领口、袖型、配色与面料结构。',
+          scene: '仅参考环境、光向与空间关系，排除人物与服装。',
           pose: '只取姿态、重心、肢体朝向与透视，不保留白模外观。',
         }[kind];
         refs.push({
@@ -128,7 +131,7 @@
       model: m.model,
       ratio: '2:3',
       resolution: '2K',
-      prompt: m.prompt,
+      prompt: [m.prompt, m.notes?.[JSON.stringify(shot)]].filter(Boolean).join('\n'),
       locks: { char: true },
       charId: person.id,
       identity: person,
@@ -141,14 +144,15 @@
       styleMix: style?.grade?.mix ?? 55,
       stylePreset: '',
       expression: '',
-      mainId: null,
+      mainId: groups.scene?.length ? first('scene') : null,
+      mainRole: '场景',
     };
     const r = {
       input,
       style,
       order,
       type: '人物',
-      name: groups.wear[0].name + ' · ' + groups.pose[0].name,
+      name: groups.wear[0].name.split(' · ')[0] + ' · ' + groups.pose[0].name,
       refs: C.mergeRefs(refs),
       wireInputs: shot,
     };
@@ -168,14 +172,20 @@
     );
   }
   function prior(b, m, r) {
-    return b.runs[m.id]?.items.find((o) => same(r, o.recipe));
+    for (const run of [b.runs[m.id], ...(b.past || []).filter((v) => v.branch === m.id)]) {
+      const found = run?.items.find((o) => same(r, o.recipe));
+      if (found) return found;
+    }
   }
   function sample(r) {
     const v = r.wireInputs;
     if (
+      v.scene?.length ||
       r.input.prompt !== prompt ||
       v.person.join() !== 'face1,face2' ||
-      v.wear.length !== 1 ||
+      !v.wear.every((id) =>
+        (v.wear[0] === 'red' ? ['red', 'robe4', 'robe5'] : ['green', 'robe1', 'robe2']).includes(id),
+      ) ||
       v.pose.length !== 1 ||
       !['red', 'green'].includes(v.wear[0])
     )
@@ -202,14 +212,27 @@
     }
     return { id: A.id(), recipe: r, picked: true, version: 0, versions: [v] };
   }
-  async function review(b, m, plans, index, root, graph) {
+  function keepRun(b, m, run) {
+    b.past ??= [];
+    const old = b.runs[m.id];
+    if (old && old.id !== run.id) b.past.unshift({ ...old, branch: m.id });
+    b.runs[m.id] = run;
+    state.wireReview = b.last = m.id;
+  }
+  async function review(b, m, plans, index, root, graph, trial = false, destination = 'review') {
     const items = [];
     for (const r of plans) {
+      if (trial && r.order !== index) continue;
       const previous = prior(b, m, r);
       if (previous && !items.some((x) => x.id === previous.id)) {
         const o = structuredClone(previous);
         o.recipe.order = r.order;
-        for (const v of o.versions) if (v.recipe) v.recipe.order = r.order;
+        o.recipe.ticket = r.ticket;
+        for (const v of o.versions)
+          if (v.recipe) {
+            v.recipe.order = r.order;
+            v.recipe.ticket = r.ticket;
+          }
         items.push(o);
       } else items.push(await materialize(r));
     }
@@ -232,16 +255,71 @@
       resolution: '2K',
       task: 'matrix',
     };
-    b.runs[m.id] = { id: A.id(), items, draft, active: index };
-    state.wireReview = b.last = m.id;
+    keepRun(b, m, {
+      id: A.id(),
+      items,
+      draft,
+      active: trial ? 0 : index,
+      branch: m.id,
+      created: Date.now(),
+      remaining: trial ? plans : null,
+    });
+    b.shelfTab = 'outputs';
     A.persist();
-    D.nav('review');
+    CS.light?.publish(items.at(-1), true);
+    state.desk = destination;
+    CS.render();
+  }
+  async function finishTrial(run) {
+    const anchor = run.items[0],
+      v = A.frame(anchor);
+    if (!run.remaining || v.pending || v.review?.result !== '通过') return;
+    const b = board(),
+      m = { id: run.branch },
+      items = [];
+    for (const r of run.remaining) {
+      let o = r.order === anchor.recipe.order ? anchor : structuredClone(prior(b, m, r));
+      if (!o) o = await materialize(r);
+      o.recipe.order = r.order;
+      o.recipe.ticket = r.ticket;
+      for (const f of o.versions)
+        if (f.recipe) {
+          f.recipe.order = r.order;
+          f.recipe.ticket = r.ticket;
+        }
+      items.push(o);
+    }
+    if (A.batch !== run || A.frame(anchor) !== v || v.review?.result !== '通过' || !run.remaining) return;
+    run.approval = { order: anchor.recipe.order, img: v.img, id: anchor.id, version: anchor.version };
+    run.items = items;
+    run.remaining = null;
+    CS.light?.publish(items.at(-1), true);
+    A.choose(anchor.recipe.order);
+    A.persist();
+    CS.render();
   }
   function reopen(w, index) {
     state.projectFilter = w.projectId;
     const b = create(),
       g = structuredClone(w.draft.wire),
       map = new Map();
+    const selected = index == null ? null : w.shots[index];
+    if (selected) {
+      const shot = selected.recipe.wireInputs;
+      for (const n of g.nodes) {
+        if (shot[n.type]) {
+          n.ids = [...shot[n.type]];
+          n.off = [];
+          n.each = false;
+        }
+        if (n.type === 'mix') {
+          n.mode = 'one';
+          n.prompt = selected.recipe.input.prompt;
+          n.notes = {};
+        }
+        n.active = 0;
+      }
+    }
     const y = Math.max(0, ...(b.graph?.nodes || []).map((n) => n.y + 665));
     const top = Math.min(...g.nodes.map((n) => n.y));
     for (const n of g.nodes) {
@@ -255,12 +333,24 @@
     b.graph.links.push(...g.links.map((edge) => edge.map((id) => map.get(id))));
     const m = g.nodes.find((n) => n.type === 'mix');
     b.last = m.id;
+    const picked = structuredClone(selected ? [selected] : w.shots);
+    if (selected) {
+      picked[0].recipe.order = 0;
+      for (const v of picked[0].versions) if (v.recipe) v.recipe.order = 0;
+    }
     b.runs[m.id] = {
       id: A.id(),
-      items: structuredClone(w.shots),
-      draft: structuredClone(w.draft),
-      active: index || 0,
+      items: picked,
+      branch: m.id,
+      created: Date.now(),
+      draft: {
+        ...structuredClone(w.draft),
+        wire: { nodes: structuredClone(g.nodes), links: g.links.map((edge) => edge.map((id) => map.get(id))) },
+        trialIndex: 0,
+      },
+      active: 0,
     };
+    b.focus = m.id;
     delete b.view;
     CS.navigate('img-studio', 'wire');
   }
@@ -276,6 +366,8 @@
     prior,
     sample,
     review,
+    finishTrial,
+    keepRun,
     reopen,
   };
 })();

@@ -5,13 +5,9 @@ window.CS = window.CS || {};
     {
       id: 'image', label: '图像创作', icon: 'image', defaultRoute: 'img-studio',
       items: [
-        { route: 'img-works', label: '我的作品与套图', count: function () { return window.CS.state.image.works.length; } },
         { route: 'img-studio', label: '图像生成台' },
-        { route: 'img-chars', label: '角色库 (32格)', count: function () { return window.CS.state.image.characters.length; } },
-        { route: 'img-refs', label: '参考图库', count: function () {
-          var r = window.CS.state.image.refs;
-          return r.pose.length + r.costume.length + r.portrait.length;
-        } },
+        { route: 'img-library', label: '统一素材库' },
+        { route: 'img-works', label: '作品与套图', count: function () { return window.CS.state.image.works.length; } },
         { route: 'img-cases', label: '案例与提示词', count: function () { return window.CS.state.image.cases.length; } }
       ]
     },
@@ -48,6 +44,7 @@ window.CS = window.CS || {};
 
   var ROUTE_META = {
     'home': { domain: null, parent: '工作台', title: '概览', scope: 'filter' },
+    'img-library': { domain:'image', parent:'图像创作', title:'统一素材库', scope:'save' },
     'img-works': { domain: 'image', parent: '图像创作', title: '我的作品与套图', scope: 'filter' },
     'img-studio': { domain: 'image', parent: '图像创作', title: '图像生成台', scope: 'save' },
     'img-chars': { domain: 'image', parent: '图像创作', title: '角色库 (32格)', scope: 'global' },
