@@ -406,7 +406,7 @@
    .refs.map((ref) => `<img src="${esc(ref.img)}" title="${esc(ref.name + ' · ' + ref.rule)}" alt="">`)
    .join('')}</div></div>
  <div class="lt-section lt-bottom"><div class="lt-actions">${button('download', CS.ICONS.download + '下载')}${button('ref', '用作参考')}${button('free', '自由摆放')}</div>${button('more', icons.arrow + '继续创作', 'lt-primary')}</div></aside></div>`;
-    CS.imageLinks.mount(root, CS.imageLinks.read(recipe(o)));
+    CS.imageLinks.mount(root, recipe(o));
     state.selection = {
       bindings: CS.imageLinks.read(recipe(o)),
       studio: 'image',

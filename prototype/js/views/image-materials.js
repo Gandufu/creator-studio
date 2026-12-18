@@ -23,6 +23,7 @@
     T.persist();
   }
   function use(key,id,extra={}){
+    if(CS.series.returnTitle)return CS.series.bring(key,id,extra);
     const apply=()=>{
       if(s.locks[key]&&s[({char:'charId',pose:'poseIds',costume:'costumeIds'})[key]]!==id)s.locks[key]=false;
       if(s.locks[key]&&key==='char'&&s.charId===id){T.change({identity:null,lockedPerson:CS.continuity.snapshot(id)});}
@@ -65,7 +66,7 @@
     const link=v?.sourceUrl||(c.anchors?.includes(v?.img)?c.sourceUrl:null);
     const origin=CS.characters.posts().find(p=>p.sourceUrl===c.sourceUrl);
     const missing=labels.filter((_,i)=>!c.slices[i]).length;
-    split(root,heading(esc(c.name)+` <button title="${esc(c.id)}" data-do="copyCardId">复制 ID</button>`,file('导入单格')+btn('exportCard','导出角色卡')+btn('seriesCard','新建组图')+btn('use','用于生成',true)),
+    split(root,heading(esc(c.name),file('导入单格')+btn('exportCard','导出角色卡')+btn('seriesCard','新建组图')+btn('use',CS.series.returnTitle?'加入组图':'用于生成',true)),
       (origin?segment('X 原帖',`<div class="card-originals">${origin.media.map((m,i)=>`<button data-original-photo="${i}"><img alt="${esc(m.label)}" src="${esc(m.img)}"></button>`).join('')}</div><a class="origin-url" href="${esc(origin.sourceUrl)}" rel="noreferrer" target="_blank">${esc(origin.title)} · @yueliangji62497 ↗</a>`):'')+
       segment('角色档案',im.characters.map((p,i)=>side(p.cover||p.avatar,p.name,`${Object.keys(p.slices||{}).length||1} / 32 格`,p===c,`data-person="${i}"`)).join(''))+
       segment('身份参考',`<div class="dt-pair">${main.map(x=>`<figure><img src="${esc(x.img)}" alt=""><figcaption>${esc(x.label)}</figcaption></figure>`).join('')}</div>${btn('original','恢复原参考')}`)+
@@ -100,9 +101,9 @@
           foot:'<button class="btn btn-secondary" data-close-dialog>取消</button>'+btn('renameSave','保存',true),
           onMount(body,foot){events(foot,{renameSave(){const name=body.querySelector('input').value.trim();if(!name)return shell.toast('填写角色名称');c.name=name;shell.closeDialog();T.persist();refresh()}})}});
       },
-      copyCardId:()=>T.copyText(c.id),seriesCard:()=>CS.series.fromCharacter(c),exportCard:()=>CS.characters.download(c),original(){delete c.approvedRefs;T.persist();refresh();},
+      seriesCard:()=>CS.series.fromCharacter(c),exportCard:()=>CS.characters.download(c),original(){delete c.approvedRefs;T.persist();refresh();},
       use(){
-        if(!pending)return use('char',c.id);
+        if(CS.series.returnTitle||!pending)return use('char',c.id);
         shell.openDialog({title:'更新本次身份基准',body:'新参考只用于接下来的试拍，已存作品保持原样。',foot:'<button class="btn btn-secondary" data-close-dialog>取消</button>'+btn('adopt','确认更新',true),onMount(b,f){
           events(f,{adopt(){shell.closeDialog();use('char',c.id);}});
         }});
@@ -143,7 +144,7 @@
     stage.className='stage no-scroll';stage.innerHTML='<div class="dt-work" data-view="pose"></div>';
     const root=stage.firstChild;
     const sources=CS.characters.posts().flatMap(p=>p.media.map(m=>m.img));
-    split(root,heading(`<input id="poseName" class="input" maxlength="52" aria-label="白模名称" placeholder="白模名称" value="${esc(rig.title||'')}">${rig.id?btn('copyPoseId','复制 ID'):''}`,btn('snapshot','记录机位')+btn('use','存入并用')+btn('savePose','保存白模',true)),
+    split(root,heading(`<input id="poseName" class="input" maxlength="52" aria-label="白模名称" placeholder="白模名称" value="${esc(rig.title||'')}">`,btn('snapshot','记录机位')+btn('use',CS.series.returnTitle?'保存并带回':'存入并用')+btn('savePose','保存白模',true)),
     segment('姿态来源',`<img class="dt-src" src="${rig.src}" alt=""><div class="dt-row">${file('换照片')}${btn('detect','提取姿态',true)}</div><p class="dt-hint" id="poseHint">${esc(rig.flag)}</p>`)+
     segment('基础动作',`<div class="dt-row">${['站立','平举','疾跑','攀登'].map(k=>btn(k,k,rig.action===k&&!rig.points)).join('')}</div>`)+
     segment('X 原帖',CS.characters.sourceWall(rig.src)),
@@ -198,7 +199,7 @@
     root.querySelectorAll('[data-sourcepic]').forEach(el=>el.onclick=()=>source(sources[+el.dataset.sourcepic]));
     root.querySelectorAll('[data-channel]').forEach(el=>el.onclick=()=>{rig.pass=el.dataset.channel;refresh();});
     const handlers={
-      copyPoseId:()=>T.copyText(rig.id),savePose(){handlers.use(false)},
+      savePose(){handlers.use(false)},
       async detect(){
         const photo=rig.src;
         q('poseHint').textContent='正在本地识别…';

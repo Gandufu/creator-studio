@@ -46,7 +46,14 @@
       ));
   function store(item) {
     const i = im.refs.pose.findIndex((p) => p.id === item.id);
-    if (i !== -1) im.refs.pose.splice(i, 1);
+    if (i !== -1) {
+      const prev = im.refs.pose[i];
+      for (const f of item.files) {
+        const old = prev.files?.find((x) => x.role === f.role && x.view === f.view);
+        f.revision = old?.img === f.img ? old.revision : T.id();
+      }
+      im.refs.pose.splice(i, 1);
+    }
     im.refs.pose.unshift(item);
     Object.assign(CS.hub.viewState('poses'), { page: 0, query: '', filter: '全部' });
     shell.closeDialog();
@@ -60,11 +67,14 @@
       title: item.name,
       wide: true,
       body: '',
-      foot: '<button class="btn btn-secondary" data-close-dialog>关闭</button><button class="btn btn-secondary" id="pmDownload">下载本张</button><button class="btn btn-primary" id="pmUse">用于生成</button>',
+      foot:
+        '<button class="btn btn-secondary" data-close-dialog>关闭</button><button class="btn btn-secondary" id="pmDownload">下载本张</button><button class="btn btn-primary" id="pmUse">' +
+        (CS.series.returnTitle ? '加入组图' : '用于生成') +
+        '</button>',
       onMount(body, foot) {
         function draw() {
           const f = item.files[index];
-          body.innerHTML = `<div class="pm-detail"><img src="${esc(f.img)}" alt=""><aside><h3>${esc(item.name)}</h3><button class="wd-code" title="复制 ID">ID　${esc(item.id)}</button><p>${esc(f.view || '原机位')} · ${esc(f.role)}</p><div class="pm-files">${item.files.map((v, i) => `<button data-pm-file="${i}" aria-pressed="${index === i}"><img src="${esc(v.img)}" alt=""><small>${esc(v.view || '原机位')} · ${esc(v.role)}</small></button>`).join('')}</div>
+          body.innerHTML = `<div class="pm-detail"><img src="${esc(f.img)}" alt=""><aside><h3>${esc(item.name)}</h3><p>${esc(f.view || '原机位')} · ${esc(f.role)}</p><div class="pm-files">${item.files.map((v, i) => `<button data-pm-file="${i}" aria-pressed="${index === i}"><img src="${esc(v.img)}" alt=""><small>${esc(v.view || '原机位')} · ${esc(v.role)}</small></button>`).join('')}</div>
             ${item.photo ? `<h4>来源照片</h4><img class="pm-source" src="${esc(item.photo)}" alt=""><button class="btn btn-secondary" id="pmTrace">从照片创作</button>` : ''}</aside></div>`;
           body.querySelectorAll('[data-pm-file]').forEach(
             (el) =>
@@ -73,7 +83,6 @@
                 draw();
               }),
           );
-          body.querySelector('.wd-code').onclick = () => T.copyText(item.id);
           const trace = body.querySelector('#pmTrace');
           if (trace) trace.onclick = () => CS.poseRig.start(null, item.photo);
           foot.querySelector('#pmDownload').onclick = () =>
@@ -102,6 +111,7 @@
         const q = (s) => body.querySelector(s),
           save = foot.querySelector('#pmSave'),
           name = q('#pmTitle');
+        if (CS.series.returnTitle) save.textContent = '导入并带回';
         function draw() {
           const file = files[index];
           save.disabled = !file;
@@ -175,8 +185,9 @@
           if (!name.value.trim()) return shell.toast('填写姿势名称');
           if (new Set(files.map((v) => v.view + v.role)).size !== files.length)
             return shell.toast('同一机位的通道重复');
+          const id = T.id();
           store({
-            id: T.id(),
+            id,
             poseAsset: true,
             origin: '本地导入',
             name: name.value.trim(),
@@ -188,6 +199,8 @@
             thumb: (files.find((v) => v.role === '白模') || files[0]).img,
             prompt: '仅沿用姿势和机位。',
           });
+          if (CS.series.returnTitle)
+            CS.series.bring('pose', id, { poseView: files[index].view, poseVariant: files[index].role });
         };
         draw();
       },
@@ -198,7 +211,7 @@
     const view = CS.hub.viewState('poses', { size: 12, query: '', filter: '全部' });
     stage.className = 'stage no-scroll';
     stage.innerHTML = `<section class="page-wide rc-list pm-list"><div class="hub-heading"><h1>白模</h1><div class="hub-actions"><button class="btn btn-secondary" id="poseImport">${CS.ICONS.upload} 导入白模</button><button class="btn btn-primary" id="poseCreate">＋ 新建白模</button></div></div>
-      <div class="rc-tools"><div class="hub-filter">${['全部', '我的白模', '导入', '基础动作'].map((label) => `<button data-pose-filter="${label}">${label}</button>`).join('')}</div><input class="input" type="search" placeholder="搜索姿势、机位、通道或 ID" value="${esc(view.query)}"></div><div class="rc-grid"></div><div class="rc-pager"></div></section>`;
+      <div class="rc-tools"><div class="hub-filter">${['全部', '我的白模', '导入', '基础动作'].map((label) => `<button data-pose-filter="${label}">${label}</button>`).join('')}</div><input class="input" type="search" placeholder="搜索姿势、机位或通道" value="${esc(view.query)}"></div><div class="rc-grid"></div><div class="rc-pager"></div></section>`;
     const q = (s) => stage.querySelector(s);
     q('#poseImport').onclick = upload;
     q('#poseCreate').onclick = () => CS.poseRig.start();
@@ -212,7 +225,7 @@
               : view.filter === '导入'
                 ? v.origin === '本地导入' || v.source === 'upload'
                 : v.editable)) &&
-          [v.id, v.name, v.action, ...(v.variants || []), ...(v.views || [])]
+          [v.name, v.action, ...(v.variants || []), ...(v.views || [])]
             .join(' ')
             .toLowerCase()
             .includes(view.query.trim().toLowerCase()),
@@ -230,7 +243,7 @@
         page
           .map(
             (v, i) =>
-              `<article class="rc-item"><button class="rc-main" data-pose-open="${i}"><span class="rc-photo"><img src="${esc(v.thumb)}" alt=""><span>${esc(v.origin || '导入')}</span></span><strong>${esc(v.name)}</strong></button><div class="rc-meta"><span>${v.preset ? '可调关节' : new Set(v.files.map((f) => f.view)).size + ' 个机位 · ' + new Set(v.files.map((f) => f.role)).size + ' 个通道'}</span><button data-pose-use="${i}">${v.preset ? '从此创作' : '用于生成'} ›</button></div></article>`,
+              `<article class="rc-item"><button class="rc-main" data-pose-open="${i}"><span class="rc-photo"><img src="${esc(v.thumb)}" alt=""><span>${esc(v.origin || '导入')}</span></span><strong>${esc(v.name)}</strong></button><div class="rc-meta"><span>${v.preset ? '可调关节' : new Set(v.files.map((f) => f.view)).size + ' 个机位 · ' + new Set(v.files.map((f) => f.role)).size + ' 个通道'}</span><button data-pose-use="${i}">${v.preset ? '从此创作' : CS.series.returnTitle ? '加入组图' : '用于生成'} ›</button></div></article>`,
           )
           .join('') || '<div class="hub-empty">没有匹配的白模</div>';
       q('.rc-grid').scrollTop = 0;

@@ -25,8 +25,8 @@
   }
   // Older plans only stored view keys. Match an exact catalog key, never a name or a face.
   function read(recipe) {
+    if (recipe?.bindings) return recipe.bindings;
     if (!recipe?.input) return [];
-    if (recipe.bindings) return recipe.bindings;
     const d = recipe.input;
     if (d.actors) {
       const bank = CS.wirePlan.catalog(im.wireBoard || {});
@@ -50,11 +50,13 @@
     if (row.poseId) row.poseView = [d.poseView, d.poseVariant].filter(Boolean).join(' · ');
     return [row];
   }
-  function shot(o) {
-    return o ? read(CS.imageSession.frame(o)?.recipe || o.recipe) : [];
-  }
+  const recipeOf = (o) => o && (CS.imageSession.frame(o)?.recipe || o.recipe);
+  const shot = (o) => read(recipeOf(o));
+  const metadata = (o) => ({ bindings: structuredClone(shot(o)), cast: structuredClone(recipeOf(o)?.cast) });
   const labels = (rows) =>
-    (rows || []).flatMap((r) => fields.flatMap(([k]) => [r[k + 'Id'], r[k + 'Name']]).filter(Boolean));
+    (rows || []).flatMap((r) =>
+      fields.flatMap(([k]) => [r[k + 'Name'], lookup(k, r[k + 'Id'])?.name]).filter(Boolean),
+    );
   function open(key, id) {
     const v = lookup(key, id);
     if (!v) return shell.toast('原档案已移除');
@@ -70,7 +72,8 @@
     );
   }
   // Manual labels on imported photos are independent of generated recipe snapshots.
-  function mount(root, rows, photo, onSave) {
+  function mount(root, source, photo, onSave) {
+    let rows = read(source);
     const host = root.querySelector('.img-parts');
     if (!host) return;
     let draft,
@@ -83,14 +86,14 @@
       host.innerHTML = `<header><b>关联档案</b><button data-cancel>取消</button><button data-save>保存</button></header>
  <div class="pm-chips">${draft.map((r, i) => `<button data-actor="${i}" aria-pressed="${active === i}">角色 ${r.slot}</button>`).join('')}${draft.length < 4 ? '<button data-add>＋ 人物</button>' : ''}</div>
  <div class="pm-chips">${fields.map(([k, t]) => `<button data-part="${k}" aria-pressed="${field === k}">${t}${row[k + 'Id'] ? ' ✓' : ''}</button>`).join('')}<button data-unset>清空</button></div>
- <input class="input" type="search" placeholder="搜索名称或 ID"><div class="part-wall"></div>`;
+ <input class="input" type="search" placeholder="搜索名称"><div class="part-wall"></div>`;
       const q = (s) => host.querySelector(s);
       function list() {
         const query = q('input').value.trim().toLowerCase();
         q('.part-wall').innerHTML =
           items
             .map((x, i) =>
-              (x.name + ' ' + x.id).toLowerCase().includes(query)
+              x.name.toLowerCase().includes(query)
                 ? `<button data-pick-part="${i}" aria-pressed="${row[field + 'Id'] === x.id}"><img loading="lazy" src="${esc(thumb(x))}" alt=""><span>${esc(x.name)}</span></button>`
                 : '',
             )
@@ -147,33 +150,33 @@
     function draw() {
       host.hidden = !rows.length && !photo;
       if (host.hidden) return;
-      host.innerHTML =
-        `<header><b>图片组成</b>${rows.length && rows.every((r) => r.characterId) ? '<button data-recast>沿用搭配</button>' : ''}${photo ? '<button data-adjust>关联档案</button>' : ''}</header>` +
-        rows
-          .map(
-            (
-              row,
-            ) => `<div class="part-group">${rows.length > 1 ? `<small>角色 ${esc(row.slot)}　${esc(row.position || '')}</small>` : ''}
- ${fields
-   .map(([key, label]) => {
-     const id = row[key + 'Id'],
-       asset = lookup(key, id);
-     if (!id)
-       return row[key + 'Ref'] ? `<div class="part-row"><small>${label}</small><small>仅参考图</small></div>` : '';
-     const name = row[key + 'Name'] || asset?.name || id;
-     return `<div class="part-row"><small>${label}</small><button data-link-key="${key}" data-link-id="${esc(id)}" title="${esc(name)}" ${asset ? '' : 'disabled'}>${esc(name)}${asset ? '' : ' · 已移除'}</button><button data-copy-part="${esc(id)}" title="复制 ID · ${esc(id)}">${esc(id)}</button></div>`;
-   })
-   .join('')}</div>`,
-          )
+      const poses = rows.some((r) => r.poseId && !source.cast?.[r.slot]?.pose) ? CS.poses.list() : [];
+      const parts = rows.map((row, index) => {
+        const snapshot = source.cast?.[row.slot];
+        const tiles = fields
+          .map(([key, label, ref]) => {
+            const id = row[key + 'Id'],
+              item = lookup(key, id);
+            const image = snapshot?.[ref === 'identity' ? 'person' : ref === 'wear' ? 'wear' : 'pose'];
+            if (!id && !image && !row[key + 'Ref']) return '';
+            const name = image?.name || row[key + 'Name'] || item?.name || '参考图';
+            const img = image?.img || (key === 'pose' && poses.find((x) => x.id === id)?.thumb) || thumb(item);
+            return `<button class="part-item" data-link-key="${key}" data-person="${index}" ${item ? '' : 'disabled'} title="${esc(name)}">
+            ${img ? `<img src="${esc(img)}" alt="">` : ''}<small>${label}</small><span>${esc(name)}${!item && id ? ' · 已移除' : ''}</span></button>`;
+          })
           .join('');
-      host
-        .querySelectorAll('[data-link-key]')
-        .forEach((el) => (el.onclick = () => open(el.dataset.linkKey, el.dataset.linkId)));
-      host
-        .querySelectorAll('[data-copy-part]')
-        .forEach((el) => (el.onclick = () => CS.imageTools.copyText(el.dataset.copyPart)));
+        return `<div class="part-group">${rows.length > 1 ? `<small>角色 ${esc(row.slot)}　${esc(row.position || '')}</small>` : ''}<div class="part-items">${tiles}</div></div>`;
+      });
+      host.innerHTML = `<header><b>图片组成</b>${rows.length && rows.every((r) => r.characterId) ? '<button data-recast>沿用搭配</button>' : ''}${photo ? '<button data-adjust>关联档案</button>' : ''}</header>${parts.join('')}`;
+      host.querySelectorAll('[data-link-key]').forEach(
+        (el) =>
+          (el.onclick = () => {
+            const key = el.dataset.linkKey;
+            open(key, rows[+el.dataset.person][key + 'Id']);
+          }),
+      );
       const recast = host.querySelector('[data-recast]');
-      if (recast) recast.onclick = () => CS.series.fromBindings(rows);
+      if (recast) recast.onclick = () => CS.series.fromBindings(rows, source.cast);
       if (photo)
         host.querySelector('[data-adjust]').onclick = () => {
           draft = rows.length ? structuredClone(rows) : [resolve({ slot: 'A' })];
@@ -184,5 +187,5 @@
     }
     draw();
   }
-  CS.imageLinks = { read, shot, resolve, labels, mount };
+  CS.imageLinks = { read, shot, recipeOf, metadata, resolve, labels, mount };
 })();

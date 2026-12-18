@@ -494,7 +494,7 @@
     const prompt=(w.shots?.length?(frame(w.shots[0]).recipe||w.shots[0].recipe).text:null)||[w.recipe.char,w.recipe.costume,...w.recipe.poses].join(' · ');
     im.cases.unshift({id:'case-'+id(),title:w.title,model:w.model,source:'AI 角色合成台',author:'@StudioOwner',
       sourceUrl:'',status:'草稿',category:w.category.split('/')[0],tags:[...w.features],cover:w.cover,
-      promptOriginal:prompt,promptZh:prompt,media:w.images.map((img,i)=>({img,bindings:copy(CS.imageLinks.shot(w.shots?.[i])),label:`图 ${i+1}`,promptOverride:w.shots?.[i]?(frame(w.shots[i]).recipe||w.shots[i].recipe).text:null}))});
+      promptOriginal:prompt,promptZh:prompt,media:w.images.map((img,i)=>({img,...CS.imageLinks.metadata(w.shots?.[i]),label:`图 ${i+1}`,promptOverride:w.shots?.[i]?(frame(w.shots[i]).recipe||w.shots[i].recipe).text:null}))});
     persist();closeDialog(); CS.render(); toast('已存为参考组');
   }
   function toVideo(w,i) {
@@ -864,7 +864,7 @@
       <small>${esc(chosen.input.model)} · ${esc(chosen.input.resolution)} · ${esc(chosen.input.ratio)}</small></div>`,
       foot:`${cancel}${recipes.length>1?'<button class="btn btn-secondary" id="isAll">复制整套</button>':''}<button class="btn btn-primary" id="isCopy">复制本张</button>`,
       onMount(b,f){
-        CS.imageLinks.mount(b,CS.imageLinks.read(chosen));
+        CS.imageLinks.mount(b,chosen);
         if(recipes.length>1){
           b.querySelector('select').onchange=e=>inspect(recipes,e.target.selectedIndex);
           f.querySelector('#isAll').onclick=()=>copyText(recipes.map((r,i)=>`第 ${i+1} 张\n${r.text}`).join('\n\n'));

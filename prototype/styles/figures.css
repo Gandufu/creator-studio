@@ -481,19 +481,8 @@
   object-fit: cover;
   object-position: 50% 30%;
 }
-.wd-code {
-  align-self: flex-start;
-  color: var(--accent);
-  font: 12px monospace;
-  overflow-wrap: anywhere;
-}
 .sf-inspect .img-parts {
   align-self: stretch;
-}
-.dt-head [data-do='copyCardId'] {
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--accent);
 }
 .img-parts:not([hidden]) {
   display: grid;
@@ -501,8 +490,7 @@
   min-width: 0;
   font-size: 13px;
 }
-.img-parts header,
-.part-row {
+.img-parts header {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -510,8 +498,7 @@
 .img-parts header b {
   margin-right: auto;
 }
-.img-parts header button,
-.part-row button[data-link-key] {
+.img-parts header button {
   color: var(--accent);
   font-size: 13px;
 }
@@ -526,37 +513,6 @@
   display: block;
   font-size: 12px;
   margin-bottom: 4px;
-}
-.part-row {
-  height: 29px;
-}
-.part-row small:first-child {
-  width: 40px;
-  flex-shrink: 0;
-  color: var(--ink-3);
-  font-size: 12px;
-}
-.part-row button,
-.part-wall span {
-  display: block;
-  min-width: 0;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  white-space: nowrap;
-}
-.part-row button[data-copy-part] {
-  font: 11px monospace;
-  flex-shrink: 0;
-  max-width: 38%;
-  padding: 3px 5px;
-  border-radius: 4px;
-  background: var(--bg-subtle);
-  color: var(--ink-2);
-  margin-left: auto;
-}
-.part-row button:hover,
-.img-parts header button:hover {
-  text-decoration: underline;
 }
 .part-wall {
   display: grid;
@@ -589,28 +545,174 @@
 .img-parts:not([hidden]) {
   grid-template-columns: minmax(0, 1fr);
 }
-.img-parts .part-row button {
-  display: block;
-  flex: 0 1 auto;
-  padding: 0;
-  height: 24px;
-  min-width: 0;
-  background: none;
-  text-align: left;
-}
-.img-parts .part-row button[data-copy-part] {
-  flex: 0 0 auto;
-  background: var(--bg-subtle);
-  padding: 0 4px;
-}
+
 .img-parts header button {
-  padding: 0;
-  height: 24px;
   background: none;
+  padding: 0;
+  height: 26px;
 }
-.lt-section .part-row {
+.part-group > small {
+  display: block;
+  margin: 0 0 7px;
+  color: var(--ink-2);
+}
+.part-items {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.img-parts .part-items .part-item {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  width: auto;
+  justify-self: stretch;
+  text-align: left;
+  white-space: normal;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 500;
+}
+.part-item img {
+  width: 100%;
+  aspect-ratio: 1.16;
+  object-fit: cover;
+  object-position: 50% 34%;
+  border-radius: 7px;
+  background: var(--bg-subtle);
+}
+.part-item[data-link-key='pose'] img {
+  object-fit: contain;
+}
+.part-item span,
+.part-wall span,
+.assign-people span > * {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  font-size: 12px;
+}
+.part-item small,
+.assign-people small {
+  font-size: 11px;
+  color: var(--ink-3);
+}
+.part-item:hover:not(:disabled) img {
+  outline: 2px solid var(--accent);
+}
+.part-item:hover:not(:disabled) span,
+.img-parts header button:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.sg-asset-tools,
+.sg-kind {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
   gap: 4px;
 }
-.lt-section .part-row button[data-link-key] {
+.sg-assets > .sg-asset-tools {
+  padding: 0 14px;
+}
+.sg .sg-asset-tools button {
+  color: var(--accent);
+}
+.sg .sg-kind {
+  justify-content: flex-start;
+}
+.sg .sg-kind button {
+  height: 27px;
+  border: none;
   font-size: 12px;
+  padding: 0 8px;
+  background: var(--bg-subtle);
+}
+.sg .sg-kind button.on {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.assign-asset,
+.assign-people {
+  display: grid;
+  gap: 12px;
+}
+.assign-preview,
+.assign-people button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 14px;
+}
+.assign-preview img {
+  width: 80px;
+  height: 92px;
+  object-fit: contain;
+  border-radius: 8px;
+  background: var(--bg-canvas);
+}
+.assign-people {
+  grid-template-columns: minmax(0, 1fr);
+}
+.assign-people button {
+  padding: 9px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.assign-people button:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.assign-people img {
+  width: 50px;
+  height: 54px;
+  border-radius: 7px;
+  object-fit: cover;
+}
+.assign-people span {
+  min-width: 0;
+  flex: 1;
+  line-height: 1.8;
+}
+.assign-people span b {
+  font-size: 14px;
+}
+.assign-people button:disabled {
+  opacity: 0.4;
+}
+.sf-prompt button {
+  color: var(--accent);
+  font-size: 13px;
+}
+.sf-prompt p {
+  white-space: pre-wrap;
+  margin-top: 8px;
+}
+.sg-assets .sg-pics button[data-src^='wear-'] img,
+.part-item[data-link-key='costume'] img,
+.sg-people img,
+.sg .sg-role img,
+.assign-preview img {
+  background: var(--bg-subtle);
+}
+.sg-assets .sg-pics button[data-src^='wear-'] img,
+.part-item[data-link-key='costume'] img {
+  object-fit: contain;
+  background: #34363b;
+}
+.sg .img-parts header button {
+  border: 0;
+  font-size: 12px;
+}
+.sg .sg-assets .sg-kind button {
+  height: 28px;
+  padding: 0 7px;
 }

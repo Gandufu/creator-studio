@@ -171,6 +171,7 @@ window.CS = window.CS || {};
     let title = meta.title;
     if (meta.domain === 'image') {
       const root = imageRoot(st);
+      if(series?.returnTitle)parts.push('<button data-up="series" title="'+esc(series.returnTitle)+'">返回组图</button>');
       const leaf = st.route === 'img-studio'
         ? (st.desk === 'series' ? series.pageTitle : desks.names[st.desk])
         : ({'img-works':'选片与定稿','img-cases':'参考图与提示词','img-refs':'参考图库','img-pose':'白模创作','img-wardrobe':'服装制作','img-cast':window.CS.characters?.draftTitle || '新建角色','img-card':st.image.characters.find(c=>c.id===st.image.activeCharId)?.name || '角色详情'})[st.route];

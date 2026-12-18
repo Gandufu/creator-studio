@@ -198,7 +198,7 @@
           const showParts = () => {
             if (style) return;
             const item = b.uploads[row.ids[n]];
-            if (item) CS.imageLinks.mount(body, item.bindings || [], item, updated);
+            if (item) CS.imageLinks.mount(body, item, item, updated);
           };
           showParts();
           body.querySelectorAll('[data-img]').forEach(
@@ -425,6 +425,7 @@
     const style = plan?.style || (w.shots?.[0] && A.frame(w.shots[0]).recipe?.style);
     const post = {
       workId: work.id,
+      seriesPlan: structuredClone(plan),
       version,
       title: w.title,
       source: '创作台',
@@ -441,7 +442,7 @@
       promptZh: '',
       media: w.images.map((img, i) => ({
         img,
-        bindings: structuredClone(CS.imageLinks.shot(w.shots?.[i])),
+        ...CS.imageLinks.metadata(w.shots?.[i]),
         label: plan?.rows[i]?.title || '第 ' + D.pad(i) + ' 张',
         promptOverride: w.shots?.[i] ? (A.frame(w.shots[i]).recipe || w.shots[i].recipe)?.text : '',
       })),
@@ -450,12 +451,16 @@
   }
   function restoreReleases() {
     for (const post of W.create().gallery || []) {
-      if (!post.workId || !/^V[1-9]\d*$/.test(post.version) || post.media.every((m) => m.bindings)) continue;
+      if (!post.workId || !/^V[1-9]\d*$/.test(post.version) || post.media.every((m) => m.bindings && 'cast' in m))
+        continue;
       const work = CS.hub.byId(post.workId);
       const release = work && CS.hub.revisions(work)[Number(post.version.slice(1)) - 1];
       if (!release?.shots || release.images.length !== post.media.length) continue;
+      if (!post.seriesPlan && release.draft?.seriesPlan && post.media.every((m, i) => m.img === release.images[i]))
+        post.seriesPlan = structuredClone(release.draft.seriesPlan);
       post.media.forEach((m, i) => {
-        if (m.img === release.images[i]) m.bindings ??= structuredClone(CS.imageLinks.shot(release.shots[i]));
+        if (m.img === release.images[i] && !m.cast && (!m.bindings || release.shots[i]?.recipe?.cast))
+          Object.assign(m, CS.imageLinks.metadata(release.shots[i]));
       });
     }
   }
@@ -491,7 +496,10 @@
       title: post.title,
       wide: true,
       body: '',
-      foot: btn('manage', '编辑资料') + btn('one', '使用本张') + btn('series', '新建组图', true),
+      foot:
+        btn('manage', '编辑资料') +
+        btn('one', '使用本张') +
+        btn('series', post.seriesPlan ? '整组复用' : '新建组图', true),
       onMount(body, foot) {
         function draw() {
           const photo = photos[current];
@@ -507,17 +515,20 @@
           <div class="hub-image"><img src="${esc(photo.img)}" alt=""><em>${D.pad(current)} / ${photos.length}</em></div>
           <div class="hub-film">${photos.map((m, i) => `<button data-post-frame="${i}" aria-pressed="${i === current}"><img src="${esc(m.img)}" alt="${esc(m.label || D.pad(i))}"></button>`).join('')}</div></div>
           <aside><small>${esc([post.source, post.author].filter(Boolean).join(' · '))}　${link}</small>
-          <h2>${esc(photo.label || post.title)}</h2><div class="img-parts"></div>${text ? `<p>${esc(text)}</p>` : ''}
+          <h2>${esc(photo.label || post.title)}</h2><div class="img-parts"></div>${text ? (text.length > 110 ? `<div class="sf-prompt"><button aria-expanded="false">查看提示词</button><p hidden>${esc(text)}</p></div>` : `<p>${esc(text)}</p>`) : ''}
           <div class="hub-actions">${btn('organize', '分类与风格')}${post.look ? btn('reuseStyle', '沿用风格') : ''}${post.workId ? btn('original', '原作品') : ''}</div>
           <h4>用这张图</h4><div class="hub-actions">${btn('person', '人像')}${btn('wear', '服装')}${btn('pose', '姿势')}${btn('scene', '场景')}${btn('style', '风格')}</div>
           <h4>用整组 · ${photos.length} 张</h4><div class="hub-actions">${btn('look', '提取风格')}${btn('select', '多选')}</div>
           </aside></div>`;
-          CS.imageLinks.mount(
-            body,
-            photo.bindings || [],
-            post.workId || post.source === 'AI 角色合成台' ? null : photo,
-            updated,
-          );
+          CS.imageLinks.mount(body, photo, post.workId || post.source === 'AI 角色合成台' ? null : photo, updated);
+          const prompt = body.querySelector('.sf-prompt button');
+          if (prompt)
+            prompt.onclick = () => {
+              const content = prompt.nextElementSibling;
+              content.hidden = !content.hidden;
+              prompt.textContent = content.hidden ? '查看提示词' : '收起提示词';
+              prompt.setAttribute('aria-expanded', !content.hidden);
+            };
           body.querySelectorAll('[data-post-frame]').forEach(
             (el) =>
               (el.onclick = () => {
@@ -569,7 +580,7 @@
             .join('') +
           '</select><select id="sfOrigin" class="select" aria-label="来源"><option value="">全部来源</option><option value="studio">创作台</option><option value="X">X 帖子</option><option value="local">本地导入</option><option value="other">其他来源</option></select>'
     }
-    <div class="sf-search"><input class="input" type="search" placeholder="搜索名称、作者或关联 ID"></div></div>
+    <div class="sf-search"><input class="input" type="search" placeholder="搜索图片、作者或搭配"></div></div>
  <div class="sf-filters"></div><div class="sf-list"></div><div class="sf-foot"></div>`;
     const q = (s) => host.querySelector(s);
     q('input[type=search]').value = query;

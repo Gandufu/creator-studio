@@ -21,15 +21,17 @@
       title: v.name,
       wide: true,
       body: '',
-      foot: '<button class="btn btn-secondary" data-close-dialog>关闭</button><button class="btn btn-secondary" id="wdDownload">下载本张</button><button class="btn btn-primary" id="wdUse">用于生成</button>',
+      foot:
+        '<button class="btn btn-secondary" data-close-dialog>关闭</button><button class="btn btn-secondary" id="wdDownload">下载本张</button><button class="btn btn-primary" id="wdUse">' +
+        (CS.series.returnTitle ? '加入组图' : '用于生成') +
+        '</button>',
       onMount(body, foot) {
         function draw() {
           const f = files[index];
-          body.innerHTML = `<div class="pm-detail"><img src="${esc(f.img)}" alt=""><aside><h3>${esc(v.name)}</h3><p>${esc([origin(v), v.style, v.color].filter(Boolean).join(' · '))}</p><button class="wd-code" title="复制 ID">ID　${esc(v.id)}</button>
+          body.innerHTML = `<div class="pm-detail"><img src="${esc(f.img)}" alt=""><aside><h3>${esc(v.name)}</h3><p>${esc([origin(v), v.style, v.color].filter(Boolean).join(' · '))}</p>
 <div class="pm-files">${files.map((x, i) => `<button data-wd-file="${i}" aria-pressed="${i === index}"><img src="${esc(x.img)}" alt=""><small>${esc(x.role)}</small></button>`).join('')}</div>
 ${v.sourceImage ? `<h4>来源照片</h4><img class="pm-source" src="${esc(v.sourceImage)}" alt="">` : ''}
 ${/^https:\/\/x\.com\//.test(v.sourceUrl) ? `<a target="_blank" rel="noreferrer" href="${esc(v.sourceUrl)}">查看原帖 ↗</a>` : ''}</aside></div>`;
-          body.querySelector('.wd-code').onclick = () => T.copyText(v.id);
           body.querySelectorAll('[data-wd-file]').forEach(
             (b) =>
               (b.onclick = () => {
@@ -51,7 +53,7 @@ ${/^https:\/\/x\.com\//.test(v.sourceUrl) ? `<a target="_blank" rel="noreferrer"
     const view = CS.hub.viewState('wardrobes', { size: 12, query: '', filter: '全部' });
     stage.className = 'stage no-scroll';
     stage.innerHTML = `<section class="page-wide rc-list pm-list wd-list"><div class="hub-heading"><h1>服装</h1><div class="hub-actions"><button class="btn btn-secondary" id="wdImport">${CS.ICONS.upload} 导入服装</button><button class="btn btn-primary" id="wdCreate">＋ 新建服装</button></div></div>
-<div class="rc-tools"><div class="hub-filter">${['全部', '国风', '多视图', '导入', '我的创作'].map((k) => `<button data-wd-filter="${k}">${k}</button>`).join('')}</div><input class="input" type="search" placeholder="搜索款式、颜色或 ID" value="${esc(view.query)}"></div><div class="rc-grid"></div><div class="rc-pager"></div></section>`;
+<div class="rc-tools"><div class="hub-filter">${['全部', '国风', '多视图', '导入', '我的创作'].map((k) => `<button data-wd-filter="${k}">${k}</button>`).join('')}</div><input class="input" type="search" placeholder="搜索款式、颜色或风格" value="${esc(view.query)}"></div><div class="rc-grid"></div><div class="rc-pager"></div></section>`;
     const q = (s) => stage.querySelector(s);
     q('#wdImport').onclick = () => CS.imageLab.open('costume', 'upload');
     q('#wdCreate').onclick = CS.startWardrobe;
@@ -65,7 +67,7 @@ ${/^https:\/\/x\.com\//.test(v.sourceUrl) ? `<a target="_blank" rel="noreferrer"
             导入: ['upload', 'sheet'].includes(v.source),
             我的创作: ['create', 'extract', '衣物分割', '推演'].includes(v.source) && v.id !== 'snow-red-robe',
           })[view.filter] &&
-          [v.id, v.name, v.color, v.garment, v.style, v.category, origin(v)]
+          [v.name, v.color, v.garment, v.style, v.category, origin(v)]
             .join(' ')
             .toLowerCase()
             .includes(view.query.trim().toLowerCase()),
@@ -83,7 +85,7 @@ ${/^https:\/\/x\.com\//.test(v.sourceUrl) ? `<a target="_blank" rel="noreferrer"
         page
           .map(
             (v, i) =>
-              `<article class="rc-item"><button class="rc-main" data-wd-open="${i}"><span class="rc-photo"><img src="${esc(v.thumb)}" alt=""><span>${esc(origin(v))}</span></span><strong>${esc(v.name)}</strong></button><div class="rc-meta"><span>${esc(v.style || '服装')} · ${photos(v).length} 张</span><button data-wd-use="${i}">用于生成 ›</button></div></article>`,
+              `<article class="rc-item"><button class="rc-main" data-wd-open="${i}"><span class="rc-photo"><img src="${esc(v.thumb)}" alt=""><span>${esc(origin(v))}</span></span><strong>${esc(v.name)}</strong></button><div class="rc-meta"><span>${esc(v.style || '服装')} · ${photos(v).length} 张</span><button data-wd-use="${i}">${CS.series.returnTitle ? '加入组图' : '用于生成'} ›</button></div></article>`,
           )
           .join('') || '<div class="hub-empty">没有匹配的服装</div>';
       q('.rc-grid').scrollTop = 0;

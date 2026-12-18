@@ -10,7 +10,7 @@ window.CS = window.CS || {};
       desk = null;
     }
     if (st.route.startsWith('img-')) window.CS.imageTools.persist();
-    if(route!=='img-studio'||desk!=='series')window.CS.series?.reset();
+    window.CS.series?.beforeNavigate(route,desk);
     st.toolOrigin = route === 'img-studio' && st.route === 'img-library' &&
       desk === 'style' ? 'library' : null;
     st.activeEditor = null;

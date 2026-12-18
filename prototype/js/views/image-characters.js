@@ -559,7 +559,7 @@
     <div class="hub-heading"><div><h1>角色卡</h1><small>${im.characters.length} 位角色</small></div>
     <div class="hub-actions"><button class="btn btn-secondary" id="rcImport">${CS.ICONS.upload} 导入角色卡</button><button class="btn btn-primary" id="rcCreate">＋ 新建角色</button></div></div>
     <div class="rc-origin"><div class="cast-count"><b>从原帖创建</b><small>@yueliangji62497 · ${posts().length} 帖</small></div>${sourceWall()}</div>
-    <div class="rc-tools"><div class="hub-filter">${['全部', '已确认', '待确认'].map((k) => `<button data-rc-filter="${k}">${k}</button>`).join('')}</div><input class="input" type="search" value="${esc(view.query)}" placeholder="搜索角色、特征或 ID"></div>
+    <div class="rc-tools"><div class="hub-filter">${['全部', '已确认', '待确认'].map((k) => `<button data-rc-filter="${k}">${k}</button>`).join('')}</div><input class="input" type="search" value="${esc(view.query)}" placeholder="搜索角色或特征"></div>
     <div class="rc-grid"></div><div class="rc-pager"></div></section>`;
     const q = (x) => stage.querySelector(x);
     q('#rcCreate').onclick = () => start();
@@ -572,7 +572,7 @@
       const rows = im.characters.filter(
         (c) =>
           (view.filter === '全部' || !!c.baseAccepted === (view.filter === '已确认')) &&
-          [c.id, c.name, ...c.fixedTraits].join(' ').toLowerCase().includes(view.query.trim().toLowerCase()),
+          [c.name, ...c.fixedTraits].join(' ').toLowerCase().includes(view.query.trim().toLowerCase()),
       );
       const page = CS.hub.paginate(q('.rc-pager'), rows, view, draw);
       stage
@@ -593,14 +593,20 @@
           <strong>${esc(c.name)}</strong></button>
           <div class="rc-meta"><span>${refs} 张身份参考</span><span>${count} / 32 格</span></div>
           <div class="rc-bottom"><span class="${c.baseAccepted ? 'ready' : ''}">${c.baseAccepted ? '定妆已确认' : '定妆待确认'}</span>
-          <button data-rc-series="${i}">新建组图 ›</button></div>
+          <button data-rc-series="${i}">${CS.series.returnTitle ? '加入组图' : '新建组图'} ›</button></div>
         </article>`;
           })
           .join('') || '<div class="hub-empty">没有匹配的角色</div>';
       grid.querySelectorAll('[data-rc-open]').forEach((el) => (el.onclick = () => show(page[+el.dataset.rcOpen])));
       grid
         .querySelectorAll('[data-rc-series]')
-        .forEach((el) => (el.onclick = () => CS.series.fromCharacter(page[+el.dataset.rcSeries])));
+        .forEach(
+          (el) =>
+            (el.onclick = () =>
+              CS.series.returnTitle
+                ? CS.series.bring('char', page[+el.dataset.rcSeries].id)
+                : CS.series.fromCharacter(page[+el.dataset.rcSeries])),
+        );
       grid.scrollTop = 0;
     }
     stage.querySelectorAll('[data-rc-filter]').forEach(

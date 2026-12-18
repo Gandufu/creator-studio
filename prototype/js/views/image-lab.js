@@ -43,7 +43,7 @@
     const defaults=()=>kinds[kind][index];
     const allWorks=()=>im.works.flatMap(w=>w.images.map((img,i)=>({img,name:w.title+' · '+(i+1),workId:w.id})));
     const refFor=(img,i)=>({img,role:types[kind][i]||types[kind][0]});
-    const prevent=()=>kind!=='style'&&s.locks[kind];
+    const prevent=()=>kind!=='style'&&!(kind==='costume'&&CS.series.returnTitle)&&s.locks[kind];
     if(seed){files=(Array.isArray(seed)?seed:[seed]).map((entry,i)=>typeof entry==='string'?refFor(entry,i):{...entry,role:entry.role==='场景'?'构图':entry.role});}
     openDialog({title:key==='costume'?'服装款式':'制作素材',wide:true,body:'',foot:' ',onMount(b,f){
       const get=q=>b.querySelector(q),on=(q,fn)=>{const el=get(q);if(el)el.onclick=fn;};
@@ -116,7 +116,7 @@
           <span class="is-space"></span>${m!=='create'?mkButton('mkRemove','移除','ghost'):''}</div>`:''}
           </main></div></div>`;
         root=b.firstElementChild;
-        f.innerHTML=`<small class="mk-hint">${kind==='pose'&&m==='create'?`正交投影 · ${yaw}° · 3 通道`:kind==='costume'?'同一款式 · 多视图':''}</small><span class="is-space"></span><button class="btn btn-secondary" data-close-dialog>取消</button>${mkButton('mkSave',kind==='costume'?'保存服装':'存入库')}${mkButton('mkUse','存入并用','primary')}`;
+        f.innerHTML=`<small class="mk-hint">${kind==='pose'&&m==='create'?`正交投影 · ${yaw}° · 3 通道`:kind==='costume'?'同一款式 · 多视图':''}</small><span class="is-space"></span><button class="btn btn-secondary" data-close-dialog>取消</button>${mkButton('mkSave',kind==='costume'?'保存服装':'存入库')}${mkButton('mkUse',kind==='costume'&&CS.series.returnTitle?'保存并带回':'存入并用','primary')}`;
         if(prevent())f.querySelector('.mk-hint').textContent+=' · '+names[kind]+'已锁定';
         f.querySelector('#mkUse').disabled=!ready||prevent();f.querySelector('#mkSave').disabled=!ready;
         f.querySelector('#mkSave').onclick=()=>save(false);f.querySelector('#mkUse').onclick=()=>save(true);
@@ -214,6 +214,7 @@
         }
         closeDialog();
         if(use){
+          if(kind==='costume'&&CS.series.returnTitle)return CS.series.bring(kind,base.id,{costumeView:{id:base.id,index:view}});
           if(kind==='style') tools.change({styleId:base.id,styleMix:45});
           else tools.setSlot(kind,base.id,false,kind==='pose'?{poseVariant:files[view].role,poseView:method==='create'?yaw+'°':'原机位'}:{});
           state.desk='generate';CS.navigate('img-studio');

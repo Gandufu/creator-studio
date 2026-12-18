@@ -68,6 +68,7 @@
         files.forEach((f, i) =>
           put(kind + '-' + x.id + '-' + i, kind, [x.name, f.view, f.role].filter(Boolean).join(' · '), f.img, {
             asset: x.id,
+            custom:!!x.files?.length,revision:f.revision,
             transient: x.transient || ['案例', '作品'].includes(x.type),
             source: x.sourceUrl || x.source,
             prompt: x.prompt,

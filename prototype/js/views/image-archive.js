@@ -194,7 +194,7 @@
           <div class="hub-stack">${stack.versions.map((r, i) => `<button data-hv="${i}" aria-pressed="${r === row}">${pic(r.imgs[0])}<span>${esc(r.meta)}<small>${esc(r.source)}</small></span></button>`).join('')}</div>
           <div class="img-parts"></div><h4>本版参考</h4><div class="hub-refs">${row.r.refs.map((x) => pic(x.img)).join('')}</div>
           <div class="hub-actions">${tag('recipe', '查看配方')}${tag('dl', '下载本张')}</div></aside></div>`;
-          CS.imageLinks.mount(body, CS.imageLinks.read(row.r));
+          CS.imageLinks.mount(body, row.r);
           body.querySelectorAll('[data-hv]').forEach(
             (el) =>
               (el.onclick = () => {
@@ -230,7 +230,7 @@
     <div class="hub-nav">${Object.entries(tabs)
       .map(([k, l]) => `<button data-hub="${k}" aria-current="${key === k}">${l}</button>`)
       .join('')}<span></span>
-    ${key === 'picks' ? '' : `<input type="search" class="input" placeholder="${key === 'records' ? '搜索画面、配方或关联 ID' : '搜索作品、风格或关联 ID'}">`}</div>`;
+    ${key === 'picks' ? '' : `<input type="search" class="input" placeholder="${key === 'records' ? '搜索画面、配方或人物' : '搜索作品、风格或人物'}">`}</div>`;
   }
   function bindHeading(root) {
     bind(root, {
@@ -597,7 +597,7 @@
           ${tag('collect', '收藏集')}${tag('more', '更多')}</div>
           <div class="hub-actions" hidden data-morework>${tag('settings', '编辑标签')}${w.shots ? tag('recipe', '查看配方') : ''}${tag('arrange', '编排选片')}</div>
           </aside></div>`;
-          CS.imageLinks.mount(body, CS.imageLinks.shot(w.shots?.[index]));
+          CS.imageLinks.mount(body, CS.imageLinks.recipeOf(w.shots?.[index]));
           body.querySelectorAll('[data-film]').forEach(
             (el) =>
               (el.onclick = () => {
