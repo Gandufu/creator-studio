@@ -1,0 +1,812 @@
+#wireStudio {
+  --paper: var(--bg-surface);
+  --ink: var(--ink-1);
+  --muted: var(--ink-3);
+  --edge: var(--border);
+  --grid: var(--border-strong);
+  --tint: var(--accent-soft);
+  --panel: var(--bg-subtle);
+  --shadow: var(--shadow-md);
+  --person: var(--accent);
+  --wear: var(--warn);
+  --pose: var(--ok);
+  --style: color-mix(in srgb, var(--accent) 52%, var(--danger));
+  position: relative;
+  overflow: hidden;
+  background: var(--bg-canvas);
+  font-size: 14px;
+  line-height: 1.5;
+  user-select: none;
+}
+#wireStudio button,
+#wireStudio select {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font: inherit;
+  font-weight: 500;
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  color: inherit;
+  cursor: pointer;
+  padding: 0 11px;
+  height: 34px;
+  white-space: nowrap;
+}
+#wireStudio button:hover,
+#wireStudio select:hover {
+  background: var(--panel);
+}
+#wireStudio button:disabled {
+  opacity: 0.36;
+  cursor: default;
+}
+#wireStudio svg {
+  display: block;
+  flex: none;
+}
+#wireStudio header,
+#wireStudio .row,
+#wireStudio .title,
+#wireStudio .group,
+#wireStudio .toolbar,
+#wireStudio footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#wireStudio .grow {
+  flex: 1;
+}
+#wireStudio header {
+  padding: 0 24px;
+  height: 48px;
+  background: var(--paper);
+  border-bottom: 1px solid var(--edge);
+  position: relative;
+  z-index: 4;
+}
+#wireStudio header b {
+  font-weight: 650;
+}
+#wireStudio header small {
+  font-size: 12px;
+  color: var(--muted);
+}
+#wireStudio header .sep {
+  color: var(--edge);
+  margin: 0 5px;
+}
+#wireStudio .primary {
+  background: var(--accent);
+  color: var(--ink-inv);
+}
+#wireStudio .primary:hover {
+  background: var(--accent-hover);
+}
+#wireStudio .outline {
+  background: var(--paper);
+  border: 1px solid var(--edge);
+}
+#wireStudio .line {
+  height: 22px;
+  width: 1px;
+  background: var(--edge);
+  margin: 0 3px;
+}
+#wireStudio .ic {
+  width: 32px;
+  padding: 0;
+  color: var(--muted);
+}
+#wireStudio .toolbar,
+#wireStudio footer,
+#wireStudio #scale {
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  box-shadow: var(--shadow);
+  border-radius: 13px;
+  position: absolute;
+  padding: 6px;
+  z-index: 3;
+  gap: 3px;
+}
+#wireStudio .toolbar {
+  top: 70px;
+  left: 22px;
+  flex-direction: column;
+  gap: 6px;
+}
+#wireStudio .toolbar button {
+  height: 42px;
+  width: 45px;
+  color: var(--ink);
+}
+#wireStudio .toolbar .line {
+  height: 1px;
+  width: 31px;
+}
+#wireStudio .toolbar button[data-new] {
+  height: 53px;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+}
+#wireStudio .toolbar button[data-new] svg {
+  color: var(--h);
+}
+#wireStudio .toolbar button.active {
+  background: var(--tint);
+  color: var(--accent);
+}
+#wireStudio #plane {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background-image: radial-gradient(var(--grid) 1px, transparent 1.2px);
+  background-size: 19px 19px;
+  cursor: grab;
+  overflow: hidden;
+  touch-action: none;
+  isolation: isolate;
+}
+#wireStudio #plane.moving {
+  cursor: grabbing;
+}
+#wireStudio #world {
+  position: absolute;
+  transform-origin: 0 0;
+  width: 0;
+  height: 0;
+}
+#wireStudio #wires {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+#wireStudio #cards {
+  position: absolute;
+}
+#wireStudio article {
+  position: absolute;
+  width: 272px;
+  border-radius: 15px;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  box-shadow: var(--shadow);
+  cursor: default;
+}
+#wireStudio article.selected {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+#wireStudio article.drop {
+  outline: 3px dashed var(--h);
+  outline-offset: 6px;
+}
+#wireStudio article .title {
+  padding: 0 14px 0 17px;
+  height: 45px;
+  cursor: grab;
+  font-weight: 640;
+  gap: 8px;
+}
+#wireStudio article .title svg {
+  color: var(--h);
+}
+#wireStudio article .title small,
+#wireStudio .meta {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 400;
+}
+#wireStudio .title .ic {
+  width: 26px;
+  height: 26px;
+  color: var(--muted);
+}
+#wireStudio article .title .ic svg {
+  color: inherit;
+}
+#wireStudio .tip {
+  padding: 3px 7px;
+  border-radius: 5px;
+  font-size: 11px;
+  color: var(--muted);
+  background: var(--panel);
+  font-weight: 500;
+}
+#wireStudio .photos {
+  display: flex;
+  gap: 6px;
+  margin: 0 14px;
+  min-width: 0;
+}
+#wireStudio .photos button {
+  padding: 0;
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  height: 101px;
+  background: var(--panel);
+  border-radius: 8px;
+}
+#wireStudio .photos img,
+#wireStudio .thumbs img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+#wireStudio .photos img[data-id='face1'] {
+  transform-origin: 44% 48%;
+  transform: scale(2.35);
+}
+#wireStudio .photos img[data-id='face2'] {
+  object-position: 68% 31%;
+  transform-origin: 68% 29%;
+  transform: scale(2.2);
+}
+#wireStudio .photos img[data-fit='wear'] {
+  object-fit: contain;
+  background: var(--bg-dark-panel);
+}
+#wireStudio .photos button.off img {
+  opacity: 0.3;
+  filter: grayscale(0.8);
+}
+#wireStudio .photos button i {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  border-radius: 50%;
+  background: var(--h);
+  color: var(--ink-inv);
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid white;
+  font-size: 11px;
+  font-style: normal;
+}
+#wireStudio .photos button.off i {
+  background: var(--bg-dark-panel);
+}
+#wireStudio .photos button:hover {
+  outline: 2px solid var(--h);
+}
+#wireStudio .photos .empty {
+  height: 101px;
+  width: 100%;
+  color: var(--muted);
+  border: 1px dashed var(--edge);
+}
+#wireStudio footer {
+  bottom: 18px;
+  left: 22px;
+  max-width: 64vw;
+  padding: 10px 14px;
+  gap: 12px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+#wireStudio footer b {
+  color: var(--ink);
+  font-weight: 600;
+}
+#wireStudio #scale {
+  display: flex;
+  right: 22px;
+  bottom: 18px;
+  align-items: center;
+}
+#wireStudio #scale button {
+  height: 30px;
+}
+#wireStudio #pct {
+  font:
+    12px ui-monospace,
+    monospace;
+  width: 56px;
+}
+#wireStudio .under {
+  display: flex;
+  align-items: center;
+  margin: 9px 12px;
+  height: 30px;
+  gap: 4px;
+}
+#wireStudio .under button,
+#wireStudio .under select {
+  height: 27px;
+  font-size: 12px;
+  padding: 0 7px;
+}
+#wireStudio .under select {
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  max-width: 144px;
+}
+#wireStudio .under .meta {
+  padding-left: 4px;
+}
+#wireStudio .socket {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  padding: 0;
+  position: absolute;
+  transform: translateY(-50%);
+  z-index: 2;
+  cursor: crosshair;
+}
+#wireStudio .socket:hover {
+  background: transparent;
+}
+#wireStudio .socket::before {
+  content: '';
+  width: 13px;
+  height: 13px;
+  border: 3px solid var(--paper);
+  border-radius: 50%;
+  background: var(--h);
+  box-shadow: 0 0 0 1.2px var(--h);
+  transition: transform 0.12s;
+}
+#wireStudio .socket:hover::before,
+#wireStudio .socket.ready::before {
+  transform: scale(1.5);
+  box-shadow:
+    0 0 0 1px var(--h),
+    0 0 0 6px color-mix(in srgb, var(--h) 18%, transparent);
+}
+#wireStudio .socket.blank::before {
+  background: var(--paper);
+}
+#wireStudio .out {
+  right: -16px;
+}
+#wireStudio .in {
+  left: -16px;
+}
+#wireStudio .hit {
+  pointer-events: stroke;
+  cursor: pointer;
+  stroke: transparent;
+  stroke-width: 18;
+  fill: none;
+}
+#wireStudio .curve {
+  stroke-width: 2.6;
+  fill: none;
+  stroke-linecap: round;
+  opacity: 0.86;
+}
+#wireStudio .wire:hover .curve {
+  stroke-width: 4;
+  opacity: 1;
+}
+#wireStudio .cut {
+  pointer-events: all;
+  cursor: pointer;
+  opacity: 0;
+}
+#wireStudio .wire:hover .cut {
+  opacity: 1;
+}
+#wireStudio .wire:hover .cut circle {
+  fill: var(--paper);
+  stroke: var(--edge);
+}
+#wireStudio .cut path {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+#wireStudio article.mix {
+  width: 292px;
+}
+#wireStudio .mix .title,
+#wireStudio .result .title {
+  height: 52px;
+  border-bottom: 1px solid var(--edge);
+  font-size: 15px;
+}
+#wireStudio .mix .title {
+  color: var(--accent);
+}
+#wireStudio .mix .ports {
+  padding: 10px 0;
+}
+#wireStudio .port {
+  height: 49px;
+  padding: 0 18px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#wireStudio .port .tag {
+  color: inherit;
+}
+#wireStudio .port b {
+  font-size: 13px;
+  font-weight: 550;
+}
+#wireStudio .port .meta {
+  max-width: 156px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+#wireStudio .port .tag {
+  width: 25px;
+  height: 25px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--h) 11%, transparent);
+  color: var(--h);
+}
+#wireStudio .port .pick {
+  font-size: 12px;
+  height: 27px;
+  color: var(--muted);
+  padding: 0 6px;
+}
+#wireStudio .port .pick:hover {
+  color: var(--accent);
+}
+#wireStudio .modes {
+  background: var(--panel);
+  padding: 3px;
+  display: flex;
+  gap: 3px;
+  border-radius: 9px;
+  margin: 0 16px;
+}
+#wireStudio .modes button {
+  font-size: 12.5px;
+  height: 30px;
+  flex: 1;
+  padding: 0 6px;
+  color: var(--muted);
+}
+#wireStudio .modes button.on {
+  background: var(--paper);
+  box-shadow: 0 1px 4px var(--edge);
+  color: var(--accent);
+  font-weight: 650;
+}
+#wireStudio .calc {
+  margin: 12px 17px;
+  color: var(--ink);
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#wireStudio .calc b {
+  font-size: 17px;
+  color: var(--accent);
+}
+#wireStudio .prompt {
+  margin: 0 16px;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--edge);
+}
+#wireStudio textarea {
+  display: block;
+  resize: none;
+  border: 0;
+  background: none;
+  margin: 0;
+  height: 56px;
+  width: 100%;
+  color: var(--ink);
+  font-size: 13px;
+  font-family: inherit;
+  line-height: 1.65;
+}
+#wireStudio .commands {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 9px 16px 16px;
+}
+#wireStudio .commands .primary {
+  padding: 0 20px;
+}
+#wireStudio .result {
+  width: 340px;
+}
+#wireStudio .frame {
+  margin: 13px 14px 10px;
+  position: relative;
+  height: 392px;
+  border-radius: 9px;
+  overflow: hidden;
+  background: var(--panel);
+  display: grid;
+  place-items: center;
+  cursor: zoom-in;
+}
+#wireStudio .frame > img {
+  height: 100%;
+  width: 100%;
+  object-fit: cover;
+  object-position: center 34%;
+  position: absolute;
+}
+#wireStudio .frame .mark {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  color: var(--ink-inv);
+  background: color-mix(in srgb, var(--bg-dark-panel) 75%, transparent);
+  padding: 4px 9px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+#wireStudio .thumbs {
+  margin: 0 14px;
+  display: flex;
+  gap: 6px;
+  padding: 3px;
+  overflow-x: auto;
+}
+#wireStudio .thumbs button {
+  height: 58px;
+  position: relative;
+  overflow: hidden;
+  min-width: 42px;
+  flex: 1;
+  padding: 0;
+  background: var(--panel);
+  font-size: 12px;
+}
+#wireStudio .thumbs .on {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+#wireStudio .result .under {
+  margin: 8px 14px 12px;
+}
+#wireStudio .muted {
+  color: var(--muted);
+}
+#wireStudio .empty-msg {
+  text-align: center;
+  color: var(--muted);
+  padding: 20px;
+  position: relative;
+}
+#wireStudio .empty-msg svg {
+  margin: auto auto 10px;
+}
+#wireStudio #menu {
+  padding: 6px;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  position: fixed;
+  box-shadow: var(--shadow);
+  width: 190px;
+  z-index: 10;
+}
+#wireStudio #menu button {
+  justify-content: flex-start;
+  width: 100%;
+  height: 38px;
+  font-size: 13px;
+}
+#wireStudio #menu svg {
+  color: var(--h);
+}
+#wireStudio #menu label {
+  display: block;
+  padding: 6px 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+#wireStudio #note {
+  position: fixed;
+  left: 50%;
+  bottom: 74px;
+  opacity: 0;
+  transform: translateX(-50%);
+  padding: 10px 16px;
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 10px;
+  z-index: 15;
+  pointer-events: none;
+  transition: 0.2s;
+}
+#wireStudio #note.on {
+  opacity: 1;
+}
+#wireStudio dialog {
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 18px;
+  width: min(800px, 92vw);
+  max-height: 86vh;
+  box-shadow: var(--shadow);
+}
+#wireStudio dialog::backdrop {
+  background: color-mix(in srgb, var(--bg-dark-panel) 50%, transparent);
+  backdrop-filter: blur(4px);
+}
+#wireStudio dialog .title {
+  margin-bottom: 16px;
+  cursor: default;
+}
+#wireStudio dialog .list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+  gap: 12px;
+}
+#wireStudio .list button {
+  display: grid;
+  height: auto;
+  gap: 6px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+  padding: 6px;
+  font-size: 12px;
+  border: 1px solid transparent;
+}
+#wireStudio .list button.on {
+  border-color: var(--accent);
+  background: var(--tint);
+}
+#wireStudio .list img {
+  width: 100%;
+  height: 138px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+#wireStudio .list button.on span::before {
+  content: '✓ ';
+  color: var(--accent);
+}
+#wireStudio #full {
+  max-height: 69vh;
+  max-width: 100%;
+  margin: auto;
+  display: block;
+}
+#wireStudio .frame {
+  padding: 0;
+  width: calc(100% - 28px);
+  white-space: normal;
+}
+#wireStudio .frame:disabled {
+  opacity: 1;
+}
+#wireStudio .frame .mark {
+  max-width: 90%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#wireStudio .photos {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  padding: 2px;
+  margin: 0 12px;
+}
+#wireStudio .photos button {
+  min-width: 56px;
+}
+#wireStudio .photos button[draggable] {
+  cursor: grab;
+}
+#wireStudio .photos button:active {
+  cursor: grabbing;
+}
+#wireStudio .photos img[data-fit='pose'] {
+  object-fit: contain;
+}
+#wireStudio .thumbs {
+  overflow-y: hidden;
+  scrollbar-width: none;
+  min-height: 64px;
+}
+#wireStudio .under small {
+  font-size: 11px;
+}
+#wireStudio dialog .row {
+  position: sticky;
+  bottom: 0;
+  background: var(--paper);
+  padding: 10px 0;
+}
+#wireStudio dialog .title {
+  position: sticky;
+  top: 0;
+  background: var(--paper);
+  padding: 4px 0;
+}
+#wireStudio dialog .list button {
+  grid-template-columns: minmax(0, 1fr);
+}
+#wireStudio dialog .list img {
+  width: 100%;
+}
+#wireStudio dialog .list span {
+  overflow-wrap: anywhere;
+}
+#wireStudio dialog .list button.on span::before {
+  content: '';
+}
+#wireStudio #state {
+  margin-right: 10px;
+}
+#wireStudio #cards article.selected {
+  z-index: 1;
+}
+#wireStudio #menu {
+  max-height: 80vh;
+  overflow: auto;
+}
+#wireStudio #tip {
+  padding: 3px 6px;
+}
+#wireStudio .primary {
+  font-size: 13px;
+}
+#wireStudio .prompt textarea {
+  user-select: text;
+}
+#wireStudio #plane .wire .cut circle {
+  fill: var(--paper);
+}
+
+#wireStudio .port button.meta {
+  padding: 0 2px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+#wireStudio .port button.meta:hover {
+  color: var(--accent);
+}
+#wireStudio #canvasName {
+  background: transparent;
+  color: var(--ink-2);
+  border: 1px solid transparent;
+  padding: 4px 8px;
+  font-size: 13px;
+  border-radius: var(--radius-sm);
+  width: 230px;
+}
+#wireStudio #canvasName:hover {
+  border-color: var(--edge);
+}
+#wireStudio #startMix {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+#wireStudio [hidden] {
+  display: none;
+}
+#wireStudio .delta {
+  color: var(--accent);
+  background: var(--tint);
+}
