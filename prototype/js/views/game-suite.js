@@ -15,7 +15,7 @@ window.CS.views = window.CS.views || {};
     stopAnim();
     var st = window.CS.state;
     var gm = st.game;
-    var all = gm.assets.filter(window.CS.matchProject);
+    var all = gm.assets;
     var list = all.filter(function (a) {
       if (gm.worksFilter !== 'all' && a.kind !== gm.worksFilter) return false;
       if (gm.worksCat !== 'all') {
@@ -128,7 +128,7 @@ window.CS.views = window.CS.views || {};
             var cat = kind === '3d' ? '3D 道具' : kind === 'vfx' ? 'VFX 特效' : '2D 像素';
             var id = 'gm-' + Date.now();
             gm.assets.unshift({
-              id: id, kind: kind, category: cat, features: [cat, eng], title: name, projectId: st.projectFilter === 'all' ? 'drafts' : st.projectFilter,
+              id: id, kind: kind, category: cat, features: [cat, eng], title: name,
               cover: kind === 'vfx' ? window.CS.IMG.rain : window.CS.IMG.pose, engine: eng, polyCount: kind === '3d' ? 18500 : 0, maxPoly: 35000,
               rigged: kind === '3d', pbr: kind === '3d' ? '2K PBR' : 'Alpha PNG', viewMode: kind === '3d' ? 'pbr' : kind,
               yaw: 15, status: '草稿', updatedAt: '刚刚', vfxGrid: '4×4 (16 帧 · 24fps)', pixelSize: '64×64px · 8 Frames',

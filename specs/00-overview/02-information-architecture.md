@@ -4,17 +4,23 @@
 
 ### 图像创作入口对照
 
+静态原型取消跨业务项目切换。作品、图片和生成记录统一显示。浏览器已有记录按画布和作品标识恢复，保留版本、收藏和排镜关系。下文双模架构属于正式产品规划。
+
 | 原型页面 | 查询参数 | 用途 |
 | --- | --- | --- |
-| 图像生成台 | `?route=img-studio&work=wire` | 默认进入连线画布。`work=generate` 打开快捷创作 |
+| 创作台 | `?route=img-studio&work=recent` | 默认显示我的作品。右上角新建组图、风格画布、连线画布或单图。切到 `work=records` 查看按画面归并的历史版本 |
+| 连线画布 | `?route=img-studio&work=wire` | 从空白画布搭建或继续上次创作。`work=generate` 打开快捷创作 |
 | 组图编排 | `?route=img-studio&work=series` | 连线画布内的组图模式，支持多角色绑定、跨案例风格、续作与审片 |
 | 成品画板 | `?route=img-studio&work=board` | 查看当前镜头及版本。独立窗口由画板或矩阵打开 |
 | 组图审片 | `?route=img-studio&work=review` | 从画板点「矩阵审片」可带入当前镜头。快捷创作的审片支持单张、并排和全组 |
-| 专业制作 | `?route=img-studio` 加 `&work=character`、`pose`、`wardrobe` 或 `style` | 角色制作、白模制作、服装制作、风格实验 |
-| 统一素材库 | `?route=img-library` | 素材、生成记录、作品。角色档案与参考图库沿用 `img-chars`、`img-refs` |
-| 作品与套图、案例与提示词 | `?route=img-works`、`?route=img-cases` | 前者管理保存的作品，后者管理创作参考及原词 |
+| 角色卡 | `?route=img-chars` | 独立列表、新建、导入与 32 格编辑。旧链接 `?route=img-studio&work=character` 打开当前角色。 |
+| 白模 | `?route=img-poses` | 导入白模、骨架或深度图，新建和调整姿势，保存多机位。旧链接 `work=pose` 可用 |
+| 服装 | `?route=img-wardrobes` | 同款多图导入、原帖取材、制作与复用。旧链接 `work=wardrobe` 可用 |
+| 风格实验 | `?route=img-studio&work=style` | 风格配方 |
+| 图库 | `?route=img-library` | 来源、题材、风格和用途筛选。加 `&view=styles` 按风格聚合。角色档案由角色卡管理 |
+| 选片与定稿、图文管理 | `?route=img-works`、`?route=img-cases` | 分别归入创作台和图库，旧链接保留。图像侧栏为创作台、角色卡、白模、服装、图库 |
 
-画板、审片和独立查看器共享图片。独立查看器只读，不单独建立项目、批次或版本。
+编辑页通过顶栏面包屑返回所属列表。服装由侧栏进入，风格工具随图库分类显示。画板、审片和独立查看器共享图片。独立查看器只读，不单独建立项目、批次或版本。
 
 ---
 

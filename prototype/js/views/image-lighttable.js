@@ -53,7 +53,7 @@
   }
   function ensure() {
     const b = W.create();
-    if (CS.series?.focus || b.graph || b.last || A.space() !== 'drafts') return;
+    if (CS.series?.focus || b.graph || b.last) return;
     const nodes = ['person', 'wear', 'pose', 'mix', 'result'].map((type, i) => ({
       id: 'n' + ++b.serial,
       type,
@@ -89,6 +89,7 @@
     b.runs[m.id] = {
       id: A.id(),
       branch: m.id,
+      canvasId: b.canvasId,
       draft: {
         title: b.title,
         wire: structuredClone(b.graph),
@@ -271,13 +272,15 @@
           const output = await A.produce(next);
           draft.title = name + ' · ' + title(o);
           shell.closeDialog();
-          W.reopen({ projectId: A.space(), draft, shots: [output] }, 0);
+          W.reopen({ draft, shots: [output] }, 0);
         };
       },
     });
   }
   function continuation(o, run, parent, callback) {
-    const actions = run.draft.series ? { series:'同风格续作', ref:'用作参考', pin:'放到画布' } : { wear: '更换服装', pose: '更换姿势', ...treatments, ref: '用作参考', fix: '局部修订' };
+    const actions = run.draft.series
+      ? { series: '同风格续作', ref: '用作参考', pin: '放到画布' }
+      : { wear: '更换服装', pose: '更换姿势', ...treatments, ref: '用作参考', fix: '局部修订' };
     shell.openDialog({
       title: '继续创作 · ' + title(o) + ' · v' + (parent + 1),
       body: `<div class="lt-choices">${Object.entries(actions)
@@ -397,13 +400,15 @@
  <aside><div class="lt-section"><div class="lt-row"><span>第 ${pad(o.recipe.order)} 镜</span><em data-verdict="${verdict(o)}">${verdict(o)}</em></div><h2>${esc(recipe(o).name)}</h2>
  <div class="lt-actions">${button('pass', '通过', verdict(o) === '通过' ? 'lt-active' : 'lt-outline')}${button('revise', '重做', verdict(o) === '重做' ? 'lt-active' : 'lt-outline')}${button('review', icons.grid + '矩阵审片', 'lt-outline')}</div></div>
  <div class="lt-section"><div class="lt-row"><strong>版本记录　${valid(o).length}</strong>${button('diff', '对比前版', '', valid(o).length < 2)}</div><div class="lt-versions">${versions(o)}</div></div>
- <div class="lt-section"><div class="lt-row"><strong>本镜参考</strong>${button('recipe', '完整配方')}</div><div class="lt-refs">${recipe(
+ <div class="lt-section"><div class="img-parts"></div><div class="lt-row"><strong>本镜参考</strong>${button('recipe', '完整配方')}</div><div class="lt-refs">${recipe(
    o,
  )
    .refs.map((ref) => `<img src="${esc(ref.img)}" title="${esc(ref.name + ' · ' + ref.rule)}" alt="">`)
    .join('')}</div></div>
  <div class="lt-section lt-bottom"><div class="lt-actions">${button('download', CS.ICONS.download + '下载')}${button('ref', '用作参考')}${button('free', '自由摆放')}</div>${button('more', icons.arrow + '继续创作', 'lt-primary')}</div></aside></div>`;
+    CS.imageLinks.mount(root, CS.imageLinks.read(recipe(o)));
     state.selection = {
+      bindings: CS.imageLinks.read(recipe(o)),
       studio: 'image',
       spaceId: A.space(),
       nodeId: `img:${batch.id}:output-${o.id}`,

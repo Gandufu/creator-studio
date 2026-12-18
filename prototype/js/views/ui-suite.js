@@ -5,11 +5,11 @@ window.CS.views = window.CS.views || {};
   var esc = function (s) { return window.CS.esc(s); };
   var toast = function (m) { window.CS.shell.toast(m); };
 
-  // ── 1. UI 创作与项目 (ui-works — OpenDesign Home + 快捷示例 + 形态特征树) ──
+  // ── 1. UI 作品 (ui-works — OpenDesign Home + 快捷示例 + 形态特征树) ──
   window.CS.views['ui-works'] = function (stage) {
     var st = window.CS.state;
     var ui = st.ui;
-    var all = ui.projects.filter(window.CS.matchProject);
+    var all = ui.projects;
     var projects = all.filter(function (p) {
       if (ui.worksCat !== 'all' && p.kind !== ui.worksCat) return false;
       if (ui.worksTag !== 'all' && (p.features || []).indexOf(ui.worksTag) < 0) return false;
@@ -60,7 +60,7 @@ window.CS.views = window.CS.views || {};
         '</div>' +
 
         '<div class="page-head" style="margin-bottom:14px;">' +
-          '<h2 style="font-size:16px;font-weight:700;">我的 UI 项目</h2>' +
+          '<h2 style="font-size:16px;font-weight:700;">我的 UI 作品</h2>' +
           '<div class="head-actions">' +
             '<button class="btn btn-secondary btn-sm" id="uiToggleTree">' + (ui.worksTreeOpen ? '收起分类树' : '展开分类树') + '</button>' +
             '<button class="btn btn-secondary btn-sm" id="uiGoSystems">浏览风格包 (' + ui.systems.length + ')</button>' +
@@ -73,7 +73,7 @@ window.CS.views = window.CS.views || {};
             visible: ui.worksTreeOpen,
             groups: [{
               title: '页面形态分类',
-              nodes: [{ id: 'all', label: '全部项目', count: all.length, active: ui.worksCat === 'all' }].concat(
+              nodes: [{ id: 'all', label: '全部作品', count: all.length, active: ui.worksCat === 'all' }].concat(
                 kinds.map(function (k) { return { id: k, label: k, count: all.filter(function (p) { return p.kind === k; }).length, active: ui.worksCat === k }; })
               )
             }],
@@ -146,7 +146,7 @@ window.CS.views = window.CS.views || {};
       var hasPricing = text.indexOf('定价') >= 0;
       var id = 'uip-' + Date.now();
       ui.projects.unshift({
-        id: id, title: text.slice(0, 22), projectId: st.projectFilter === 'all' ? 'drafts' : st.projectFilter,
+        id: id, title: text.slice(0, 22),
         systemId: sys.id, kind: ui.composerKind, features: [sys.name.split(' ')[0], hasPricing ? '含定价区' : '响应式双端'],
         updatedAt: '刚刚', previewMode: 'preview', device: 'desktop', showPricing: hasPricing, darkPreview: sys.id === 'ds-linear',
         headline: text.slice(0, 28), subline: '基于 ' + sys.name + ' 风格规范实时构建，严格引用 Design Tokens。',
@@ -372,7 +372,7 @@ window.CS.views = window.CS.views || {};
       '<div class="editor-shell">' +
         '<header class="editor-bar">' +
           '<div class="editor-bar-left">' +
-            '<button class="btn btn-ghost btn-sm" id="ueBack">' + ic.back + '<span>UI 项目</span></button>' +
+            '<button class="btn btn-ghost btn-sm" id="ueBack">' + ic.back + '<span>UI 作品</span></button>' +
             '<span class="muted">/</span>' +
             '<strong style="font-size:14px;">' + esc(proj.title) + '</strong>' +
             '<span class="muted" style="font-size:12px;">' + esc(sys.name) + '</span>' +

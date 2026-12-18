@@ -115,13 +115,15 @@ window.CS.views = window.CS.views || {};
   window.CS.views['img-works'] = function (stage) {
     var st = window.CS.state;
     var im = st.image;
-    var all = im.works.filter(window.CS.matchProject);
+    const albums=im.albums??=[];
+    const activeAlbum=albums.find(x=>x.id===im.activeAlbum);
+    var all = im.works.filter(w=>!activeAlbum||activeAlbum.members.includes(w.id));
     var q = (im.worksQuery || '').trim().toLowerCase();
 
     var filtered = all.filter(function (w) {
       if (im.worksTab === 'set' && w.kind !== 'set') return false;
       if (im.worksTab === 'single' && w.kind !== 'single') return false;
-      if (im.worksTab === 'final' && w.status !== '定稿') return false;
+      if (im.worksTab === 'final' && w.status !== '定稿' && !w.releases?.length) return false;
       if (im.worksTab === 'draft' && w.status !== '草稿') return false;
       if (im.worksCat !== 'all' && !(w.category === im.worksCat || (w.category || '').indexOf(im.worksCat + '/') === 0)) return false;
       if (im.worksModel !== 'all' && (w.model || '').indexOf(im.worksModel) < 0) return false;
@@ -140,25 +142,25 @@ window.CS.views = window.CS.views || {};
     if (im.worksModel !== 'all') activeChips.push({ key: 'model', label: '模型：' + im.worksModel });
     if (im.worksTag !== 'all') activeChips.push({ key: 'tag', label: '特征：#' + im.worksTag });
 
-    var pageSize = 15;
+    const picksPage=window.CS.hub.viewState('picks');
+    var pageSize = picksPage.size;
     im.worksPage=Math.min(im.worksPage,Math.max(1, Math.ceil(filtered.length/pageSize)));
     var pageItems = filtered.slice((im.worksPage - 1) * pageSize, im.worksPage * pageSize);
 
     stage.className = 'stage image-library';
     stage.innerHTML =
-      '<div class="page-wide">' +
+      '<div class="page-wide hub-picks">' + window.CS.hub.heading('picks') +
         '<div class="tab-bar">' +
           '<div class="tabs">' +
             tabBtn('all', '全部', all.length, im.worksTab) +
-            tabBtn('set', '成组套图', all.filter(function (x) { return x.kind === 'set'; }).length, im.worksTab) +
+            tabBtn('set', '组图', all.filter(function (x) { return x.kind === 'set'; }).length, im.worksTab) +
             tabBtn('single', '单图', all.filter(function (x) { return x.kind === 'single'; }).length, im.worksTab) +
-            tabBtn('final', '定稿', all.filter(function (x) { return x.status === '定稿'; }).length, im.worksTab) +
+            tabBtn('final', '定稿', all.filter(function (x) { return x.status === '定稿' || x.releases?.length; }).length, im.worksTab) +
             tabBtn('draft', '草稿', all.filter(function (x) { return x.status === '草稿'; }).length, im.worksTab) +
           '</div>' +
           '<div class="head-actions" style="padding-bottom:8px;">' +
             '<button class="btn btn-secondary btn-sm" id="iwToggleTree">' + (im.worksTreeOpen ? '收起分类树' : '展开分类树') + '</button>' +
             '<button class="btn btn-secondary btn-sm" id="iwUploadBtn">导入本地图</button>' +
-            '<button class="btn btn-primary btn-sm" id="iwNewBtn">+ 打开合成台</button>' +
           '</div>' +
         '</div>' +
 
@@ -182,6 +184,7 @@ window.CS.views = window.CS.views || {};
           '<div class="facet-main">' +
             '<div class="filter-bar">' +
               '<div class="filter-left">' +
+                '<select class="select" id="iwAlbums" aria-label="收藏集"><option value="">全部收藏集</option>'+albums.map(x=>'<option value="'+x.id+'" '+(activeAlbum===x?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select>'+
                 '<input class="input search-input" id="iwSearch" value="' + esc(im.worksQuery) + '" placeholder="搜索作品标题、分类、特征或模型">' +
               '</div>' +
               '<div class="filter-right">' +
@@ -200,10 +203,10 @@ window.CS.views = window.CS.views || {};
                     '<div class="media-thumb">' +
                       '<img src="' + w.cover + '" alt="' + esc(w.title) + '">' +
                       '<button class="card-check' + (checked ? ' checked' : '') + '" data-check="' + w.id + '" aria-label="勾选">' + (checked ? '✓' : '') + '</button>' +
-                      (w.kind === 'set' ? '<span class="thumb-corner">' + w.count + ' 张套图</span>' : '') +
+                      (w.kind === 'set' ? '<span class="thumb-corner">' + w.count + ' 张</span>' : '') +
                       '<div class="thumb-hover">' +
                         '<button class="thumb-action" data-dl-work="' + w.id + '">下载</button>' +
-                        '<button class="thumb-action primary" data-reuse-work="' + w.id + '">'+(w.shots?'复用配方':'带入合成台')+'</button>' +
+                        '<button class="thumb-action primary" data-reuse-work="' + w.id + '">'+(w.shots?'复用配方':'从图创作')+'</button>' +
                       '</div>' +
                     '</div>' +
                     '<div class="media-meta">' +
@@ -211,7 +214,7 @@ window.CS.views = window.CS.views || {};
                         '<div class="media-title">' + esc(w.title) + '</div>' +
                         '<span class="status-chip' + (w.status === '草稿' ? ' draft' : '') + '">• ' + esc(w.status) + '</span>' +
                       '</div>' +
-                      '<div class="media-sub"><span>' + esc(catShort) + ' · ' + esc(w.model) + '</span><span>' + esc(w.updatedAt) + '</span></div>' +
+                      '<div class="media-sub"><span>' + esc(catShort) + ' · ' + (w.releases?.length?'定稿 V'+w.releases.length:esc(w.model)) + '</span><span>' + esc(w.updatedAt) + '</span></div>' +
                       '<div class="media-tags">' +
                         (w.features || []).slice(0, 3).map(function (f) { return '<span class="mtag">' + esc(f) + '</span>'; }).join('') +
                       '</div>' +
@@ -221,17 +224,19 @@ window.CS.views = window.CS.views || {};
               '</div>'
             ) : '<div class="empty-box"><div>当前分类或特征下暂无作品</div><button class="btn btn-secondary" id="iwEmptyReset">清空筛选</button></div>') +
 
-            window.CS.shell.renderPager({ total: filtered.length, page: im.worksPage, pageSize: pageSize }) +
+            '<div id="pickedPage"></div>' +
           '</div>' +
         '</div>' +
       '</div>';
 
+    window.CS.hub.bindHeading(stage.querySelector('.hub-picks'));
     stage.querySelectorAll('[data-tab]').forEach(function (b) {
       b.addEventListener('click', function () { im.worksTab = b.getAttribute('data-tab'); im.worksPage = 1; window.CS.render(); });
     });
+    stage.querySelector('#iwAlbums').onchange=e=>{im.activeAlbum=e.target.value;im.worksPage=1;st.selectedIds=[];window.CS.render();};
     stage.querySelector('#iwToggleTree').addEventListener('click', function () { im.worksTreeOpen = !im.worksTreeOpen; window.CS.render(); });
     bindSearch(stage,'#iwSearch','worksQuery','worksPage');
-    stage.querySelector('#iwNewBtn').addEventListener('click', function () { window.CS.navigate('img-studio'); });
+
     stage.querySelector('#iwUploadBtn').addEventListener('click', function () {
       window.CS.shell.openDialog({
         title: '导入本地成图',
@@ -253,13 +258,13 @@ window.CS.views = window.CS.views || {};
             var tags = body.querySelector('#upWorkTags').value.split(/[,，]/).map(function (x) { return x.trim(); }).filter(Boolean);
             im.works.unshift({
               id: 'iw-' + window.CS.imageTools.id(), title: title, kind: 'single', count: 1, category: cat, ratio: '3:4',
-              features: tags, projectId: st.projectFilter === 'all' ? 'drafts' : st.projectFilter,
+              features: tags,
               cover: img, images: [img], model: '本地上传', status: '定稿', updatedAt: '刚刚',
               recipe: { char: '未指定', costume: '未指定', poses: ['原图'] }
             });
             window.CS.shell.closeDialog();
             window.CS.render();
-            window.CS.imageTools.persist();toast('已入库并归入「' + cat + '」');
+            window.CS.imageTools.persist();toast('已保存到「' + cat + '」');
           });
         }
       });
@@ -292,7 +297,7 @@ window.CS.views = window.CS.views || {};
       });
     });
     stage.querySelectorAll('[data-clear-all-filters],#iwEmptyReset').forEach(clearAll=>clearAll.addEventListener('click', function () {
-      im.worksCat = 'all'; im.worksModel = 'all'; im.worksTag = 'all'; im.worksQuery = ''; im.worksTab='all';
+      im.worksCat = 'all'; im.worksModel = 'all'; im.worksTag = 'all'; im.worksQuery = ''; im.worksTab='all';im.activeAlbum='';
       window.CS.render();
     }));
 
@@ -318,20 +323,22 @@ window.CS.views = window.CS.views || {};
     stage.querySelectorAll('[data-open-work]').forEach(function (card) {
       card.addEventListener('click', function () {
         var w = im.works.find(function (x) { return x.id === card.getAttribute('data-open-work'); });
-        if (w) openWorkModal(w);
+        if (w) window.CS.hub.detail(w);
       });
     });
-    stage.querySelectorAll('[data-pg]').forEach(function (b) {
-      b.addEventListener('click', function () { im.worksPage = Number(b.getAttribute('data-pg')); window.CS.render(); });
+    picksPage.page=im.worksPage-1;
+    window.CS.hub.paginate(stage.querySelector('#pickedPage'),filtered,picksPage,()=>{
+      im.worksPage=picksPage.page+1;
+      window.CS.render();
     });
   };
 
 
   function openWorkModal(w) {
-    let i=0;
+    let i=window.CS.hub.coverIndex(w);
     const {imageTools:tools,shell}=window.CS;
     shell.openDialog({title:w.title,wide:true,body:`<div class="is-detail"><div><img id="workImage" alt=""><div class="is-minis">${w.images.map((img,n)=>`<button data-wimg="${n}"><img src="${esc(img)}" alt="第 ${n+1} 张"></button>`).join('')}</div></div>
-      <div class="is-form"><div class="is-row"><b>${esc(window.CS.projectName(w.projectId))}</b> · ${esc(w.status)}</div>
+      <div class="is-form"><div class="is-row">${esc(w.status)}</div>
         <small>${esc(w.model)} · ${esc(w.ratio)} · ${w.count} 张</small>
         <div id="workRecipe"></div>
         <label class="is-field">分类<input class="input" id="wmCat" value="${esc(w.category)}"></label>
@@ -386,66 +393,6 @@ window.CS.views = window.CS.views || {};
     return items.slice((im[pageKey]-1)*18,im[pageKey]*18);
   }
 
-
-  window.CS.views['img-chars']=function(stage) {
-    const {state,shell,imageTools:tools,render,navigate}=window.CS, im=state.image;
-    const person=im.characters.find(c=>c.id===im.activeCharId)||im.characters[0];
-    const groups=['全身','脸部','神态','细节','发型'];
-    const names=['fullBody','face','expressions','details','hair'].flatMap((k,i)=>person.groups[k].map(v=>groups[i]+' · '+v));
-    if(!person.slices){
-      const files=person.id==='char-linwan'?
-        {0:'face0',1:'face1',2:'face2',3:'face3',5:'ref0',6:'ref2',7:'ref1',10:'ref3',11:'face4',12:'face5',13:'face6',14:'face7',15:'face8',16:'face9',17:'face10',18:'face11',27:'face12',28:'face13',29:'face14',30:'face15',4:'detail0',8:'detail1',9:'detail2',31:'detail3',19:'detail4',20:'detail5',21:'detail6',22:'detail7',23:'detail8',24:'detail9',25:'detail10',26:'detail11'}:{};
-      person.slices={5:person.avatar};
-      for(const [key,file] of Object.entries(files))person.slices[key]='assets/atelier/'+file+'.jpg';
-    }
-    const group=person.filter||'已有';
-    const rows=names.map((label,index)=>({label,index,src:person.slices[index]})).filter(r=>group==='已有'?r.src:group==='待补'?!r.src:r.label.startsWith(group));
-    stage.className='stage image-library';
-    stage.innerHTML=`<div class="page-wide">
-      <div class="page-head"><h1 class="page-title">角色库</h1><div class="head-actions"><button class="btn btn-secondary" id="charNewBtn">制作角色卡</button><button class="btn btn-primary" id="charUseBtn">带入合成台</button></div></div>
-      <div class="is-cast">
-      <div class="master-list">${im.characters.map(c=>`<button class="master-item ${c===person?'active':''}" data-char-id="${c.id}"><span class="master-ico"><img src="${c.avatar}" alt=""></span><span class="master-meta"><span class="master-name">${esc(c.name)}</span><span class="master-sub">${esc(c.subtitle)}</span></span></button>`).join('')}</div>
-      <div><div class="is-row"><h2>${esc(person.name)}</h2><small>${Object.keys(person.slices).length} / 32</small></div>
-      <div class="is-groups">${['已有',...groups,'待补'].map(k=>`<button data-group="${k}" class="pill ${k===group?'active':''}">${k}</button>`).join('')}</div>
-      <div class="is-portraits">${rows.map(r=>`<button data-slice="${r.index}">${r.src?`<img src="${r.src}" alt="">`:'<span>＋</span>'}${esc(r.label)}${r.src&&person.anchors?(person.anchors.includes(r.src)?' · 原片':' · 推演'):''}</button>`).join('')||'暂无切片'}</div></div>
-      <aside><img class="is-cover" src="${person.avatar}" alt="">${person.anchors?`<div class="snow-anchors"><a href="${person.sourceUrl}" target="_blank" rel="noreferrer">X 原帖 · 双图基准 ↗</a><div>${person.anchors.map(src=>`<img src="${src}" alt="">`).join('')}</div></div>`:''}<div class="is-row"><h3>身份特征</h3><span class="is-space"></span><button class="btn btn-ghost btn-xs" id="addTraitBtn">编辑</button></div>
-      <p>${person.fixedTraits.map(t=>esc(t)).join('<br>')}</p>
-      <div class="is-swatches">${person.palette.map(p=>`<i style="background:${p.hex}" title="${esc(p.label+' '+p.hex)}"></i>`).join('')}</div>
-      <label><input id="stripOutfitChk" type="checkbox" ${person.stripNativeOutfit?'checked':''}> 换装时忽略原穿搭</label></aside>
-      </div></div>`;
-    stage.querySelectorAll('[data-group]').forEach(b=>b.onclick=()=>{person.filter=b.dataset.group;render();});
-    stage.querySelectorAll('[data-char-id]').forEach(b=>b.onclick=()=>{im.activeCharId=b.dataset.charId;render();});
-    stage.querySelector('#stripOutfitChk').onchange=e=>person.stripNativeOutfit=e.target.checked;
-    stage.querySelector('#charUseBtn').onclick=()=>{
-      if(im.studio.charId===person.id){navigate('img-studio');return;}
-      if(tools.setSlot('char',person.id))navigate('img-studio');
-    };
-    const upload='<input type="file" accept="image/png,image/jpeg,image/webp">';
-    const cancel='<button class="btn btn-secondary" data-close-dialog>取消</button>';
-    stage.querySelectorAll('[data-slice]').forEach(b=>b.onclick=()=>{
-      const n=Number(b.dataset.slice),src=person.slices[n];
-      shell.openDialog({title:names[n],body:`<div class="is-form">${src?`<img class="is-full" src="${src}" alt="">`:''}${upload}</div>`,
-        foot:(src?'<button class="btn btn-secondary" id="slUse">用此切片</button>':cancel)+(src?'<button class="btn btn-secondary" id="slCover">设为封面</button>':'')+'<button class="btn btn-primary" id="slReplace">上传切片</button>',
-        onMount(body,foot) {
-          if(src)foot.querySelector('#slUse').onclick=()=>{
-            const identity={id:person.id,name:person.name+' · '+names[n],avatar:src,fixedTraits:[...person.fixedTraits],stripNativeOutfit:person.stripNativeOutfit};
-            if(tools.setSlot('char',person.id,false,{identity})){shell.closeDialog();navigate('img-studio');}
-          };
-          if(person.anchors&&[6,8].includes(n))foot.querySelector('#slReplace').remove();
-          if(src)foot.querySelector('#slCover').onclick=()=>{person.avatar=src;shell.closeDialog();render();};
-          if(foot.querySelector('#slReplace'))foot.querySelector('#slReplace').onclick=async()=>{
-            try{person.slices[n]=await tools.readPhoto(body.querySelector('input').files[0]);}
-            catch{return toast('请选择有效图片');}
-            shell.closeDialog();person.filter='已有';render();
-          };
-        }});
-    });
-    stage.querySelector('#charNewBtn').onclick=()=>CS.imageLab.open('char');
-    stage.querySelector('#addTraitBtn').onclick=()=>shell.openDialog({title:'身份特征',body:`<textarea class="textarea" rows="6">${esc(person.fixedTraits.join('\n'))}</textarea>`,
-      foot:cancel+'<button class="btn btn-primary" id="saveTraits">保存</button>',onMount(b,f){
-        f.querySelector('#saveTraits').onclick=()=>{person.fixedTraits=b.querySelector('textarea').value.split('\n').map(v=>v.trim()).filter(Boolean);shell.closeDialog();render();};
-      }});
-  };
 
   // ── 4. 参考图库 (img-refs — 三库专属左侧垂直特征树 + 真实新增 + 多视角详情) ─
   window.CS.views['img-refs'] = function (stage) {
@@ -707,7 +654,7 @@ window.CS.views = window.CS.views || {};
       '<div class="page-wide">' +
         '<div class="tab-bar">' +
           '<div class="tabs">' +
-            tabBtn('cases', '图文案例', allCases.length, im.casesTab) +
+            tabBtn('cases', '参考图', allCases.length, im.casesTab) +
             tabBtn('prompts', '纯提示词', im.purePrompts.length, im.casesTab) +
           '</div>' +
           '<div class="head-actions" style="padding-bottom:8px;">' +
@@ -906,6 +853,7 @@ window.CS.views = window.CS.views || {};
     });
   };
 
+  window.CS.openReference = openCaseModal;
   function openCaseModal(c) {
     var idx = 0;
     function renderBody(body) {
@@ -958,7 +906,7 @@ window.CS.views = window.CS.views || {};
 
     var toggleLabel = c.status === '已上架' ? '下架' : '公开上架';
     window.CS.shell.openDialog({
-      title: '案例详情',
+      title: '参考图详情',
       wide: true,
       body: '',
       foot:

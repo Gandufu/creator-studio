@@ -5,10 +5,9 @@ window.CS.views['home'] = function (stage) {
   var st = window.CS.state;
   var esc = window.CS.esc;
   var ic = window.CS.ICONS;
-  var matchP = window.CS.matchProject;
 
   var quickEntries = [
-    { id: 'img-studio', icon: 'image', title: '图像合成', sub: '32格角色 + 白模换装与成组套图', action: function () { window.CS.navigate('img-studio'); } },
+    { id: 'img-studio', icon: 'image', title: '图像合成', sub: '32格角色 + 白模换装与成组套图', action: function () { window.CS.navigate('img-studio','recent'); } },
     { id: 'vid-works', icon: 'video', title: '视频创作', sub: '分镜多 Take 择优 + 多轨时间轴', action: function () { window.CS.navigate('vid-works'); } },
     { id: 'ppt-works', icon: 'ppt', title: 'PPT 演示', sub: '真实母版约束 + 原生 PPTX 导出', action: function () { window.CS.navigate('ppt-works'); } },
     { id: 'ui-works', icon: 'ui', title: 'UI 风格', sub: 'Design System 规范包 + 页面生成', action: function () { window.CS.navigate('ui-works'); } },
@@ -17,21 +16,21 @@ window.CS.views['home'] = function (stage) {
 
   // Collect recent works across the 5 domains (read-only launcher; each opens its own domain)
   var recents = [];
-  st.image.works.filter(matchP).slice(0, 3).forEach(function (w) {
+  st.image.works.slice(0, 3).forEach(function (w) {
     recents.push({
       title: w.title, domain: '图像', sub: w.model + ' · ' + w.updatedAt, status: w.status,
       thumb: w.cover, corner: w.kind === 'set' ? w.count + ' 张' : '',
-      open: function () { window.CS.openImageWork(w); }
+      open: function () { window.CS.hub.detail(w); }
     });
   });
-  st.video.films.filter(matchP).slice(0, 2).forEach(function (f) {
+  st.video.films.slice(0, 2).forEach(function (f) {
     recents.push({
       title: f.title, domain: '视频', sub: f.duration + ' · ' + f.updatedAt, status: f.status,
       thumb: f.cover, corner: f.duration,
       open: function () { window.CS.openEditor('video', f.id); }
     });
   });
-  st.ppt.decks.filter(matchP).slice(0, 2).forEach(function (d) {
+  st.ppt.decks.slice(0, 2).forEach(function (d) {
     var m = st.ppt.masters.find(function (x) { return x.id === d.masterId; }) || st.ppt.masters[0];
     recents.push({
       title: d.title, domain: 'PPT', sub: d.slides.length + ' 页 · ' + d.updatedAt, status: d.status,
@@ -44,7 +43,7 @@ window.CS.views['home'] = function (stage) {
       open: function () { window.CS.openEditor('ppt', d.id); }
     });
   });
-  st.ui.projects.filter(matchP).slice(0, 2).forEach(function (p) {
+  st.ui.projects.slice(0, 2).forEach(function (p) {
     var sys = st.ui.systems.find(function (s) { return s.id === p.systemId; }) || st.ui.systems[0];
     recents.push({
       title: p.title, domain: 'UI', sub: sys.name + ' · ' + p.updatedAt, status: '就绪',
@@ -60,7 +59,7 @@ window.CS.views['home'] = function (stage) {
       open: function () { window.CS.openEditor('ui', p.id); }
     });
   });
-  st.game.assets.filter(matchP).slice(0, 2).forEach(function (a) {
+  st.game.assets.slice(0, 2).forEach(function (a) {
     recents.push({
       title: a.title, domain: '游戏', sub: a.engine + ' · ' + a.updatedAt, status: a.status,
       thumb: a.cover, corner: a.kind.toUpperCase(),
@@ -74,8 +73,7 @@ window.CS.views['home'] = function (stage) {
       '<div class="page-head">' +
         '<h1 class="page-title">工作台</h1>' +
         '<div class="head-actions">' +
-          '<button class="btn btn-secondary" id="homeNewProj">+ 新建归档项目</button>' +
-          '<button class="btn btn-primary" id="homeGoStudio">打开图像合成台</button>' +
+          '<button class="btn btn-primary" id="homeGoStudio">打开创作台</button>' +
         '</div>' +
       '</div>' +
 
@@ -117,8 +115,7 @@ window.CS.views['home'] = function (stage) {
       '</div>' +
     '</div>';
 
-  stage.querySelector('#homeNewProj').addEventListener('click', window.CS.shell.openNewProjectModal);
-  stage.querySelector('#homeGoStudio').addEventListener('click', function () { window.CS.navigate('img-studio'); });
+  stage.querySelector('#homeGoStudio').addEventListener('click', function () { window.CS.navigate('img-studio','recent'); });
   stage.querySelectorAll('[data-quick]').forEach(function (el) {
     el.addEventListener('click', function () {
       quickEntries[Number(el.getAttribute('data-quick'))].action();

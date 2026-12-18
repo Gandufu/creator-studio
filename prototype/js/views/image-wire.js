@@ -8,7 +8,7 @@
       bank = W.catalog(board);
     root.id = 'wireStudio';
     root.classList.add('page-canvas');
-    root.innerHTML = `<header><button id="sfToggle" class="outline">${CS.ICONS.folder} 素材库</button><button class="outline" id="add">＋ 添加组件</button><button class="primary" id="sgOpen">组图编排</button><button id="layout">整理画布</button><div class="line"></div><button class="ic" id="undo" title="撤销" aria-label="撤销"></button><button class="ic" id="redo" title="重做" aria-label="重做"></button><div class="line"></div><input id="canvasName" maxlength="48" aria-label="画布名称" value="${esc(board.title)}"><div class="grow"></div><small id="state"></small><button id="showPrints">只看成品</button><button id="blank">空白画布</button><button class="outline" id="export">导出计划</button></header>
+    root.innerHTML = `<header><button id="sfToggle" class="outline">${CS.ICONS.folder} 图库</button><button class="outline" id="add">＋ 添加组件</button><button class="primary" id="sgOpen">组图编排</button><button id="layout">整理画布</button><div class="line"></div><button class="ic" id="undo" title="撤销" aria-label="撤销"></button><button class="ic" id="redo" title="重做" aria-label="重做"></button><div class="line"></div><input id="canvasName" maxlength="48" aria-label="画布名称" value="${esc(board.title)}"><div class="grow"></div><small id="state"></small><button id="showPrints">只看成品</button><button id="blank">空白画布</button><button class="outline" id="export">导出计划</button></header>
 <aside id="sfDock"></aside><main id="plane"><button id="emptySeries" class="primary">＋ 空白组图</button><button id="startMix" class="outline">＋ 新建合成</button><button id="example" class="outline">雪窗模板</button><div id="world"><svg id="wires"></svg><div id="cards"></div></div></main>
 <div class="toolbar" id="palette"></div>
 <footer><span id="tip">拖动标题移动组件 · 从彩色圆点拉线 · 双击空白添加</span></footer>
@@ -63,7 +63,7 @@
     function list() {
       for (const k of types) lib[k] = [];
       for (const v of Object.values(bank)) {
-        if (!v.snapshotOf) lib[v.kind].push(v.id);
+        if (!v.snapshotOf&&!v.transient) lib[v.kind].push(v.id);
         titles[v.id] = v.name;
         images[v.id] = v.img;
       }
@@ -95,8 +95,10 @@
       style: ['混合参考', '逐风格'],
     };
 
-    if (!cache.has(board)) cache.set(board, { undo: [], redo: [] });
-    const { undo, redo } = cache.get(board);
+    if (!cache.has(board)) cache.set(board,new Map());
+    const stacks=cache.get(board);
+    if(!stacks.has(board.canvasId))stacks.set(board.canvasId,{undo:[],redo:[]});
+    const { undo, redo }=stacks.get(board.canvasId);
     let sel = '',
       drag = null,
       pending = null,
@@ -112,6 +114,7 @@
     const listen = (name, fn) => window.addEventListener(name, fn, { signal: events.signal });
     function persist() {
       board.graph = graph;
+      board.updated = Date.now();
       board.view = { ...(savedView || { scale, tx, ty }), w: plane.clientWidth, h: plane.clientHeight };
       clearTimeout(write);
       write = setTimeout(A.persist, 120);
@@ -347,7 +350,7 @@
         board.runs[board.last],
         ...Object.values(board.runs),
         ...(board.past || []),
-        ...Object.values(state.image.quickRuns || {}).filter((run) => run.projectId === A.space()),
+        ...Object.values(state.image.quickRuns || {}),
       ];
       for (const run of runs) {
         const item = run?.items.find(
@@ -493,7 +496,7 @@
       board.shelfTab = 'outputs';
       shelf.draw();
       render();
-      tell('已入库 · v' + (item.version + 1));
+      tell('已记录 · v' + (item.version + 1));
     }
     CS.boardFromWire = () => {
       const out =
@@ -913,13 +916,13 @@
     function pick(n) {
       const k = n.type,
         ids = new Set(n.ids.filter((i) => !n.off.includes(i)));
-      const options = [...n.ids.filter((i) => bank[i]?.snapshotOf), ...lib[k]];
+      const options = [...n.ids.filter((i) => bank[i]?.snapshotOf||bank[i]?.transient), ...lib[k]];
       const draw = () => {
         const scroll = dialog.scrollTop;
         modal(
           '选择' + names[k],
           `<div class="list">${options.map((i) => `<button data-pic="${esc(i)}" class="${ids.has(i) ? 'on' : ''}"><img src="${esc(images[i])}" alt=""><span>${ids.has(i) ? [...ids].indexOf(i) + 1 + ' · ' : ''}${esc(titles[i])}${bank[i].snapshotOf ? ' · 已锁定' : ''}</span></button>`).join('')}</div>`,
-          `<button id="local" class="outline">本地图片</button><button class="primary" id="ok">应用 (${ids.size})</button>`,
+          `<button id="fromAll" class="outline">统一选图</button><button id="local" class="outline">本地图片</button><button class="primary" id="ok">应用 (${ids.size})</button>`,
         );
         dialog.scrollTop = scroll;
         dialog.querySelectorAll('[data-pic]').forEach(
@@ -937,6 +940,7 @@
           dialog.close();
           render();
         };
+        $('#fromAll').onclick=()=>{dialog.close();CS.pick.open({tab:'assets',role:k,wireTarget:n});};
         $('#local').onclick = () => {
           uploadTo = n.id;
           pickSelection = [...ids];
@@ -1416,13 +1420,17 @@
       if (cardIndex) {
         const row = shelf.get(+cardIndex);
         if (!row) return;
+        if (row.post) {
+          const target = types.includes(n?.type) ? n : null;
+          return CS.pick.open({post:row.post, role:target?.type, wireTarget:target, dropPoint:pos});
+        }
         if (row.kind) return CS.shelfTarget(row, n, pos);
         if (!n || !types.includes(n.type)) return pin(row.imgs[0], row.name, pos);
         CS.shelf
           .convert(row.imgs[0], row.name, n.type)
           .then((v) => {
             if (!root.isConnected) return;
-            board.uploads[v.id] = v;
+            v.transient=true;board.uploads[v.id] = v;
             CS.shelfTarget({ kind: n.type, ids: [v.id] }, n, pos);
           })
           .catch(() => tell('图片无法读取'));
@@ -1550,15 +1558,7 @@
       save();
       reset();
     };
-    $('#blank').onclick = () => {
-      save();
-      sel = '';
-      graph = { nodes: [], links: [] };
-      board.shelfTab = 'assets';
-      shelf.draw();
-      render();
-      fit();
-    };
+    $('#blank').onclick = () => CS.hub.startWire();
     CS.refreshBank = () => {
       Object.assign(bank, W.catalog(board));
       list();
@@ -1568,7 +1568,7 @@
       focusPrints(false);
       CS.refreshBank();
       const k = row.kind;
-      if (!types.includes(k) || row.ids.some((id) => !bank[id])) return tell('当前项目找不到素材');
+      if (!types.includes(k) || row.ids.some((id) => !bank[id])) return tell('找不到素材');
       const mixes = graph.nodes.filter((o) => o.type === 'mix');
       const current = node(sel);
       let m = target?.type === 'mix' ? target : current?.type === 'mix' ? current : mixes.at(-1);
@@ -1601,7 +1601,7 @@
           n.y * scale + ty < 0 ||
           n.x * scale + tx < 0 ||
           n.x * scale + tx + 280 * scale > plane.clientWidth;
-        if (m && !input(m, k) && !row.separate) link(n, m);
+        if (m && !input(m, k)) link(n, m);
       }
       const existing = new Map(n.ids.map((id) => [bank[id]?.snapshotOf || id, id]));
       const incoming = row.ids.map((id) => existing.get(id) || freezeAsset(id));
@@ -1618,7 +1618,7 @@
       if (fitNew || graph.nodes.length <= 3) fit();
       tell('已加入' + names[k] + ' · ' + row.ids.length + ' 张');
     };
-    if (!graph && CS.shelfItem) graph = { nodes: [], links: [] };
+    if (!graph && CS.shelfItem){ graph = { nodes: [], links: [] };board.title='未命名画布';$('#canvasName').value=board.title;}
     if (!graph) reset();
     else {
       renderInitial();

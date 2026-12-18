@@ -3,8 +3,16 @@ window.CS = window.CS || {};
 (function () {
   function navigate(route, desk) {
     var st = window.CS.state;
+    if (route === 'img-studio' && desk === 'wardrobe') { route='img-wardrobe'; desk=null; }
+    if (route === 'img-studio' && desk === 'pose') { route='img-pose'; desk=null; }
+    if (route === 'img-studio' && desk === 'character') {
+      route = 'img-card';
+      desk = null;
+    }
     if (st.route.startsWith('img-')) window.CS.imageTools.persist();
     if(route!=='img-studio'||desk!=='series')window.CS.series?.reset();
+    st.toolOrigin = route === 'img-studio' && st.route === 'img-library' &&
+      desk === 'style' ? 'library' : null;
     st.activeEditor = null;
     st.selectedIds = [];
     if (route !== 'img-studio' || st.route !== route) st.desk = 'generate';
@@ -70,17 +78,17 @@ window.CS = window.CS || {};
           bindShellDynamicEvents();
         } else {
           st.expandedDomain = domId;
-          if (dom) navigate(dom.defaultRoute, dom.id === 'image' ? 'wire' : null);
+          if (dom) navigate(dom.defaultRoute, dom.id === 'image' ? 'recent' : null);
         }
       };
     });
 
     // Sidebar route buttons
     document.querySelectorAll('[data-route]').forEach(function (btn) {
-      btn.onclick = function () { navigate(btn.dataset.route, btn.dataset.route === 'img-studio' ? 'wire' : null); };
+      btn.onclick = function () { navigate(btn.dataset.route, btn.dataset.route === 'img-studio' ? 'recent' : null); };
     });
 
-    // Context switcher popover items
+    // Facet controls
     document.querySelectorAll('[data-tag-expand]').forEach(function (btn) {
       btn.onclick = function () {
         var k = btn.getAttribute('data-tag-expand');
@@ -97,33 +105,11 @@ window.CS = window.CS || {};
       };
     });
 
-    document.querySelectorAll('[data-set-project]').forEach(function (btn) {
-      btn.onclick = function () {
-        st.projectFilter = btn.getAttribute('data-set-project');
-        document.getElementById('ctxPop').classList.remove('open');
-        render();
-      };
-    });
-    var npBtn = document.getElementById('newProjectBtn');
-    if (npBtn) {
-      npBtn.onclick = function () {
-        document.getElementById('ctxPop').classList.remove('open');
-        window.CS.shell.openNewProjectModal();
-      };
-    }
   }
 
   function boot() {
     document.getElementById('toggleSidebar').addEventListener('click', function () {
       document.getElementById('app').classList.toggle('sidebar-collapsed');
-    });
-
-    document.getElementById('ctxBtn').addEventListener('click', function (e) {
-      e.stopPropagation();
-      document.getElementById('ctxPop').classList.toggle('open');
-    });
-    document.addEventListener('click', function () {
-      document.getElementById('ctxPop').classList.remove('open');
     });
 
     document.getElementById('driveBtn').addEventListener('click', window.CS.shell.openDriveModal);
@@ -171,7 +157,7 @@ window.CS = window.CS || {};
 
     // Support URL hash / query for easy QA screenshots (e.g. ?route=ui-systems&theme=dark)
     var params = new URLSearchParams(window.location.search);
-    window.CS.state.desk=params.get('work') || 'wire';
+    window.CS.state.desk=params.get('work') || 'recent';
     if (params.get('theme')) window.CS.state.theme = params.get('theme');
     if (params.get('editor')) {
       var ep = params.get('editor').split(':');
@@ -179,7 +165,7 @@ window.CS = window.CS || {};
       return;
     }
     if (params.get('route') && window.CS.shell.ROUTE_META[params.get('route')]) {
-      navigate(params.get('route'),params.get('work'));
+      navigate(params.get('route'),params.get('route')==='img-studio'?window.CS.state.desk:null);
       return;
     }
 
@@ -191,5 +177,5 @@ window.CS = window.CS || {};
   window.CS.closeEditor = closeEditor;
   window.CS.render = render;
 
-  document.addEventListener('DOMContentLoaded', async ()=>{await window.CS.imageReady;window.CS.series.seed();boot();});
+  document.addEventListener('DOMContentLoaded', async ()=>{await window.CS.imageReady;window.CS.series.seed();window.CS.series.loadDemo();boot();});
 })();

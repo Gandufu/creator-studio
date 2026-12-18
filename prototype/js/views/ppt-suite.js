@@ -9,7 +9,7 @@ window.CS.views = window.CS.views || {};
   window.CS.views['ppt-works'] = function (stage) {
     var st = window.CS.state;
     var pt = st.ppt;
-    var all = pt.decks.filter(window.CS.matchProject);
+    var all = pt.decks;
     var masters = pt.masters;
 
     var decks = all.filter(function (d) {
@@ -134,7 +134,7 @@ window.CS.views = window.CS.views || {};
     var id = 'deck-' + Date.now();
     st.ppt.decks.unshift({
       id: id, title: title, category: category || '产品方案', features: ['原生母版', '含KPI大盘'],
-      projectId: st.projectFilter === 'all' ? 'drafts' : st.projectFilter,
+
       masterId: masterId, status: '编辑中', updatedAt: '刚刚', activeSlide: 0,
       slides: customSlides || [
         { layout: '封面', title: title, subtitle: '主讲人与日期 · 2026', bullets: [], metrics: [], image: '', notes: '' },

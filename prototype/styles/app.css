@@ -238,6 +238,16 @@ h1, h2, h3, h4, p { margin: 0; }
   color: var(--ink-3);
   white-space: nowrap;
 }
+.crumb button {
+  font: inherit;
+  color: var(--ink-2);
+  padding: 4px 0;
+}
+.crumb button:hover, .crumb button:focus-visible {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .crumb strong {
   color: var(--ink-1);
   font-weight: 600;
@@ -258,23 +268,6 @@ h1, h2, h3, h4, p { margin: 0; }
   background: var(--bg-subtle);
   color: var(--ink-1);
 }
-
-.ctx-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 32px;
-  padding: 0 11px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--bg-surface);
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--ink-1);
-  white-space: nowrap;
-  transition: border-color 0.12s, background 0.12s;
-}
-.ctx-btn:hover { border-color: var(--border-strong); background: var(--bg-surface-2); }
 
 .drive-status {
   display: inline-flex;
@@ -1995,36 +1988,6 @@ h1, h2, h3, h4, p { margin: 0; }
 .float-sep { width: 1px; height: 14px; background: rgba(255, 255, 255, 0.2); }
 
 /* ── POPOVER / DIALOG / COMMAND PALETTE / TOAST ──────────────────────────── */
-.menu-wrap { position: relative; }
-.popover {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  min-width: 240px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: 11px;
-  box-shadow: var(--shadow-md);
-  padding: 6px;
-  display: none;
-  z-index: 50;
-}
-.popover.left { left: 0; right: auto; }
-.popover.open { display: block; }
-.pop-item {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 10px;
-  border-radius: 7px;
-  font-size: 13px;
-  color: var(--ink-1);
-  text-align: left;
-}
-.pop-item:hover { background: var(--bg-subtle); }
-.pop-item.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 
 .backdrop {
   position: fixed;

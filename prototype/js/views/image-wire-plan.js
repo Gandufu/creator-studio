@@ -2,12 +2,13 @@
   'use strict';
   const { imageSession: A, imageEngine: E, continuity: C, state, desks: D } = CS;
   const im = state.image;
-  const board = () => im.wireBoards?.[A.space()];
+  const board = () => im.wireBoard;
   const lastRun = () => board()?.runs[board().last];
   const title = () => board()?.title || '雪落窗前 · 双色试衣';
   function create() {
-    im.wireBoards ??= {};
-    return (im.wireBoards[A.space()] ??= { title: '雪落窗前 · 双色试衣', serial: 0, uploads: {}, runs: {} });
+    const b=(im.wireBoard ??= { title: '雪落窗前 · 双色试衣', serial: 0, uploads: {}, runs: {} });
+    b.canvasId??=A.id();
+    return b;
   }
   const defaults = {
     person: ['face1', 'face2'],
@@ -67,6 +68,7 @@
         files.forEach((f, i) =>
           put(kind + '-' + x.id + '-' + i, kind, [x.name, f.view, f.role].filter(Boolean).join(' · '), f.img, {
             asset: x.id,
+            transient: x.transient || ['案例', '作品'].includes(x.type),
             source: x.sourceUrl || x.source,
             prompt: x.prompt,
           }),
@@ -109,6 +111,7 @@
         refs.push({
           key: roles[kind],
           id: x.asset || x.id,
+          referenceId:x.id,
           name: x.name,
           img: x.img,
           source: x.source || null,
@@ -156,6 +159,7 @@
       refs: C.mergeRefs(refs),
       wireInputs: shot,
     };
+    r.bindings=CS.imageLinks.read(r);
     r.directive = C.directive(r);
     return D.compile(r);
   }
@@ -215,6 +219,8 @@
   function keepRun(b, m, run) {
     b.past ??= [];
     const old = b.runs[m.id];
+    run.canvasId=b.canvasId;
+    if(old?.workId)run.workId=old.workId;
     if (old && old.id !== run.id) b.past.unshift({ ...old, branch: m.id });
     b.runs[m.id] = run;
     state.wireReview = b.last = m.id;
@@ -299,7 +305,6 @@
     CS.render();
   }
   function reopen(w, index) {
-    state.projectFilter = w.projectId;
     const b = create(),
       g = structuredClone(w.draft.wire),
       map = new Map();
@@ -342,6 +347,7 @@
       id: A.id(),
       items: picked,
       branch: m.id,
+      canvasId:b.canvasId,
       created: Date.now(),
       draft: {
         ...structuredClone(w.draft),

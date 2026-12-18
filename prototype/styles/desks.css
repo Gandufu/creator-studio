@@ -1,28 +1,23 @@
 /* Image studio: shared shell and inspection tools */
-.dt-bar,.dt-head,.dt-bar nav,.dt-project,.dt-row,.dt-stagebar,.dt-line,.dt-title,.dt-tabs,.dt-casthead,.dt-pair,.dt-range span,.dt-order,.dt-fcolors,.dt-films,.dt-diff{display:flex;align-items:center;gap:10px}
-.dt-bar{height:47px;flex:none;justify-content:space-between;padding:0 20px;border-bottom:1px solid var(--border);background:var(--bg-surface)}
-.dt-bar nav{height:100%;gap:clamp(14px,1.9vw,32px)}
-.dt-bar button,.dt-tabs button{height:100%;color:var(--ink-2);border-bottom:2px solid transparent;white-space:nowrap;font-size:13px;font-weight:500}
-.dt-bar [aria-current=page],.dt-tabs [aria-pressed=true],.dt-bar button:hover,.dt-tabs button:hover{color:var(--accent);border-color:var(--accent);font-weight:600}
-.dt-bar em,.dt-pill{font-size:11px;font-style:normal;margin-left:7px;background:var(--accent-soft);color:var(--accent);padding:3px 7px;border-radius:6px}
-.dt-project{font-size:12px;color:var(--ink-3);white-space:nowrap}
-.dt-project span{overflow:hidden;text-overflow:ellipsis;max-width:250px}
-.dt-project i{background:var(--border-strong);height:12px;width:1px}
-.dt-bar+.is-studio{height:calc(100% - 47px);min-height:0;--top:54px}
-.dt-bar+.is-studio .is-create .pl-run .btn-secondary{flex:none;width:fit-content;font-size:13px;background:var(--paper)}
-.dt-bar+.is-studio .is-create .pl-run button{margin-top:0}
-.dt-bar+.is-studio .pl-run .is-tool{padding-inline:2px}
+.dt-head,.dt-row,.dt-stagebar,.dt-line,.dt-title,.dt-tabs,.dt-casthead,.dt-pair,.dt-range span,.dt-order,.dt-fcolors,.dt-films,.dt-diff{display:flex;align-items:center;gap:10px}
+.dt-tabs button{height:100%;color:var(--ink-2);border-bottom:2px solid transparent;white-space:nowrap;font-size:13px;font-weight:500}
+.dt-tabs [aria-pressed=true],.dt-tabs button:hover{color:var(--accent);border-color:var(--accent);font-weight:600}
+.dt-pill{font-size:11px;font-style:normal;margin-left:7px;background:var(--accent-soft);color:var(--accent);padding:3px 7px;border-radius:6px}
+.stage>.is-studio{height:100%;min-height:0;--top:54px}
+.stage>.is-studio .is-create .pl-run .btn-secondary{flex:none;width:fit-content;font-size:13px;background:var(--paper)}
+.stage>.is-studio .is-create .pl-run button{margin-top:0}
+.stage>.is-studio .pl-run .is-tool{padding-inline:2px}
 @media(max-height:960px){
- .dt-bar+.is-studio .is-models {gap:6px 12px;margin:2px 0 9px}
- .dt-bar+.is-studio .is-scroll section {padding:5px 0}
- .dt-bar+.is-studio .is-field select {height:33px}
- .dt-bar+.is-studio #stPrompt{height:79px}
- .dt-bar+.is-studio .is-slot>button{aspect-ratio:1.1}
- .dt-bar+.is-studio .is-strip{gap:9px}
- .dt-bar+.is-studio .is-thumb [data-index]{aspect-ratio:.83}
+ .stage>.is-studio .is-models {gap:6px 12px;margin:2px 0 9px}
+ .stage>.is-studio .is-scroll section {padding:5px 0}
+ .stage>.is-studio .is-field select {height:33px}
+ .stage>.is-studio #stPrompt{height:79px}
+ .stage>.is-studio .is-slot>button{aspect-ratio:1.1}
+ .stage>.is-studio .is-strip{gap:9px}
+ .stage>.is-studio .is-thumb [data-index]{aspect-ratio:.83}
 }
 .dt-work{flex:1;min-height:0;display:flex;flex-direction:column;font-variant-numeric:tabular-nums}
-.dt-work :is(button,input,select,textarea):focus-visible,.dt-bar button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.dt-work :is(button,input,select,textarea):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .dt-work button:disabled,.ds-pre button:disabled{opacity:.46;cursor:default}
 .dt-head{height:64px;border-bottom:1px solid var(--border);padding:0 20px;flex:none}
 .dt-head h2{font-size:17px;font-weight:650;letter-spacing:-.4px}
@@ -132,7 +127,7 @@
 .dt-block .dt-row .btn{padding:0 8px}
 @media(max-height:960px){.dt-block{padding-block:13px;gap:8px}.dt-head{height:56px}.dt-side img{width:40px}.dt-pair img{max-height:118px}.dt-ver img{height:36px}.dt-portrait img{max-height:24vh}}
 .dt-pending{opacity:.47}
-@media(min-height:961px) and (max-height:1199px){.dt-bar+.is-studio .is-strip{gap:8px}}
+@media(min-height:961px) and (max-height:1199px){.stage>.is-studio .is-strip{gap:8px}}
 .dt-block:has(.dt-master){padding-top:8px}
 .dt-body :is(.dt-side,.dt-master){max-width:100%}
 .dt-work .dt-block:has(.dt-master) .dt-master{height:108px}
@@ -160,6 +155,6 @@
 .cc-pending [data-index]::after{content:'待回传';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--bg-surface);color:var(--ink-1);padding:4px 7px;border-radius:5px;white-space:nowrap;font-size:12px}
 .cc-pending [data-pick]{display:none}
 /* Fit a six-shot contact strip in the available desktop height. */
-.dt-bar + .is-studio .is-strip:has(> .is-thumb:nth-child(6):last-child) > .is-thumb {
+.stage > .is-studio .is-strip:has(> .is-thumb:nth-child(6):last-child) > .is-thumb {
   max-width: max(72px, calc((100vh - 320px) / 7.5));
 }

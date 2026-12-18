@@ -17,19 +17,10 @@ window.CS = window.CS || {};
     theme: 'light',
     route: 'img-studio',
     expandedDomain: 'image',
-    projectFilter: 'all',
     activeEditor: null, // { type: 'video'|'ppt'|'ui'|'game', id: string }
     selectedIds: [],
     tagExpandMap: {},
     treeFoldMap: {},
-
-    projects: [
-      { id: 'all', name: '全部空间', path: '/CreatorStudio_Workspace' },
-      { id: 'drafts', name: '自由草稿箱', path: '/CreatorStudio_Workspace/01_Quick_Drafts' },
-      { id: 'valkyrie', name: '赛博女武神宣发', path: '/CreatorStudio_Workspace/Projects/赛博女武神宣发' },
-      { id: 'tang', name: '盛唐国风企划', path: '/CreatorStudio_Workspace/Projects/盛唐国风企划' },
-      { id: 'saas', name: '云端产品官网', path: '/CreatorStudio_Workspace/Projects/云端产品官网' }
-    ],
 
     // ── DOMAIN 1: IMAGE (Frame Set benchmark + 32-slice character + sets) ──
     image: {
@@ -65,7 +56,7 @@ window.CS = window.CS || {};
           id: 'iw-101', title: '霓虹雨幕 · 女武神', kind: 'set', count: 3,
           category: '人像摄影/赛博科幻', ratio: '3:4',
           features: ['雨夜霓虹', '白模换装', '32格角色锁', '电影感', '冷暖光影'],
-          projectId: 'valkyrie', cover: sample('series3'),
+          cover: sample('series3'),
           images: [sample('series3'), sample('series4'), sample('series5')],
           model: 'Gemini 2.5 Image', status: '定稿', updatedAt: '10 分钟前',
           recipe: { char: '林晚 · 都市御用', costume: '暗红战术风衣', poses: ['斜侧回眸', '扶栏远眺', '雨夜行走', '半身侧颜', '低机位站姿', '背影回首'] }
@@ -74,7 +65,7 @@ window.CS = window.CS || {};
           id: 'iw-102', title: '盛唐齐胸襦裙 · 庭院三景', kind: 'set', count: 3,
           category: '服装穿搭/中国历代·唐', ratio: '3:4',
           features: ['齐胸襦裙', '盛唐古风', '真丝垂坠', '白模换装', '自然晨光'],
-          projectId: 'tang', cover: sample('series0'),
+          cover: sample('series0'),
           images: [sample('series0'), sample('series1'), sample('series2')],
           model: 'GPT Image 1', status: '定稿', updatedAt: '1 小时前',
           recipe: { char: '清瑶 · 国风模特', costume: '盛唐朱砂齐胸襦裙', poses: ['执扇站立', '回廊轻步', '窗边坐姿', '斜前微笑'] }
@@ -83,7 +74,7 @@ window.CS = window.CS || {};
           id: 'iw-103', title: '象牙白 · 山脊徒步', kind: 'single', count: 1,
           category: '服装穿搭/机能户外', ratio: '3:4',
           features: ['机能冲锋衣', '高原晨雾', '阴天散射光', '32格角色锁'],
-          projectId: 'valkyrie', cover: sample('take4'),
+          cover: sample('take4'),
           images: [sample('take4')],
           model: 'Flux.1 Pro', status: '定稿', updatedAt: '昨天',
           recipe: { char: '林晚 · 都市御用', costume: '朱砂机能冲锋衣', poses: ['山脊仰望'] }
@@ -92,7 +83,7 @@ window.CS = window.CS || {};
           id: 'iw-104', title: '暖光书屋针织换装测试', kind: 'single', count: 1,
           category: '人像摄影/现代都市', ratio: '3:4',
           features: ['暖阳书屋', '针织日常', '胶片颗粒', '自然神态'],
-          projectId: 'drafts', cover: sample('series6'),
+          cover: sample('series6'),
           images: [sample('series6')],
           model: 'Gemini 2.5 Image', status: '草稿', updatedAt: '昨天',
           recipe: { char: '林晚 · 都市御用', costume: '米白粗针毛衣', poses: ['窗边坐姿'] }
@@ -101,7 +92,7 @@ window.CS = window.CS || {};
           id: 'iw-105', title: '材质特写 · 高定丝缎光影', kind: 'set', count: 3,
           category: '材质与光影/织物微距', ratio: '16:9',
           features: ['微距水珠', '真丝垂坠', '盛唐古风', '棚拍柔光'],
-          projectId: 'tang', cover: IMG.fabric,
+          cover: IMG.fabric,
           images: [IMG.fabric, IMG.dawn, IMG.light],
           model: 'GPT Image 1', status: '定稿', updatedAt: '2 天前',
           recipe: { char: '清瑶 · 国风模特', costume: '织金云锦披帛', poses: ['正面近景', '侧面手部', '低头垂眸'] }
@@ -110,7 +101,7 @@ window.CS = window.CS || {};
           id: 'iw-106', title: '角色设定 · T-Pose 白模', kind: 'single', count: 1,
           category: '角色设定/三视图', ratio: '16:9',
           features: ['T-Pose', '纯白影棚', '3D 建模输入', '零阴影洗光'],
-          projectId: 'valkyrie', cover: sample('ref11'),
+          cover: sample('ref11'),
           images: [sample('ref11')],
           model: 'ComfyUI Flux + ControlNet', status: '定稿', updatedAt: '3 天前',
           recipe: { char: '霓虹女武神 · 战斗态', costume: '黑金机甲轻装', poses: ['正面 T-Pose', '侧面 T-Pose', '背面 T-Pose'] }
@@ -315,7 +306,7 @@ window.CS = window.CS || {};
       worksTreeOpen: true,
       films: [
         {
-          id: 'vid-01', title: '赛博女武神 · 30秒角色预告片', projectId: 'valkyrie',
+          id: 'vid-01', title: '赛博女武神 · 30秒角色预告片',
           category: '宣发预告', ratio: '16:9 横屏', features: ['雨夜电影', '首尾帧衔接', '120BPM卡点', '克隆旁白'],
           cover: IMG.rain, duration: '00:24', resolution: '1920×1080', fps: 24,
           status: '剪辑中', updatedAt: '25 分钟前', mode: 'timeline', // storyboard | timeline
@@ -357,7 +348,7 @@ window.CS = window.CS || {};
           ]
         },
         {
-          id: 'vid-02', title: '盛唐齐胸襦裙 · 汉服转场短片', projectId: 'tang',
+          id: 'vid-02', title: '盛唐齐胸襦裙 · 汉服转场短片',
           category: '穿搭短片', ratio: '9:16 竖屏', features: ['国风转场', '齐胸襦裙', '丝缎音效'],
           cover: IMG.dawn, duration: '00:15', resolution: '1080×1920', fps: 30,
           status: '已成片', updatedAt: '昨天', mode: 'storyboard',
@@ -377,7 +368,7 @@ window.CS = window.CS || {};
           ]
         },
         {
-          id: 'vid-03', title: '产品发布 15 秒功能演示', projectId: 'saas',
+          id: 'vid-03', title: '产品发布 15 秒功能演示',
           category: '产品演示', ratio: '16:9 横屏', features: ['60fps丝滑', '极简解说', '科技演示'],
           cover: IMG.light, duration: '00:15', resolution: '1920×1080', fps: 60,
           status: '分镜中', updatedAt: '3 天前', mode: 'storyboard',
@@ -452,7 +443,7 @@ window.CS = window.CS || {};
       ],
       decks: [
         {
-          id: 'deck-01', title: '2026 Q2 赛博女武神宣发结案汇报', projectId: 'valkyrie',
+          id: 'deck-01', title: '2026 Q2 赛博女武神宣发结案汇报',
           category: '宣发结案', features: ['暗夜视觉', '含KPI大盘', '角色定妆'],
           masterId: 'm-valkyrie', status: '定稿', updatedAt: '30 分钟前', activeSlide: 0,
           slides: [
@@ -463,7 +454,7 @@ window.CS = window.CS || {};
           ]
         },
         {
-          id: 'deck-02', title: 'AI 商业工作台产品方案介绍', projectId: 'saas',
+          id: 'deck-02', title: 'AI 商业工作台产品方案介绍',
           category: '产品方案', features: ['商务蓝白', '含KPI大盘', '架构说明'],
           masterId: 'm-momentum', status: '编辑中', updatedAt: '2 小时前', activeSlide: 0,
           slides: [
@@ -472,7 +463,7 @@ window.CS = window.CS || {};
           ]
         },
         {
-          id: 'deck-03', title: '盛唐国风视觉提案 · 瑞士版式', projectId: 'tang',
+          id: 'deck-03', title: '盛唐国风视觉提案 · 瑞士版式',
           category: '视觉提案', features: ['瑞士网格', '双栏图文', '朝代色卡'],
           masterId: 'm-swiss', status: '定稿', updatedAt: '昨天', activeSlide: 0,
           slides: [
@@ -565,7 +556,7 @@ window.CS = window.CS || {};
       ],
       projects: [
         {
-          id: 'uip-1', title: 'Creator Cloud 官网落地页', projectId: 'saas', systemId: 'ds-stripe',
+          id: 'uip-1', title: 'Creator Cloud 官网落地页', systemId: 'ds-stripe',
           kind: '官网落地页', features: ['金融级清透', '响应式双端', '含定价区'], updatedAt: '18 分钟前', previewMode: 'preview', device: 'desktop',
           headline: '用统一风格规范驱动每一页产品界面',
           subline: '从竞品网址提取 DESIGN.md 与 Token，直接生成可交付的 React / HTML 页面。',
@@ -575,7 +566,7 @@ window.CS = window.CS || {};
           ]
         },
         {
-          id: 'uip-2', title: '女武神赛季专题站 · 瑞士网格版', projectId: 'valkyrie', systemId: 'ds-swiss',
+          id: 'uip-2', title: '女武神赛季专题站 · 瑞士网格版', systemId: 'ds-swiss',
           kind: '官网落地页', features: ['瑞士网格', '粗黑排印', '游戏宣发'], updatedAt: '3 小时前', previewMode: 'preview', device: 'desktop',
           headline: 'VALKYRIE · 2026 SPRING',
           subline: '高对比瑞士粗黑网格专题页，突出角色定妆照与预约转化。',
@@ -585,7 +576,7 @@ window.CS = window.CS || {};
           ]
         },
         {
-          id: 'uip-3', title: '内部数据工作台（Linear 规范）', projectId: 'saas', systemId: 'ds-linear',
+          id: 'uip-3', title: '内部数据工作台（Linear 规范）', systemId: 'ds-linear',
           kind: 'SaaS 控制台', features: ['暗色高密度', '1px描边', '键盘优先'], updatedAt: '昨天', previewMode: 'preview', device: 'desktop',
           headline: '低噪点多租户运营控制台',
           subline: '左导航 + 单行筛选栏 + 紧凑指标条，支持亮暗双态无缝切换。',
@@ -614,14 +605,14 @@ window.CS = window.CS || {};
       specsTab: 'engines', // engines | materials | vfx
       assets: [
         {
-          id: 'gm-1', kind: '3d', title: '女武神主战角色模型', projectId: 'valkyrie',
+          id: 'gm-1', kind: '3d', title: '女武神主战角色模型',
           category: '3D 角色', features: ['Humanoid绑骨', '四边面≤30k', '4K PBR', 'Unity URP'],
           cover: IMG.pose, engine: 'Unity URP', polyCount: 28400, maxPoly: 35000,
           rigged: true, pbr: '4K PBR (ORM)', viewMode: 'pbr', yaw: 24, status: '可入引擎', updatedAt: '40 分钟前',
           checks: ['四边面重拓扑通过', 'Humanoid 65 根骨骼自动绑定', 'UV 利用率 88% · 无重叠']
         },
         {
-          id: 'gm-2', kind: 'vfx', title: '霓虹弧光斩击 4×4 序列帧', projectId: 'valkyrie',
+          id: 'gm-2', kind: 'vfx', title: '霓虹弧光斩击 4×4 序列帧',
           category: 'VFX 特效', features: ['Alpha透明通道', '4×4序列帧', '24fps循环', 'Unity URP'],
           cover: IMG.rain, engine: 'Unity URP', polyCount: 0, maxPoly: 0,
           rigged: false, pbr: 'Alpha PNG · 2048×2048', viewMode: 'vfx', yaw: 0, status: '可入引擎', updatedAt: '2 小时前',
@@ -629,7 +620,7 @@ window.CS = window.CS || {};
           checks: ['Alpha 透明通道干净无黑边', '无缝循环首尾帧一致', '已附 Shader 粒子参数']
         },
         {
-          id: 'gm-3', kind: 'pixel', title: '赛博像素主角 8 帧跑动图集', projectId: 'drafts',
+          id: 'gm-3', kind: 'pixel', title: '赛博像素主角 8 帧跑动图集',
           category: '2D 像素', features: ['16色调色板', '64×64网格', '8帧循环', 'Godot 4'],
           cover: IMG.ridge, engine: 'Godot 4', polyCount: 0, maxPoly: 0,
           rigged: false, pbr: '64×64 · 16色索引', viewMode: 'pixel', yaw: 0, status: '草稿', updatedAt: '昨天',
@@ -637,7 +628,7 @@ window.CS = window.CS || {};
           checks: ['严格锁定 16 色调色板', '脚底锚点对齐零抖动', '已生成 JSON 帧索引']
         },
         {
-          id: 'gm-4', kind: '3d', title: '盛唐朱漆宫灯道具模型', projectId: 'tang',
+          id: 'gm-4', kind: '3d', title: '盛唐朱漆宫灯道具模型',
           category: '3D 道具', features: ['国风道具', '四边面≤15k', 'Nanite就绪', 'UE5 Nanite'],
           cover: IMG.dawn, engine: 'UE5 Nanite', polyCount: 12600, maxPoly: 20000,
           rigged: false, pbr: '2K PBR (Base/N/R/M)', viewMode: 'pbr', yaw: -18, status: '可入引擎', updatedAt: '3 天前',
@@ -729,20 +720,8 @@ window.CS = window.CS || {};
       .replace(/"/g, '&quot;');
   }
 
-  function matchProject(item) {
-    if (state.projectFilter === 'all') return true;
-    return item.projectId === state.projectFilter;
-  }
-
-  function projectName(pid) {
-    var p = state.projects.find(function (x) { return x.id === pid; });
-    return p ? p.name : '自由草稿箱';
-  }
-
   window.CS.IMG = IMG;
   window.CS.state = state;
 
   window.CS.esc = esc;
-  window.CS.matchProject = matchProject;
-  window.CS.projectName = projectName;
 })();

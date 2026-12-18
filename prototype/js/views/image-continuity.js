@@ -39,7 +39,7 @@
       picks=[{img:c.slices?.[5]||c.avatar,label:c.name}];
       if(c.slices?.[n]&&picks[0].img!==c.slices[n])picks.push({img:c.slices[n],label:n===6?'侧面':'斜侧'});
     }
-    return picks.slice(0,2).map((v,i)=>({key:'char',id:c.id,img:v.img,name:`${i?'身份辅助':'身份基准'} · ${v.label}`,rule:i?'只补充角度、轮廓与发型。身份以主参考为准。':rule,source:c.sourceUrl}));
+    return picks.slice(0,2).map((v,i)=>({key:'char',id:c.id,img:v.img,name:`${i?'身份辅助':'身份基准'} · ${v.label}`,rule:i?'只补充角度、轮廓与发型。身份以主参考为准。':rule,source:v.sourceUrl||c.sourceUrl}));
   }
   const baseGrade=()=>({mix:0,light:0,contrast:0,texture:0});
   function gradeOf(style,mix){

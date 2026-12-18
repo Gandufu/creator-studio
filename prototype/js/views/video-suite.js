@@ -15,7 +15,7 @@ window.CS.views = window.CS.views || {};
     stopPlayback();
     var st = window.CS.state;
     var va = st.video;
-    var all = va.films.filter(window.CS.matchProject);
+    var all = va.films;
     var filtered = all.filter(function (f) {
       if (va.worksCat !== 'all') {
         if (va.worksCat.indexOf('ratio:') === 0 && f.ratio !== va.worksCat.slice(6)) return false;
@@ -122,7 +122,7 @@ window.CS.views = window.CS.views || {};
             st.video.films.unshift({
               id: id, title: name, category: cat, ratio: res === '1080×1920' ? '9:16 竖屏' : '16:9 横屏',
               features: [cat, '首尾帧衔接'],
-              projectId: st.projectFilter === 'all' ? 'drafts' : st.projectFilter,
+
               cover: window.CS.IMG.dawn, duration: '00:08', resolution: res, fps: 24,
               status: '分镜中', updatedAt: '刚刚', mode: 'storyboard', activeShotId: 'sh-n1', activeClipId: 'clip-0', playhead: 0,
               shots: [{

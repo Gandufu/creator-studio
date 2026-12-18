@@ -96,7 +96,7 @@ window.CS.views['settings'] = function (stage) {
           '</div>' +
           '<label style="display:flex;align-items:center;gap:8px;font-size:13.5px;cursor:pointer;">' +
             '<input type="checkbox" id="driveAutoChk"' + (cfg.driveAutoSync ? ' checked' : '') + '>' +
-            '<span>新定稿产物自动镜像到对应业务与项目目录</span>' +
+            '<span>自动同步各类作品的定稿</span>' +
           '</label>' +
           '<div><button class="btn btn-secondary btn-sm" id="viewDriveTree">查看目录树</button></div>' +
         '</div>'

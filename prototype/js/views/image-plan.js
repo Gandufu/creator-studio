@@ -170,7 +170,7 @@
     const rows=c.media.map((v,i)=>({role:v.role||'构图',source:{caseId:c.id,imageIndex:i+1,url:c.sourceUrl,original:v.promptOverride||(v.inherit===false?'':c.promptOriginal),translation:v.promptZh||(v.inherit===false||v.promptOverride?'':c.promptZh),custom:v.custom||'',role:v.role||'构图'},name:v.label||`镜头 ${i+1}`,type:'人物',note:v.custom||v.promptZh||v.promptOverride||'',override:!!(v.custom||v.promptOverride||v.promptZh||v.inherit===false),pose:'',snow:c.id==='snow-post',sample:i,look:'',base:`${c.id}-${i}`}));
     if(!CS.imageTools.unlocked('main'))return;
     rows.forEach((r,i)=>{
-      if(!im.refs.portrait.some(x=>x.id===r.base))im.refs.portrait.unshift({id:r.base,sourceUrl:c.sourceUrl,name:c.title+' · '+(i+1),type:'案例',mood:c.category,thumb:c.media[i].img,prompt:r.note});
+      if(!im.refs.portrait.some(x=>x.id===r.base))im.refs.portrait.unshift({transient:true,id:r.base,sourceUrl:c.sourceUrl,name:c.title+' · '+(i+1),type:'案例',mood:c.category,thumb:c.media[i].img,prompt:r.note});
     });
     shell.closeDialog();
     CS.imageTools.change({task:'series',scenes:rows,trialIndex:0,title:c.title,mainRole:'构图',prompt:c.promptZh||c.promptOriginal,refOrder:{}});

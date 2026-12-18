@@ -1,10 +1,10 @@
 # Creator Studio v5.0（Figma 形态跨模态 AI 创作与资产平台）
 
-当前可运行的是[浏览器交互原型](prototype/README.md)。图像生成台已覆盖素材套包、连线排镜、成品画板、独立查看器、版本比较和矩阵审片。正式应用、服务端存储、模型调用、Google Drive 与 MCP 接入按[实施路线图](specs/03-implementation/roadmap.md)推进。
+当前可运行的是[浏览器交互原型](prototype/README.md)。图像创作台按作品组织画布、生成记录、选片与定稿。图库可按风格汇集外部帖子、导入图组和成品。角色卡、白模与服装独立管理。每张成图按人物保存三类档案 ID，支持按搭配续作。AI 任务包可只打包指定的变更。正式应用、服务端存储、模型调用、Google Drive 与 MCP 接入按[实施路线图](specs/03-implementation/roadmap.md)推进。
 
 ## 快速体验
 
-在仓库根目录执行以下命令，然后用 Chrome 打开[组图编排](http://localhost:4409/?route=img-studio&work=series&theme=dark)、[成品画板](http://localhost:4409/?route=img-studio&work=board&theme=dark)或[连线画布](http://localhost:4409/?route=img-studio&work=wire&theme=dark)。
+在仓库根目录执行以下命令，然后用 Chrome 打开[创作台作品示例](http://localhost:4409/?route=img-studio&work=recent&sample=archive&theme=dark)、[组图编排](http://localhost:4409/?route=img-studio&work=series&theme=dark)、[成品画板](http://localhost:4409/?route=img-studio&work=board&theme=dark)或[连线画布](http://localhost:4409/?route=img-studio&work=wire&theme=dark)。
 
 ```bash
 python3 -m http.server 4409 --bind 127.0.0.1 --directory prototype

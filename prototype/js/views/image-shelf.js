@@ -4,7 +4,7 @@
   const { esc, state, shell, imageSession: A, imageTools: T, wirePlan: W, ICONS: I, desks: D } = CS;
   const im = state.image;
   const kinds = { person: '人像', wear: '服装', pose: '白模', style: '风格', scene: '场景' };
-  const tabs = { assets: '素材', outputs: '生成记录', works: '作品' };
+
   const btn = (k, t, p = false, disabled = false) =>
     `<button data-sf="${k}" class="btn btn-${p ? 'primary' : 'secondary'}" ${disabled ? 'disabled' : ''}>${t}</button>`;
   const act = (root, key, fn) => {
@@ -70,38 +70,17 @@
     return item;
   }
   function asRef(img, name) {
-    const b = W.create();
-    shell.openDialog({
-      title: '用作参考',
-      body: `<div class="sf-ref"><img src="${esc(img)}" alt=""><div><h3>${esc(name)}</h3><select id="sfRole" class="select">${Object.entries(
-        kinds,
-      )
-        .map(([k, t]) => `<option value="${k}">${t}参考</option>`)
-        .join('')}</select></div></div>`,
-      foot: btn('cancel', '取消') + btn('send', '放入画布', true),
-      onMount(body, f) {
-        act(f, 'cancel', shell.closeDialog);
-        act(f, 'send', async (e) => {
-          const k = body.querySelector('select').value;
-          e.currentTarget.disabled = true;
-          try {
-            const v = await convert(img, name, k);
-            if (!body.querySelector('#sfRole') || W.board() !== b) return;
-            b.uploads[v.id] = v;
-            A.persist();
-            send({ kind: k, ids: [v.id], separate: true });
-          } catch {
-            shell.toast('无法读取参考图');
-            f.querySelector('[data-sf=send]').disabled = false;
-          }
-        });
-      },
-    });
+    return CS.pick.ref(img, name);
   }
+  const isCharacter = (row) => row.kind === 'person' && im.characters.some((c) => c.id === row.asset);
   function assets(b, bank) {
     const rows = new Map();
+    const families = new Set();
     for (const v of Object.values(bank)) {
-      if (v.snapshotOf || !kinds[v.kind]) continue;
+      if (v.snapshotOf || v.transient || !kinds[v.kind]) continue;
+      const family = v.style?.family || v.style?.id;
+      if (family && families.has(family)) continue;
+      if (family) families.add(family);
       const key = v.kind + '-' + (v.asset || v.id);
       if (!rows.has(key))
         rows.set(key, {
@@ -142,14 +121,25 @@
             : r.labels[0] === r.name
               ? '单张'
               : r.labels[0]);
-      r.rank = b.uploads[r.ids[0]] ? -1 : featured.includes(r.asset) ? featured.indexOf(r.asset) : 100;
+      if (r.kind === 'style') {
+        const look = bank[r.ids[0]].style;
+        r.look = look;
+        r.meta = '风格 · ' + r.imgs.length + ' 张参考 · V' + (look?.edition || 1);
+      }
+      r.rank = r.look?.family
+        ? -2
+        : b.uploads[r.ids[0]]
+          ? -1
+          : featured.includes(r.asset)
+            ? featured.indexOf(r.asset)
+            : 100;
     }
     return [...rows.values()].sort((x, y) => x.rank - y.rank);
   }
   function outputs(b) {
     const seen = new Map(),
       rows = [];
-    const all = [...CS.series.runs(), ...runs(b), ...Object.values(im.quickRuns || {}).filter((v) => v.projectId === A.space())].sort(
+    const all = [...CS.series.runs(), ...runs(b), ...Object.values(im.quickRuns || {})].sort(
       (a, b) => b.created - a.created,
     );
     for (const run of all)
@@ -175,62 +165,72 @@
       });
     return rows;
   }
-  function works() {
-    return im.works
-      .filter((w) => w.projectId === A.space())
-      .map((w) => ({ work: w, name: w.title, imgs: w.images, meta: w.status + ' · ' + w.count + ' 张' }));
-  }
-  function inspect(row, b) {
-    const { run, r, kind } = row;
-    if (row.work) return CS.openImageWork(row.work);
-    const desc = run
-      ? `${esc(run.draft.title)} · ${esc(row.source)} · ${stamp(run)}`
-      : row.source?.startsWith('https://')
-        ? '原帖参考'
-        : esc(row.source || '素材库');
-    const minis = row.imgs
-      .map(
-        (img, i) =>
-          `<button data-img="${i}" aria-pressed="${i === 0}"><img src="${esc(img)}" alt=""><span>${esc(row.labels?.[i]?.split(' · ').pop() || '')}</span></button>`,
-      )
-      .join('');
+  function inspect(row, b, updated, query = '') {
+    const styles = row.look ? im.styles.filter((s) => (s.family || s.id) === (row.look.family || row.look.id)) : [];
+    if (row.look && !styles.length) styles.push(row.look);
+    let index = 0;
     shell.openDialog({
       title: row.name,
       wide: true,
-      body: `<div class="sf-inspect"><div><img class="sf-hero" src="${esc(row.imgs[0])}" alt=""><div class="sf-minis">${minis}</div></div><section>${badge(row.meta)}<h2>${esc(row.name)}</h2><p>${desc}</p>
- ${run ? `<h4>本镜配方</h4><div class="sf-reflist">${r.refs.map((v) => `<img src="${esc(v.img)}" title="${esc(v.name)}" alt="">`).join('')}</div><p>${esc(r.input.prompt)}</p><small>${esc(r.input.model)} · ${esc(r.input.ratio)} · ${esc(r.input.resolution)}</small>` : `<h4>套包内容</h4>${row.labels.map((x, i) => `<p>${D.pad(i)}　${esc(x)}</p>`).join('')}`}
- <div class="sf-actions">${btn('dl', '下载本张')}${run?btn('pin','放到画布'):''}${run?.draft.wire || run?.draft.series ? btn('review', '回到审片') : ''}</div></section></div>`,
-      foot: run
-        ? btn('ref', '用作参考') + (run.draft.wire ? btn('copy', '复制整组') + btn('one', '复用本镜', true) : '')
-        : (row.ids.length > 1 ? btn('single', '仅用本张') : '') +
-          btn('full', row.imgs.length > 1 ? '整套加入' : '加入画布', true),
+      body: '',
+      foot: btn('single', '仅用本张') + btn('full', '加入画布', true),
       onMount(body, f) {
-        let n = 0;
-        body.querySelectorAll('[data-img]').forEach(
-          (el) =>
-            (el.onclick = () => {
-              n = +el.dataset.img;
-              body.querySelector('.sf-hero').src = row.imgs[n];
-              body.querySelectorAll('[data-img]').forEach((v) => v.setAttribute('aria-pressed', el === v));
-            }),
-        );
-        act(body,'pin',()=>send({...row,pin:true}));
-        act(body, 'dl', () => T.download(row.imgs[n], row.name + '-' + (n + 1)));
-        act(body, 'review', () => {
-          if(run.draft.series)return CS.series.openOutput(run,run.items[row.i],row.j);
-          run.items[row.i].version = row.j;
-          openRun(b, run, row.i);
-        });
-        act(f, 'ref', () => asRef(row.imgs[n], row.name));
-        act(f, 'single', () => send({ kind, ids: [row.ids[n]] }));
-        act(f, 'full', () => send(row));
-        for (const k of ['one', 'copy'])
-          act(f, k, () => {
-            shell.closeDialog();
-            const shots = structuredClone(run.items);
-            shots[row.i].version = row.j;
-            W.reopen({ projectId: A.space(), draft: run.draft, shots }, k === 'one' ? row.i : undefined);
+        function draw() {
+          const style = styles[index],
+            photos = style?.files.map((x) => x.img) || row.imgs;
+          let n = 0;
+          body.innerHTML = `<div class="sf-inspect"><div><img class="sf-hero" src="${esc(photos[0])}" alt=""><div class="sf-minis">${photos.map((img, i) => `<button data-img="${i}" aria-pressed="${i === 0}"><img src="${esc(img)}" alt=""></button>`).join('')}</div></div>
+          <section>${badge(kinds[row.kind])}<h2>${esc(row.name)}</h2>
+          ${
+            style
+              ? `<select id="sfLookVersion" class="select" aria-label="风格版本">${styles.map((x, j) => `<option value="${j}" ${j === index ? 'selected' : ''}>V${x.edition || 1} · ${x.files.length} 张参考</option>`).join('')}</select>
+          <p>${esc(style.prompt)}</p><div class="hub-actions">${btn('series', '新建组图')}${btn('apply', '用于当前组')}</div>`
+              : ''
+          }
+          <div class="img-parts" hidden></div><h4>${style ? '参考分工' : '套包内容'}</h4>${(style?.files.map((x) => x.role) || row.labels).map((label, i) => `<p>${D.pad(i)}　${esc(label)}</p>`).join('')}
+          ${btn('dl', '下载本张')}</section></div>`;
+          const select = body.querySelector('select');
+          if (select)
+            select.onchange = () => {
+              index = +select.value;
+              draw();
+            };
+          const showParts = () => {
+            if (style) return;
+            const item = b.uploads[row.ids[n]];
+            if (item) CS.imageLinks.mount(body, item.bindings || [], item, updated);
+          };
+          showParts();
+          body.querySelectorAll('[data-img]').forEach(
+            (el) =>
+              (el.onclick = () => {
+                n = +el.dataset.img;
+                showParts();
+                body.querySelector('.sf-hero').src = photos[n];
+                body.querySelectorAll('[data-img]').forEach((x) => x.setAttribute('aria-pressed', x === el));
+              }),
+          );
+          if (query && !style) {
+            const match = row.ids.findIndex((id) =>
+              CS.imageLinks.labels(b.uploads[id]?.bindings).some((x) => x.toLowerCase().includes(query)),
+            );
+            if (match > 0) body.querySelector(`[data-img="${match}"]`).click();
+          }
+          act(body, 'dl', () => T.download(photos[n], row.name + '-' + (n + 1)));
+          act(body, 'series', () => CS.series.withStyle(style));
+          act(body, 'apply', () => CS.series.withStyle(style, true));
+          f.querySelector('[data-sf=single]').hidden = photos.length < 2;
+          act(f, 'single', () => {
+            if (style)
+              CS.pick.open({
+                initialItem: { img: photos[n], name: style.name, origin: style.id, purpose: style.files[n].role },
+                role: 'style',
+              });
+            else send({ kind: row.kind, ids: [row.ids[n]] });
           });
+          act(f, 'full', () => send({ ...row, ids: style && index ? ['s-' + style.id] : row.ids }));
+        }
+        draw();
       },
     });
   }
@@ -239,12 +239,13 @@
     if (!list.length) return;
     shell.openDialog({
       title: '导入素材',
-      body: `<div class="is-form"><label class="is-field">用途<select class="select" id="packKind">${Object.entries(
+      body: `<div class="is-form"><label class="is-field">用途<select class="select" id="packKind"><option value="set">单图或组图</option>${Object.entries(
         kinds,
       )
         .map(([k, v]) => `<option value="${k}">${v}</option>`)
         .join('')}</select></label>
  <label class="is-field">名称<input class="input" id="packName" value="${esc(list[0].name.replace(/\.[^.]+$/, ''))}"></label>
+ <label id="importStyle" class="is-field">风格分组<input id="importLook" class="input" placeholder="例如 古风 · 清雅"></label><select id="importSubject" class="select" aria-label="题材">${subjectOptions()}</select>
  <select class="select" id="packMode"><option value="together">合为一个套包 · ${list.length} 张</option><option value="single">分别入库</option></select>
  <div id="sfFiles">${list.map((v, i) => `<div><span>${esc(v.name)}</span><input class="input" aria-label="第 ${i + 1} 张视角" value="${['正面', '侧面', '背面'][i] || '细节 ' + (i + 1)}"></div>`).join('')}</div><small id="sfIssue"></small></div>`,
       foot: btn('cancel', '取消') + btn('import', '确认导入', true),
@@ -252,7 +253,10 @@
         const q = (id) => body.querySelector('#' + id);
         act(f, 'cancel', shell.closeDialog);
         const refresh = () => {
-          q('sfFiles').hidden = q('packMode').value === 'single';
+          const album = q('packKind').value === 'set';
+          q('importStyle').hidden = q('importSubject').hidden = !album;
+          q('sfFiles').hidden = album || q('packMode').value === 'single';
+          if (album) return;
           const roles = {
             scene: ['全景', '中景', '细节'],
             person: ['正面', '侧面', '斜侧'],
@@ -277,6 +281,44 @@
           const button = e.currentTarget;
           button.disabled = true;
           try {
+            if (kind === 'set') {
+              const photos = Array.from(new Set(await Promise.all(list.map(T.readPhoto))));
+              if (!button.isConnected || W.board() !== b) return;
+              const style = q('importLook').value.trim(),
+                subject = q('importSubject').value;
+              const albums = group ? [photos] : photos.map((img) => [img]);
+              (b.gallery ??= []).unshift(
+                ...albums.map((part, i) => ({
+                  id: 'gallery-' + A.id(),
+                  source: '本地导入',
+                  status: '草稿',
+                  rights: '待核对',
+                  author: '',
+                  title: group ? name : name + ' · ' + D.pad(i),
+                  galleryStyle: style,
+                  category: subject,
+                  model: '未注明',
+                  tags: [],
+                  cover: part[0],
+                  promptOriginal: '',
+                  promptZh: '',
+                  media: part.map((img, i) => ({ img, label: '第 ' + D.pad(i) + ' 张' })),
+                })),
+              );
+              Object.assign(CS.hub.viewState('gallery'), {
+                kind: 'all',
+                origin: '',
+                lookName: '',
+                query: '',
+                subject: '',
+                page: 0,
+                grouped: false,
+              });
+              shell.closeDialog();
+              A.persist();
+              CS.render();
+              return shell.toast('已导入 ' + photos.length + ' 张');
+            }
             const batch = [];
             for (const [i, file] of list.entries()) {
               const img = await T.readPhoto(file);
@@ -310,24 +352,281 @@
     });
   }
 
+  const subjects = ['人像摄影', '动漫插画', '风景', '产品设计', '建筑空间', '概念艺术'];
+  const styleLabels = {
+    'x-robe': '古风 · 长安',
+    'x-book': '古风 · 清雅',
+    'x-night': '古风 · 夜色',
+    'x-bloom': '古风 · 清雅',
+    'x-river': '古风 · 夜色',
+    'x-pine': '古风 · 雪景',
+    'snow-post': '古风 · 雪景',
+  };
+  const posts = () => [...(W.create().gallery || []), ...im.cases];
+  const styleOf = (p) => p.galleryStyle ?? styleLabels[p.id] ?? '';
+  const subjectOptions = (selected) =>
+    [...new Set([...subjects, selected].filter(Boolean))]
+      .map((v) => `<option ${selected === v ? 'selected' : ''}>${esc(v)}</option>`)
+      .join('');
+  const names = () => [...new Set([...posts().map(styleOf), ...im.styles.map((s) => s.name)].filter(Boolean))];
+  function classify(post, done) {
+    shell.openDialog({
+      title: post.id ? '整理图片' : '整组存入图库',
+      body: `<div class="is-form">
+    <div class="hub-refs">${post.media
+      .slice(0, 6)
+      .map((x) => `<img src="${esc(x.img)}" alt="">`)
+      .join('')}</div><b>${esc(post.title)} · ${post.media.length} 张</b>
+    <label class="is-field">风格分组<input class="input" id="galleryStyle" list="galleryStyles" value="${esc(styleOf(post))}" placeholder="选择或新建风格分组" maxlength="48"></label><datalist id="galleryStyles">${names()
+      .map((name) => `<option value="${esc(name)}"></option>`)
+      .join('')}</datalist>
+    <label class="is-field">题材<select class="select" id="gallerySubject">${subjectOptions(post.category)}</select></label>
+    <label class="is-field">用途与特征<input class="input" id="galleryTags" value="${esc((post.tags || []).join('、'))}" placeholder="服装、汉服、夜景"></label></div>`,
+      foot: btn('cancel', '取消') + btn('store', post.id ? '保存' : '存入图库', true),
+      onMount(body, foot) {
+        act(foot, 'cancel', shell.closeDialog);
+        act(foot, 'store', () => {
+          post.galleryStyle = body.querySelector('#galleryStyle').value.trim();
+          post.category = body.querySelector('#gallerySubject').value;
+          post.tags = body
+            .querySelector('#galleryTags')
+            .value.split(/[,，、]/)
+            .map((x) => x.trim())
+            .filter(Boolean);
+          if (!post.id) {
+            post.id = 'gallery-' + A.id();
+            (W.create().gallery ??= []).unshift(post);
+          }
+          shell.closeDialog();
+          A.persist();
+          CS.render();
+          done?.();
+          shell.toast('已保存到图库 · ' + (post.galleryStyle || post.title));
+        });
+      },
+    });
+  }
+  function collectWork(work, w, choice) {
+    const plan = w.draft?.seriesPlan,
+      version = choice < 0 ? '工作稿' : 'V' + (choice + 1);
+    const exists = (W.create().gallery || []).find(
+      (p) =>
+        p.workId === work.id &&
+        p.version === version &&
+        p.cover === w.cover &&
+        p.media.length === w.images.length &&
+        p.media.every(
+          (x, i) =>
+            x.img === w.images[i] &&
+            JSON.stringify(x.bindings || []) === JSON.stringify(CS.imageLinks.shot(w.shots?.[i])),
+        ),
+    );
+    if (exists) return classify(exists);
+    const style = plan?.style || (w.shots?.[0] && A.frame(w.shots[0]).recipe?.style);
+    const post = {
+      workId: work.id,
+      version,
+      title: w.title,
+      source: '创作台',
+      author: version,
+      model: w.model,
+      status: '草稿',
+      rights: '待核对',
+      cover: w.cover,
+      category: subjects.find((s) => w.category?.startsWith(s)) || '未分类',
+      tags: [...(w.features || [])],
+      galleryStyle: style?.files?.length ? style.name : '',
+      look: style?.files?.length ? structuredClone(style) : null,
+      promptOriginal: plan?.prompt || '',
+      promptZh: '',
+      media: w.images.map((img, i) => ({
+        img,
+        bindings: structuredClone(CS.imageLinks.shot(w.shots?.[i])),
+        label: plan?.rows[i]?.title || '第 ' + D.pad(i) + ' 张',
+        promptOverride: w.shots?.[i] ? (A.frame(w.shots[i]).recipe || w.shots[i].recipe)?.text : '',
+      })),
+    };
+    classify(post);
+  }
+  function restoreReleases() {
+    for (const post of W.create().gallery || []) {
+      if (!post.workId || !/^V[1-9]\d*$/.test(post.version) || post.media.every((m) => m.bindings)) continue;
+      const work = CS.hub.byId(post.workId);
+      const release = work && CS.hub.revisions(work)[Number(post.version.slice(1)) - 1];
+      if (!release?.shots || release.images.length !== post.media.length) continue;
+      post.media.forEach((m, i) => {
+        if (m.img === release.images[i]) m.bindings ??= structuredClone(CS.imageLinks.shot(release.shots[i]));
+      });
+    }
+  }
+  function referenceGroups() {
+    restoreReleases();
+    return posts()
+      .filter((c) => c.media?.some((m) => m.img))
+      .map((c) => ({
+        post: c,
+        name: c.title,
+        source: c.source,
+        imgs: c.media.map((m) => m.img).filter(Boolean),
+        labels: [
+          c.author,
+          c.sourceUrl,
+          c.category,
+          ...(c.tags || []),
+          ...c.media.flatMap((m) => [m.label, ...CS.imageLinks.labels(m.bindings)]),
+        ],
+        meta: [styleOf(c), c.source, c.author].filter(Boolean).join(' · ') || '参考图',
+      }));
+  }
+
+  function showPost(post, query = '', updated) {
+    const photos = post.media.filter((m) => m.img);
+    let current = query
+      ? Math.max(
+          0,
+          photos.findIndex((m) => CS.imageLinks.labels(m.bindings).some((x) => x.toLowerCase().includes(query))),
+        )
+      : 0;
+    shell.openDialog({
+      title: post.title,
+      wide: true,
+      body: '',
+      foot: btn('manage', '编辑资料') + btn('one', '使用本张') + btn('series', '新建组图', true),
+      onMount(body, foot) {
+        function draw() {
+          const photo = photos[current];
+          const text =
+            photo.custom ||
+            photo.promptZh ||
+            photo.promptOverride ||
+            (photo.inherit === false ? '' : post.promptZh || post.promptOriginal);
+          const link = /^https:\/\/(?:www\.)?(x\.com|twitter\.com)\//i.test(post.sourceUrl || '')
+            ? `<a href="${esc(post.sourceUrl)}" target="_blank" rel="noreferrer">查看原帖 ↗</a>`
+            : '';
+          body.innerHTML = `<div class="hub-detail"><div class="hub-preview">
+          <div class="hub-image"><img src="${esc(photo.img)}" alt=""><em>${D.pad(current)} / ${photos.length}</em></div>
+          <div class="hub-film">${photos.map((m, i) => `<button data-post-frame="${i}" aria-pressed="${i === current}"><img src="${esc(m.img)}" alt="${esc(m.label || D.pad(i))}"></button>`).join('')}</div></div>
+          <aside><small>${esc([post.source, post.author].filter(Boolean).join(' · '))}　${link}</small>
+          <h2>${esc(photo.label || post.title)}</h2><div class="img-parts"></div>${text ? `<p>${esc(text)}</p>` : ''}
+          <div class="hub-actions">${btn('organize', '分类与风格')}${post.look ? btn('reuseStyle', '沿用风格') : ''}${post.workId ? btn('original', '原作品') : ''}</div>
+          <h4>用这张图</h4><div class="hub-actions">${btn('person', '人像')}${btn('wear', '服装')}${btn('pose', '姿势')}${btn('scene', '场景')}${btn('style', '风格')}</div>
+          <h4>用整组 · ${photos.length} 张</h4><div class="hub-actions">${btn('look', '提取风格')}${btn('select', '多选')}</div>
+          </aside></div>`;
+          CS.imageLinks.mount(
+            body,
+            photo.bindings || [],
+            post.workId || post.source === 'AI 角色合成台' ? null : photo,
+            updated,
+          );
+          body.querySelectorAll('[data-post-frame]').forEach(
+            (el) =>
+              (el.onclick = () => {
+                current = +el.dataset.postFrame;
+                draw();
+              }),
+          );
+          for (const role of Object.keys(kinds))
+            act(body, role, () => CS.pick.open({ post, initial: current, role }));
+          act(body, 'organize', () => classify(post));
+          act(body, 'reuseStyle', () => CS.series.withStyle(post.look));
+          act(body, 'original', () => {
+            const w = CS.hub.byId(post.workId);
+            if (w) CS.hub.detail(w, /^V[0-9]+$/.test(post.version) ? Number(post.version.slice(1)) - 1 : undefined);
+            else shell.toast('找不到原作品');
+          });
+          act(body, 'look', () => CS.pick.open({ post, role: 'style', whole: true }));
+          act(body, 'select', () => CS.pick.open({ post }));
+        }
+        act(foot, 'manage', () =>
+          post.workId || post.source === '本地导入' ? classify(post) : CS.openReference(post),
+        );
+        act(foot, 'one', () => CS.pick.open({ post, initial: current }));
+        act(foot, 'series', () => CS.series.fromCase(post));
+        draw();
+      },
+    });
+  }
+  let firstGalleryView = new URLSearchParams(location.search).get('view');
   function mount(host, b, docked = false) {
-    let kind = 'all',
-      query = '',
-      page = 0,
-      rows = [];
+    const view = CS.hub.viewState(docked ? 'dock' : 'gallery', {
+      size: docked ? 16 : 24,
+      grouped: !docked && firstGalleryView === 'styles',
+    });
+    if (!docked) firstGalleryView = null;
+    let { origin = '', subject = '', lookName = '', kind = 'all', query = '', page, grouped } = view;
+    let rows = [];
     host.className = 'shelf ' + (docked ? 'sf-dock' : 'sf-page page-wide');
-    host.innerHTML = `<div class="sf-top"><div><h2>${docked ? '素材库' : '统一素材库'}</h2><small>${esc(CS.projectName(A.space()))} · 本地</small></div><div class="sf-actions">${docked ? '<button data-sf="expand" title="展开素材库">↗</button>' : btn('canvas', '回到画布')}${btn('add', I.upload + ' 导入', true)}</div></div>
- <input type="file" multiple hidden accept="image/jpeg,image/png,image/webp" id="sfUpload"><div class="sf-bar"><nav></nav><div class="sf-search"><input class="input" type="search" placeholder="搜索素材、套包或作品"></div></div>
+    host.innerHTML = `<div class="sf-top"><div><h2>图库</h2></div><div class="sf-actions">${docked ? '<button data-sf="expand" title="展开图库">↗</button>' : btn('makeTool', '') + btn('posts', '导入帖子')}${btn('choose', '选图')}${btn('add', docked ? '导入' : I.upload + ' 导入', true)}</div></div>
+ <input type="file" multiple hidden accept="image/jpeg,image/png,image/webp" id="sfUpload"><div class="sf-bar">${docked ? '' : '<div class="sf-modes"><button data-sf="images">全部图片</button><button data-sf="byStyle">按风格</button></div>'}<small class="sf-total"></small>
+    ${
+      docked
+        ? ''
+        : '<select id="sfSubject" aria-label="题材" class="select"><option value="">全部题材</option>' +
+          subjectOptions() +
+          '</select><select id="sfStyle" aria-label="风格分组" class="select"><option value="">全部风格</option><option>未分组</option>' +
+          names()
+            .map((x) => `<option>${esc(x)}</option>`)
+            .join('') +
+          '</select><select id="sfOrigin" class="select" aria-label="来源"><option value="">全部来源</option><option value="studio">创作台</option><option value="X">X 帖子</option><option value="local">本地导入</option><option value="other">其他来源</option></select>'
+    }
+    <div class="sf-search"><input class="input" type="search" placeholder="搜索名称、作者或关联 ID"></div></div>
  <div class="sf-filters"></div><div class="sf-list"></div><div class="sf-foot"></div>`;
     const q = (s) => host.querySelector(s);
+    q('input[type=search]').value = query;
+    if (!docked) {
+      q('#sfOrigin').value = origin;
+      q('#sfStyle').value = lookName;
+      q('#sfSubject').value = subject;
+    }
     act(host, 'expand', () => CS.navigate('img-library'));
-    act(host, 'canvas', () => CS.navigate('img-studio', 'wire'));
+    const toolByKind = { style: 'style' };
+    act(host, 'makeTool', () => CS.navigate('img-studio', toolByKind[kind]));
+    act(host, 'posts', () => CS.series.importPosts());
+    if (!docked) {
+      for (const key of ['images', 'byStyle'])
+        act(host, key, () => {
+          grouped = key === 'byStyle';
+          lookName = q('#sfStyle').value = '';
+          page = 0;
+          draw();
+        });
+      q('#sfSubject').onchange = (e) => {
+        subject = e.target.value;
+        page = 0;
+        draw();
+      };
+      q('#sfStyle').onchange = (e) => {
+        lookName = e.target.value;
+        grouped = false;
+        page = 0;
+        draw();
+      };
+    }
+    if (!docked)
+      q('#sfOrigin').onchange = (e) => {
+        origin = e.target.value;
+        kind = 'all';
+        page = 0;
+        draw();
+      };
+    act(host, 'choose', () =>
+      CS.pick.open({
+        tab: 'assets',
+        filterKind: kind === 'all' ? '' : kind,
+        role: kinds[kind] ? kind : undefined,
+      }),
+    );
     act(host, 'add', () => q('#sfUpload').click());
     const upload = (files) =>
       importPack(
         b,
         (k) => {
           kind = k;
+          if (!docked) {
+            q('#sfOrigin').value = origin = '';
+            q('#sfStyle').value = lookName = '';
+            q('#sfSubject').value = subject = '';
+          }
           q('input[type=search]').value = query = '';
           page = 0;
           draw();
@@ -351,36 +650,37 @@
     };
     function draw() {
       const bank = W.catalog(b),
-        tab = b.shelfTab || 'assets',
-        raw = { assets: assets(b, bank), outputs: outputs(b), works: works() };
-      q('nav').innerHTML = Object.entries(tabs)
-        .map(
-          ([k, v]) =>
-            `<button data-sftab="${k}" aria-pressed="${k === tab}">${v}${docked ? '' : ' <small>' + raw[k].length + '</small>'}</button>`,
-        )
+        saved = assets(b, bank).filter(
+          (row) => docked || (!isCharacter(row) && !CS.poses.isPose(row) && !CS.wardrobes.has(row)),
+        ),
+        posts = referenceGroups(),
+        all = [...saved.filter((r) => r.rank < 0), ...posts, ...saved.filter((r) => r.rank >= 0)],
+        raw = all.filter((r) => {
+          r.character = docked && isCharacter(r);
+          r.lookName = r.post ? styleOf(r.post) : r.look?.name || '';
+          r.subject =
+            r.post?.category?.split('/')[0] || (['person', 'wear', 'pose'].includes(r.kind) ? '人像摄影' : '');
+          const from =
+            r.source === 'X'
+              ? 'X'
+              : r.source === '本地导入'
+                ? 'local'
+                : ['创作台', 'AI 角色合成台', '成图复用'].includes(r.source) || r.look?.family
+                  ? 'studio'
+                  : 'other';
+          return (
+            (!origin || origin === from) &&
+            (!subject || subject === r.subject) &&
+            (!lookName || lookName === (r.lookName || '未分组'))
+          );
+        }),
+        filters = { all: '全部', final: '成品', reference: '参考图', ...kinds };
+      if (!docked)
+        Object.assign(filters, { person: '人像与发型', wear: '服装穿搭', pose: '姿势参考', style: '风格配方' });
+
+      q('.sf-filters').innerHTML = Object.entries(filters)
+        .map(([k, v]) => `<button data-kindfilter="${k}" aria-pressed="${k === kind}">${v}</button>`)
         .join('');
-      const filters =
-        tab === 'assets'
-          ? { all: '全部', ...kinds }
-          : tab === 'outputs'
-            ? { all: '全部', pass: '通过', rest: '待处理' }
-            : { all: '全部', draft: '草稿', final: '定稿' };
-      if (!Object.hasOwn(filters, kind)) kind = 'all';
-      q('.sf-filters').innerHTML =
-        Object.entries(filters)
-          .map(([k, v]) => `<button data-kindfilter="${k}" aria-pressed="${k === kind}">${v}</button>`)
-          .join('') + (tab === 'outputs' ? btn('past', '批次记录') : '');
-      act(host, 'past', history);
-      host.querySelectorAll('[data-sftab]').forEach(
-        (el) =>
-          (el.onclick = () => {
-            b.shelfTab = el.dataset.sftab;
-            query = q('input[type=search]').value = '';
-            page = 0;
-            kind = 'all';
-            draw();
-          }),
-      );
       host.querySelectorAll('[data-kindfilter]').forEach(
         (el) =>
           (el.onclick = () => {
@@ -389,23 +689,68 @@
             draw();
           }),
       );
-      const results = raw[tab].filter((r) => {
-        const category =
-          r.kind ||
-          (r.work ? (r.work.status === '定稿' ? 'final' : 'draft') : r.meta.endsWith('通过') ? 'pass' : 'rest');
-        return (
-          (kind === 'all' || kind === category) &&
-          [r.name, r.meta, r.run?.draft.title, ...(r.labels || [])].join(' ').toLowerCase().includes(query)
-        );
-      });
-      const size = docked ? 16 : 24,
-        total = Math.max(1, Math.ceil(results.length / size));
-      page = Math.min(page, total - 1);
-      rows = results.slice(page * size, page * size + size);
+      let results = raw.filter(
+        (r) =>
+          (kind === 'all' ||
+            (kind === 'final' && r.post?.workId) ||
+            kind === (r.post ? 'reference' : r.kind) ||
+            (r.post && kinds[kind] && r.post.tags?.some((t) => t.includes(kinds[kind])))) &&
+          [
+            r.name,
+            r.lookName,
+            r.subject,
+            r.meta,
+            ...r.labels,
+            ...(r.ids || []).flatMap((id) => CS.imageLinks.labels(b.uploads[id]?.bindings)),
+          ]
+            .join(' ')
+            .toLowerCase()
+            .includes(query),
+      );
+      if (!docked) {
+        const tool = q('[data-sf=makeTool]');
+        tool.hidden = !toolByKind[kind];
+        tool.textContent = D.names[toolByKind[kind]] || '';
+        q('[data-sf=images]').setAttribute('aria-pressed', !grouped);
+        q('[data-sf=byStyle]').setAttribute('aria-pressed', grouped);
+        q('.sf-list').classList.toggle('sf-folders', grouped);
+      }
+      if (grouped) {
+        const folders = new Map();
+        for (const row of results) {
+          const name = row.lookName || '未分组';
+          if (!folders.has(name)) folders.set(name, { name, imgs: [], sets: 0, folder: true });
+          const folder = folders.get(name);
+          folder.sets++;
+          folder.imgs.push(...row.imgs);
+        }
+        results = [...folders.values()].sort((a, b) => Number(a.name === '未分组') - Number(b.name === '未分组'));
+      }
+      q('.sf-total').textContent = results.length + (grouped ? ' 个风格分组' : ' 项');
+      Object.assign(view, { origin, subject, lookName, grouped, query, kind, page });
+      q('.sf-foot').innerHTML =
+        '<div class="sf-pages"></div>' +
+        (docked ? '' : `<div>${btn('cases', '管理提示词')}${btn('refs', '管理分类')}</div>`);
+      rows = CS.hub.paginate(
+        q('.sf-pages'),
+        results,
+        view,
+        () => {
+          page = view.page;
+          draw();
+        },
+        docked,
+      );
+      page = view.page;
       q('.sf-list').innerHTML =
         rows
           .map((r, i) => {
             const imgs = r.imgs;
+            if (r.folder)
+              return `<button class="sf-folder" data-folder="${i}"><div class="hub-montage m${Math.min(3, imgs.length)}">${imgs
+                .slice(0, 3)
+                .map((img) => `<img src="${esc(img)}" alt="">`)
+                .join('')}</div><b>${esc(r.name)}</b><small>${r.sets} 组 · ${imgs.length} 张</small></button>`;
             const label =
               r.kind === 'person' && r.asset === 'snow'
                 ? 'sf-face'
@@ -414,7 +759,7 @@
                   : r.kind === 'pose'
                     ? 'sf-rig'
                     : '';
-            return `<div class="sf-card ${label}" data-card="${i}" draggable="true" tabindex="0" role="button" title="${esc(r.name)}"><div class="sf-art"><img src="${esc(imgs[0])}" alt="" draggable="false">${imgs.length > 1 ? `<span>${imgs.length} 张</span>` : ''}${
+            return `<div class="sf-card ${label}" data-card="${i}" draggable="true" tabindex="0" role="button" title="${esc(r.name)}"><div class="sf-art"><img src="${esc(r.post?.cover || imgs[0])}" alt="" draggable="false">${imgs.length > 1 ? `<span>${imgs.length} 张</span>` : ''}${
               r.kind === 'style'
                 ? `<div class="sf-colors">${(bank[r.ids[0]].style.swatches || [])
                     .filter((x) => /^#[a-f\d]{6}$/i.test(x))
@@ -422,47 +767,45 @@
                     .join('')}</div>`
                 : ''
             }</div>
- <div class="sf-caption"><b>${esc(r.name)}</b><small>${esc(r.meta)}</small><button title="${r.kind ? '加入画布' : '用作参考'}" data-place="${i}">＋</button></div></div>`;
+ <div class="sf-caption"><b>${esc(r.name)}</b><small>${esc(r.character ? '角色卡 · ' + r.imgs.length + ' 张身份参考' : r.meta)}</small><button title="${r.kind ? '加入画布' : '用作参考'}" data-place="${i}">＋</button></div></div>`;
           })
           .join('') ||
-        `<div class="sf-empty">${query ? '没有匹配的素材' : tab === 'outputs' ? '暂无生成产物' : '暂无素材'}${btn('reset', query ? '清空搜索' : tab === 'outputs' ? '去创作' : '导入素材')}</div>`;
+        `<div class="sf-empty">${query ? '没有匹配的素材' : '暂无素材'}${btn('reset', query || kind !== 'all' || origin || lookName || subject ? '清空筛选' : '导入素材')}</div>`;
+      host.querySelectorAll('[data-folder]').forEach(
+        (el) =>
+          (el.onclick = () => {
+            lookName = rows[+el.dataset.folder].name;
+            grouped = false;
+            q('#sfStyle').value = lookName;
+            page = 0;
+            draw();
+          }),
+      );
       q('.sf-list').scrollTop = 0;
       act(host, 'reset', () => {
-        if (query) {
-          query = q('input[type=search]').value = '';
+        if (query || kind !== 'all' || origin || lookName || subject) {
+          origin = lookName = subject = '';
+          kind = 'all';
+          page = 0;
+          if (!docked) for (const id of ['#sfOrigin', '#sfSubject', '#sfStyle']) q(id).value = '';
+          q('input[type=search]').value = query = '';
           draw();
-        } else if (tab === 'outputs') {
-          if (docked) {
-            b.shelfTab = 'assets';
-            draw();
-          } else CS.navigate('img-studio', 'wire');
         } else q('#sfUpload').click();
       });
       host.querySelectorAll('[data-card]').forEach((el) => {
         const r = rows[+el.dataset.card];
         el.onclick = (e) => {
+          if (r.post)
+            return e.target.closest('[data-place]') ? CS.pick.open({ post: r.post }) : showPost(r.post, query, draw);
           if (e.target.closest('[data-place]')) return r.kind ? send(r) : asRef(r.imgs[0], r.name);
-          inspect(r, b);
+          inspect(r, b, draw, query);
         };
         el.onkeydown = (e) => {
           if (e.key === 'Enter' && e.target === el) el.click();
         };
         el.ondragstart = (e) => e.dataTransfer.setData('text/x-shelf', el.dataset.card);
       });
-      q('.sf-foot').innerHTML =
-        `<small>${results.length} 项</small><div>${total > 1 ? btn('prev', '‹', false, page === 0) + ' ' + (page + 1) + ' / ' + total + ' ' + btn('next', '›', false, page === total - 1) : ''}</div>` +
-        (docked
-          ? ''
-          : `<div>${btn('chars', '角色档案')}${btn('refs', '参考图库')}${btn('works', '作品管理')}</div>`);
-      for (const key of ['chars', 'refs', 'works']) act(host, key, () => CS.navigate('img-' + key));
-      act(host, 'prev', () => {
-        page--;
-        draw();
-      });
-      act(host, 'next', () => {
-        page++;
-        draw();
-      });
+      for (const key of ['cases', 'refs']) act(host, key, () => CS.navigate('img-' + key));
     }
     draw();
     return { draw, get: (i) => rows[i] };
@@ -472,5 +815,18 @@
     stage.innerHTML = '<section></section>';
     mount(stage.firstChild, W.create());
   };
-  CS.shelf = { mount, history, asRef, convert, inspect };
+  CS.shelf = {
+    isCharacter,
+    posts,
+    collectWork,
+    styleOf,
+    assets,
+    outputs,
+    openRun,
+    mount,
+    history,
+    asRef,
+    convert,
+    inspect,
+  };
 })();

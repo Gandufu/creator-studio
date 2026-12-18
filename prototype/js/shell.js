@@ -5,10 +5,11 @@ window.CS = window.CS || {};
     {
       id: 'image', label: '图像创作', icon: 'image', defaultRoute: 'img-studio',
       items: [
-        { route: 'img-studio', label: '图像生成台' },
-        { route: 'img-library', label: '统一素材库' },
-        { route: 'img-works', label: '作品与套图', count: function () { return window.CS.state.image.works.length; } },
-        { route: 'img-cases', label: '案例与提示词', count: function () { return window.CS.state.image.cases.length; } }
+        { route: 'img-studio', label: '创作台' },
+        { route: 'img-chars', label: '角色卡' },
+        { route: 'img-poses', label: '白模' },
+        { route: 'img-wardrobes', label: '服装' },
+        { route: 'img-library', label: '图库' }
       ]
     },
     {
@@ -28,7 +29,7 @@ window.CS = window.CS || {};
     {
       id: 'ui', label: 'UI 风格', icon: 'ui', defaultRoute: 'ui-works',
       items: [
-        { route: 'ui-works', label: 'UI 创作与项目', count: function () { return window.CS.state.ui.projects.length; } },
+        { route: 'ui-works', label: 'UI 作品', count: function () { return window.CS.state.ui.projects.length; } },
         { route: 'ui-systems', label: '风格包', count: function () { return window.CS.state.ui.systems.length; } },
         { route: 'ui-skills', label: '设计技能', count: function () { return window.CS.state.ui.skills.length; } }
       ]
@@ -43,24 +44,30 @@ window.CS = window.CS || {};
   ];
 
   var ROUTE_META = {
-    'home': { domain: null, parent: '工作台', title: '概览', scope: 'filter' },
-    'img-library': { domain:'image', parent:'图像创作', title:'统一素材库', scope:'save' },
-    'img-works': { domain: 'image', parent: '图像创作', title: '我的作品与套图', scope: 'filter' },
-    'img-studio': { domain: 'image', parent: '图像创作', title: '图像生成台', scope: 'save' },
-    'img-chars': { domain: 'image', parent: '图像创作', title: '角色库 (32格)', scope: 'global' },
-    'img-refs': { domain: 'image', parent: '图像创作', title: '参考图库', scope: 'global' },
-    'img-cases': { domain: 'image', parent: '图像创作', title: '案例与提示词', scope: 'global' },
-    'vid-works': { domain: 'video', parent: '视频创作', title: '我的影片', scope: 'filter' },
-    'vid-assets': { domain: 'video', parent: '视频创作', title: '运镜与配音库', scope: 'global' },
-    'ppt-works': { domain: 'ppt', parent: 'PPT 演示', title: '我的 PPT', scope: 'filter' },
-    'ppt-templates': { domain: 'ppt', parent: 'PPT 演示', title: '母版模板库', scope: 'global' },
-    'ui-works': { domain: 'ui', parent: 'UI 风格', title: 'UI 创作与项目', scope: 'filter' },
-    'ui-systems': { domain: 'ui', parent: 'UI 风格', title: '风格包', scope: 'global' },
-    'ui-skills': { domain: 'ui', parent: 'UI 风格', title: '设计技能', scope: 'global' },
-    'game-works': { domain: 'game', parent: '游戏资产', title: '我的游戏资产', scope: 'filter' },
-    'game-specs': { domain: 'game', parent: '游戏资产', title: '引擎规范与贴图库', scope: 'global' },
-    'cms': { domain: null, parent: '内容发布', title: '独立图文与口播', scope: 'standalone' },
-    'settings': { domain: null, parent: 'MCP 与设置', title: '接入与存储配置', scope: 'global' }
+    'home': { domain: null, parent: '工作台', title: '概览' },
+    'img-library': { domain:'image', parent:'图像创作', title:'图库' },
+    'img-works': { domain: 'image', parent: '图像创作', title: '创作台' },
+    'img-studio': { domain: 'image', parent: '图像创作', title: '创作台' },
+    'img-chars': { domain: 'image', parent: '图像创作', title: '角色卡' },
+    'img-wardrobes': { domain: 'image', parent: '图像创作', title: '服装' },
+    'img-wardrobe': { domain: 'image', parent: '图像创作', title: '服装制作' },
+    'img-poses': { domain: 'image', parent: '图像创作', title: '白模' },
+    'img-pose': { domain: 'image', parent: '图像创作', title: '白模创作' },
+    'img-cast': { domain: 'image', parent: '图像创作', title: '新建角色' },
+    'img-card': { domain: 'image', parent: '图像创作', title: '角色详情' },
+    'img-refs': { domain: 'image', parent: '图像创作', title: '参考图库' },
+    'img-cases': { domain: 'image', parent: '图像创作', title: '图库 · 参考图与提示词' },
+    'vid-works': { domain: 'video', parent: '视频创作', title: '我的影片' },
+    'vid-assets': { domain: 'video', parent: '视频创作', title: '运镜与配音库' },
+    'ppt-works': { domain: 'ppt', parent: 'PPT 演示', title: '我的 PPT' },
+    'ppt-templates': { domain: 'ppt', parent: 'PPT 演示', title: '母版模板库' },
+    'ui-works': { domain: 'ui', parent: 'UI 风格', title: 'UI 作品' },
+    'ui-systems': { domain: 'ui', parent: 'UI 风格', title: '风格包' },
+    'ui-skills': { domain: 'ui', parent: 'UI 风格', title: '设计技能' },
+    'game-works': { domain: 'game', parent: '游戏资产', title: '我的游戏资产' },
+    'game-specs': { domain: 'game', parent: '游戏资产', title: '引擎规范与贴图库' },
+    'cms': { domain: null, parent: '内容发布', title: '独立图文与口播' },
+    'settings': { domain: null, parent: 'MCP 与设置', title: '接入与存储配置' }
   };
 
   var toastTimer = null;
@@ -103,9 +110,10 @@ window.CS = window.CS || {};
 
     html.push('<div class="sb-section">业务创作</div>');
 
+    const navRoute = imageRoot(st);
     NAV_DOMAINS.forEach(function (dom) {
       var isOpen = st.expandedDomain === dom.id;
-      var hasActive = dom.items.some(function (it) { return it.route === st.route; });
+      var hasActive = dom.items.some(function (it) { return it.route === navRoute; });
       html.push('<div class="sb-group' + (isOpen ? ' open' : '') + '">');
       html.push(
         '<button class="sb-item' + (hasActive && !isOpen ? ' active' : '') + '" data-domain-toggle="' + dom.id + '">' +
@@ -118,7 +126,7 @@ window.CS = window.CS || {};
       dom.items.forEach(function (it) {
         var c = it.count ? it.count() : null;
         html.push(
-          '<button class="sb-sub-item' + (st.route === it.route ? ' active' : '') + '" data-route="' + it.route + '">' +
+          '<button class="sb-sub-item' + (navRoute === it.route ? ' active' : '') + '" data-route="' + it.route + '">' +
             '<span>' + it.label + '</span>' +
             (c != null ? '<span class="sb-count">' + c + '</span>' : '') +
           '</button>'
@@ -143,51 +151,62 @@ window.CS = window.CS || {};
     nav.innerHTML = html.join('');
   }
 
+  function imageRoot(st) {
+    if (st.route === 'img-card' || st.route === 'img-cast') return 'img-chars';
+    if (st.route === 'img-wardrobe') return 'img-wardrobes';
+    if (st.route === 'img-pose') return 'img-poses';
+    if (['img-cases','img-refs'].includes(st.route)) return 'img-library';
+    if (st.route === 'img-works') return 'img-studio';
+    if (st.route === 'img-studio' && st.toolOrigin === 'library' &&
+        st.desk === 'style') return 'img-library';
+    return st.route;
+  }
+
+  function renderCrumb() {
+    const {state:st, desks, series, esc} = window.CS;
+    const crumb = document.getElementById('topbarCrumb');
+    if (!crumb) return;
+    const meta = ROUTE_META[st.route] || {parent:'工作台'};
+    const parts = ['<span>'+esc(meta.parent)+'</span>'];
+    let title = meta.title;
+    if (meta.domain === 'image') {
+      const root = imageRoot(st);
+      const leaf = st.route === 'img-studio'
+        ? (st.desk === 'series' ? series.pageTitle : desks.names[st.desk])
+        : ({'img-works':'选片与定稿','img-cases':'参考图与提示词','img-refs':'参考图库','img-pose':'白模创作','img-wardrobe':'服装制作','img-cast':window.CS.characters?.draftTitle || '新建角色','img-card':st.image.characters.find(c=>c.id===st.image.activeCharId)?.name || '角色详情'})[st.route];
+      if (leaf) {
+        parts.push('<button data-up="'+root+'">'+ROUTE_META[root].title+'</button>');
+        title = leaf;
+        if (st.desk === 'board' && series.focus) {
+          parts.push('<button data-up="series">组图编排</button>');
+        }
+      }
+    }
+    if (title) parts.push('<strong aria-current="page">'+esc(title)+'</strong>');
+    crumb.innerHTML = parts.join('<span class="crumb-sep" aria-hidden="true">/</span>');
+    crumb.querySelectorAll('[data-up]').forEach(button=>button.onclick=()=>{
+      const parent=button.dataset.up;
+      if (parent==='series') {
+        if(st.desk==='board') return desks.nav('wire');
+        return window.CS.navigate('img-studio','series');
+      }
+      window.CS.navigate(parent, parent==='img-studio'?'recent':null);
+    });
+  }
+
   function renderTopbar() {
     var st = window.CS.state;
     var ic = window.CS.ICONS;
-    var meta = ROUTE_META[st.route] || { parent: '工作台', title: '' };
-    var crumb = document.getElementById('topbarCrumb');
-    if (crumb) {
-      crumb.innerHTML = '<span>' + meta.parent + '</span>' +
-        (meta.title ? '<span class="crumb-sep">/</span><strong>' + meta.title + '</strong>' : '');
-    }
+    renderCrumb();
 
-    const imageArea = meta.domain === 'image';
-    document.getElementById('driveLabel').textContent = imageArea ? 'Drive 预览' : 'Drive 已同步';
-    document.querySelector('.sb-user-sub').textContent = imageArea ? '本机工作区 · 原型' : '本机工作区 · Drive 已连';
-    var curProj = st.projects.find(function (p) { return p.id === st.projectFilter; }) || st.projects[0];
-    var ctxWrap = document.getElementById('ctxBtn') ? document.getElementById('ctxBtn').parentElement : null;
-    var ctxBtn = document.getElementById('ctxBtn');
-    if (ctxBtn && ctxWrap) {
-      if (meta.scope === 'global' || meta.scope === 'standalone') {
-        ctxBtn.style.display = 'none';
-      } else {
-        ctxBtn.style.display = 'inline-flex';
-        var prefix = meta.scope === 'save' ? '' : '';
-        var displayName = (meta.scope === 'save' && curProj.id === 'all') ? '自由草稿箱' : curProj.name;
-        ctxBtn.innerHTML = ic.folder + '<span>' + prefix + window.CS.esc(displayName) + '</span>' + ic.chevDown;
-      }
-    }
-
-    var ctxPop = document.getElementById('ctxPop');
-    if (ctxPop) {
-      ctxPop.innerHTML = st.projects.map(function (p) {
-        return '<button class="pop-item' + (p.id === st.projectFilter ? ' active' : '') + '" data-set-project="' + p.id + '">' +
-          '<span>' + window.CS.esc(p.name) + '</span>' +
-          (p.id === st.projectFilter ? '<span style="font-size:11px;">当前</span>' : '') +
-        '</button>';
-      }).join('') +
-      '<div class="divider"></div>' +
-      '<button class="pop-item" id="newProjectBtn" style="color:var(--accent);font-weight:600;">+ 新建归档项目</button>';
-    }
-
+    document.getElementById('driveLabel').textContent = 'Drive 预览';
+    document.querySelector('.sb-user-sub').textContent = '本机工作区 · 原型';
     // Frame Set sticky recipe indicator when browsing image refs/cases/chars
     var jumpBtn = document.getElementById('recipeJumpBtn');
     if (jumpBtn) {
       var s = st.image.studio;
       var slots = (s.mainId ? 1 : 0) + (s.charId ? 1 : 0) + (s.costumeIds.length ? 1 : 0) + (s.poseIds.length ? 1 : 0);
-      var inImageBrowse = st.route === 'img-refs' || st.route === 'img-cases' || st.route === 'img-chars';
+      var inImageBrowse = st.route === 'img-refs' || st.route === 'img-cases';
       if (inImageBrowse && slots > 0) {
         jumpBtn.style.display = 'inline-flex';
         jumpBtn.textContent = '生成台 (' + slots + '/4)';
@@ -232,24 +251,18 @@ window.CS = window.CS || {};
   }
 
   function openDriveModal() {
-    var st = window.CS.state;
     var tree = [
       '/CreatorStudio_Workspace/',
-      '├── 00_Global_Assets/',
-      '│   ├── Image_Characters_32/',
-      '│   ├── Image_Refs/{Pose,Costume,Scene}/',
-      '│   ├── Video_Motion_Voices/',
-      '│   ├── PPT_Masters/',
-      '│   ├── UI_Design_Systems/',
-      '│   └── Game_Engine_Specs/',
-      '├── 01_Quick_Drafts/',
-      '└── Projects/'
+      '├── 图库/',
+      '│   ├── 角色卡/',
+      '│   ├── 参考图/',
+      '│   └── 成品/',
+      '├── 图像创作/',
+      '├── 视频创作/',
+      '├── PPT 演示/',
+      '├── UI 风格/',
+      '└── 游戏资产/'
     ];
-    st.projects.filter(function (p) { return p.id !== 'all' && p.id !== 'drafts'; }).forEach(function (p) {
-      tree.push('    ├── ' + p.name + '/');
-      tree.push('    │   ├── Images/  Videos/  PPT/  UI/  Game/');
-    });
-
     openDialog({
       title: 'Google Drive 同步目录',
       body:
@@ -270,32 +283,6 @@ window.CS = window.CS || {};
     });
   }
 
-  function openNewProjectModal() {
-    openDialog({
-      title: '新建归档项目',
-      body:
-        '<div class="field">' +
-          '<label>项目名称</label>' +
-          '<input class="input" id="npName" placeholder="例如：秋季新品视觉企划" autofocus>' +
-        '</div>',
-      foot:
-        '<button class="btn btn-secondary" data-close-dialog>取消</button>' +
-        '<button class="btn btn-primary" id="npSubmit">创建项目</button>',
-      onMount: function (body, foot) {
-        foot.querySelector('#npSubmit').addEventListener('click', function () {
-          var val = (body.querySelector('#npName').value || '').trim();
-          if (!val) { toast('请输入项目名称'); return; }
-          var id = 'proj-' + Date.now();
-          window.CS.state.projects.push({ id: id, name: val, path: '/CreatorStudio_Workspace/Projects/' + val });
-          window.CS.state.projectFilter = id;
-          closeDialog();
-          toast('已创建项目');
-          window.CS.render();
-        });
-      }
-    });
-  }
-
   function renderCmdList(query) {
     var q = (query || '').trim().toLowerCase();
     var list = document.getElementById('cmdList');
@@ -304,6 +291,9 @@ window.CS = window.CS || {};
     Object.keys(ROUTE_META).forEach(function (r) {
       var m = ROUTE_META[r];
       items.push({ label: m.parent + ' · ' + m.title, sub: '页面', action: function () { window.CS.navigate(r); } });
+    });
+    window.CS.state.image.characters.forEach(function (c) {
+      items.push({ label: c.name, sub: '角色卡', action: function () { window.CS.characters.show(c); } });
     });
     window.CS.state.image.works.forEach(function (w) {
       items.push({ label: w.title, sub: '图像作品', action: function () { window.CS.openImageWork(w); } });
@@ -400,12 +390,12 @@ window.CS = window.CS || {};
     closeDialog: closeDialog,
     renderSidebar: renderSidebar,
     renderTopbar: renderTopbar,
+    renderCrumb: renderCrumb,
     renderBulkBar: renderBulkBar,
     renderPager: renderPager,
     renderFacetTree: renderFacetTree,
     renderActiveFilterBar: renderActiveFilterBar,
     openDriveModal: openDriveModal,
-    openNewProjectModal: openNewProjectModal,
     renderCmdList: renderCmdList
   };
 })();

@@ -2,7 +2,7 @@
 
   'use strict';
   const {esc,shell,state,imageEngine:E,imageSession:A,imageTools:T,imageLab:lab}=CS,im=state.image,s=im.studio;
-  const names={wire:'连线画布',board:'成品画板',generate:'快捷创作',character:'角色制作',pose:'白模制作',wardrobe:'服装制作',style:'风格实验',review:'组图审片'};
+  const names={records:'生成记录',series:'组图编排',wire:'连线画布',board:'成品画板',generate:'快捷创作',character:'角色卡',pose:'白模制作',wardrobe:'服装制作',style:'风格实验',review:'组图审片'};
   const renderers={},pad=n=>String(n+1).padStart(2,'0');
   const nav=(key)=>{if(CS.series?.route(key))return;if(key==='board'&&CS.boardFromWire)return CS.boardFromWire();state.desk=key;CS.render();};
   const btn=(key,title,primary=false,disabled=false)=>`<button data-do="${key}" class="btn btn-${primary?'primary':'secondary'}" ${disabled?'disabled':''}>${esc(title)}</button>`;
@@ -104,25 +104,12 @@
   CS.views['img-studio']=stage=>{
     const key=Object.hasOwn(renderers,state.desk)?state.desk:'generate';
     state.desk=key;
-    if(key==='generate')old(stage);
-    else{
-      state.selection=null;
-      stage.className='stage no-scroll';
-      stage.innerHTML='<div class="dt-work" data-view="'+key+'"></div>';
-    }
-    const bar=document.createElement('div');
-    bar.className='dt-bar';
-    const shown=key==='wire'?CS.wirePlan.lastRun()||A.batch:A.batch;
-    const counts=CS.continuity.audit(shown.items.filter(o=>A.frame(o).review?.result==='通过')).valid.length;
-    bar.innerHTML=`<nav>${Object.entries(names).map(([k,title])=>`<button data-desk="${k}" aria-current="${key===k?'page':'false'}">${title}${k==='review'?`<em>${counts}/${shown.items.length}</em>`:''}</button>`).join('')}</nav>
-    <div class="dt-project"><span>${esc(key==='wire'?'图像生成':shown.draft.wire||shown.draft.series?shown.draft.title:s.title)}</span><i></i>${key==='wire'?'本地画布':shown.draft.series?'组图样片':shown.draft.wire?'画布选片':A.busy?'制作中':A.trial?.failed?'部分失败':A.trial?'待确认':A.batch.approval?'已续拍':'本地演示'}</div>`;
-    stage.prepend(bar);
-    bar.querySelectorAll('button').forEach(el=>el.onclick=()=>{if(!A.busy)nav(el.dataset.desk);});
-    if(key!=='generate'){
-      const root=stage.querySelector('.dt-work');
-      renderers[key](root);
-    }
+    if(key==='generate')return old(stage);
+    state.selection=null;
+    stage.className='stage no-scroll';
+    stage.innerHTML='<div class="dt-work" data-view="'+key+'"></div>';
+    renderers[key](stage.firstChild);
   };
-  CS.desks={renderers,nav,btn,choices,input,file,split,src,sources,events,side,segment,field,line,check,checkDialog,withBaseline,compile,pad,kinds};
+  CS.desks={names,renderers,nav,btn,choices,input,file,split,src,sources,events,side,segment,field,line,check,checkDialog,withBaseline,compile,pad,kinds};
 
 })();
