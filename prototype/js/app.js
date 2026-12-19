@@ -177,5 +177,5 @@ window.CS = window.CS || {};
   window.CS.closeEditor = closeEditor;
   window.CS.render = render;
 
-  document.addEventListener('DOMContentLoaded', async ()=>{await window.CS.imageReady;window.CS.series.seed();window.CS.series.loadDemo();boot();});
+  document.addEventListener('DOMContentLoaded', async ()=>{await window.CS.imageReady;window.CS.series.seed();window.CS.atlas.seed();window.CS.series.loadDemo();boot();});
 })();

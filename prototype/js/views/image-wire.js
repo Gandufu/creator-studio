@@ -63,7 +63,7 @@
     function list() {
       for (const k of types) lib[k] = [];
       for (const v of Object.values(bank)) {
-        if (!v.snapshotOf&&!v.transient) lib[v.kind].push(v.id);
+        if (!v.snapshotOf && !v.transient) lib[v.kind].push(v.id);
         titles[v.id] = v.name;
         images[v.id] = v.img;
       }
@@ -95,10 +95,10 @@
       style: ['混合参考', '逐风格'],
     };
 
-    if (!cache.has(board)) cache.set(board,new Map());
-    const stacks=cache.get(board);
-    if(!stacks.has(board.canvasId))stacks.set(board.canvasId,{undo:[],redo:[]});
-    const { undo, redo }=stacks.get(board.canvasId);
+    if (!cache.has(board)) cache.set(board, new Map());
+    const stacks = cache.get(board);
+    if (!stacks.has(board.canvasId)) stacks.set(board.canvasId, { undo: [], redo: [] });
+    const { undo, redo } = stacks.get(board.canvasId);
     let sel = '',
       drag = null,
       pending = null,
@@ -166,7 +166,10 @@
       if (n.each === 2) {
         const grouped = new Map();
         for (const id of ids) {
-          const key = bank[id].asset || id;
+          const key =
+            n.type === 'pose' && bank[id].view
+              ? JSON.stringify([bank[id].asset || id, bank[id].view])
+              : bank[id].asset || id;
           if (!grouped.has(key)) grouped.set(key, []);
           grouped.get(key).push(id);
         }
@@ -174,6 +177,7 @@
       }
       return n.each ? ids.map((id) => [id]) : ids.length ? [ids] : [];
     }
+    const lockState = (m) => Object.fromEntries(types.filter((k) => input(m, k)?.locked).map((k) => [k, true]));
     function plan(m) {
       if (!m) return { size: 0, missing: ['合成'] };
       const sets = types.map((t) => {
@@ -224,7 +228,9 @@
         tell('每批最多 48 镜，请减少组合');
         return;
       }
-      const tasks = Array.from({ length: z.size }, (_, i) => W.compile(m, z.item(i), i, bank));
+      const tasks = Array.from({ length: z.size }, (_, i) =>
+        W.compile({ ...m, locks: lockState(m) }, z.item(i), i, bank),
+      );
       m.tickets ??= {};
       for (const r of tasks) {
         const key = JSON.stringify([r.wireInputs, r.text, r.input.model]);
@@ -519,7 +525,7 @@
       return `<button class="socket ${side} ${on ? '' : 'blank'}" data-side="${side}" data-role="${role}" title="${names[role]}${side === 'in' ? '输入' : '输出'}" aria-label="${names[role]}${side === 'in' ? '输入' : '输出'}" style="top:${top}px;--h:${hue(role)}"></button>`;
     }
     const topBar = (n) =>
-      `<div class="title">${ico(n.type, 18)}<span>${names[n.type]}</span>${types.includes(n.type) ? `<small>${n.ids.length - n.off.length} / ${n.ids.length}</small>` : ''}<div class="grow"></div>${n.type === 'mix' ? '<small class="tip">配方</small>' : ''}${n.type === 'result' ? '<button data-btn="openBoard" class="tip">成品画板 ↗</button>' : ''}<button class="ic" title="组件菜单" data-btn="more">${ico('more')}</button></div>`;
+      `<div class="title">${ico(n.type, 18)}<span>${names[n.type]}</span>${types.includes(n.type) ? `<small>${n.ids.length - n.off.length} / ${n.ids.length}</small>${CS.atlas.lock(n.locked, 'data-btn="lock"')}` : ''}<div class="grow"></div>${n.type === 'mix' ? '<small class="tip">配方</small>' : ''}${n.type === 'result' ? '<button data-btn="openBoard" class="tip">成品画板 ↗</button>' : ''}<button class="ic" title="组件菜单" data-btn="more">${ico('more')}</button></div>`;
     function source(n) {
       const k = n.type;
       const pictures = n.each === 2 ? setsFor(n, true) : n.ids.map((id) => [id]);
@@ -534,7 +540,7 @@
             })
             .join('') || '<button class="empty" data-btn="pick">＋ 选择素材</button>'
         }</div>
- <div class="under"><select data-group aria-label="分组方式">${groups[k].map((v, i) => `<option value="${i}" ${i === +n.each ? 'selected' : ''}>${v}</option>`).join('')}</select><div class="grow"></div><button data-btn="pick">选材</button><button data-btn="upload" title="添加本地图片" class="ic">${ico('add')}</button></div>${port(n, 'out', k, 94)}`
+ <div class="under"><select data-group aria-label="分组方式" ${n.locked ? 'disabled' : ''}>${groups[k].map((v, i) => `<option value="${i}" ${i === +n.each ? 'selected' : ''}>${v}</option>`).join('')}</select><div class="grow"></div>${['wear', 'pose'].includes(k) && !n.locked ? `<button data-btn="match" title="智能匹配">匹配</button>` : ''}<button data-btn="pick" ${n.locked ? 'disabled' : ''}>选材</button><button data-btn="upload" ${n.locked ? 'disabled' : ''} title="添加本地图片" class="ic">${ico('add')}</button></div>${port(n, 'out', k, 94)}`
       );
     }
     function mix(n) {
@@ -673,7 +679,18 @@
       if (match !== undefined) pin(preview(m, z, match).img, board.title + ' · ' + D.pad(match));
     }
     $('#showPrints').onclick = comparePrints;
-    $('#sgOpen').onclick=()=>D.nav('series');
+    $('#sgOpen').onclick = () => {
+      const selected = node(sel);
+      const mix =
+        selected?.type === 'mix'
+          ? selected
+          : selected?.type === 'result'
+            ? input(selected, 'mix')
+            : graph.nodes.find((m) => m.type === 'mix' && types.some((k) => input(m, k) === selected && selected)) ||
+              graph.nodes.filter((n) => n.type === 'mix').at(-1);
+      if (!mix) return CS.series.blank();
+      return CS.series.fromMix(mix, plan(mix), bank, lockState(mix));
+    };
     function worldPoint(x, y) {
       const r = plane.getBoundingClientRect();
       return [(x - r.x - tx) / scale, (y - r.y - ty) / scale];
@@ -809,6 +826,10 @@
       lines();
     };
     function disconnect(n, k) {
+      if (input(n, k)?.locked) {
+        end();
+        return tell('先解锁' + names[k]);
+      }
       save();
       graph.links = graph.links.filter(([a, b]) => !(b === n.id && node(a).type === k));
       end();
@@ -816,6 +837,10 @@
     }
     function connect(a, b) {
       if (!a || !b || !pairs(b.type).includes(a.type)) return tell('请连接同色接口');
+      if (input(b, a.type)?.locked) {
+        end();
+        return tell('先解锁' + names[a.type]);
+      }
       save();
       graph.links = graph.links.filter(([from, to]) => to !== b.id || node(from).type !== a.type);
       link(a, b);
@@ -900,6 +925,7 @@
       );
     }
     function remove(n) {
+      if (n.locked) return tell('先解锁' + names[n.type]);
       save();
       graph.nodes = graph.nodes.filter((x) => x !== n);
       graph.links = graph.links.filter((l) => !l.includes(n.id));
@@ -913,10 +939,39 @@
       if (!dialog.open) dialog.showModal();
     }
 
-    function pick(n) {
+    function pick(n, mode = '全部') {
+      if (n.locked) return tell('先解锁' + names[n.type]);
+      if (['pose', 'wear'].includes(n.type)) {
+        const mix = graph.nodes.find((m) => m.type === 'mix' && input(m, n.type) === n);
+        const hint = [
+          mix?.prompt,
+          board.title,
+          ...(mix ? input(mix, 'scene')?.ids || [] : []).map((i) => titles[i]),
+        ].join(' ');
+        const initial = n.ids
+          .filter((i) => !n.off.includes(i))
+          .map((i) => bank[i])
+          .filter(Boolean);
+        return CS.atlas.choose(n.type, {
+          bank,
+          mode,
+          initial,
+          hint,
+          multi: true,
+          wire: true,
+          title: n.type === 'pose' ? '选择白模 · 按机位编排' : '选择服装 · 同款多视图',
+          onApply(files) {
+            if (n.locked || node(n.id) !== n) return;
+            save();
+            n.ids = files.map((f) => (f.snapshotOf ? f.id : freezeAsset(f.id)));
+            n.off = [];
+            render();
+          },
+        });
+      }
       const k = n.type,
         ids = new Set(n.ids.filter((i) => !n.off.includes(i)));
-      const options = [...n.ids.filter((i) => bank[i]?.snapshotOf||bank[i]?.transient), ...lib[k]];
+      const options = [...n.ids.filter((i) => bank[i]?.snapshotOf || bank[i]?.transient), ...lib[k]];
       const draw = () => {
         const scroll = dialog.scrollTop;
         modal(
@@ -940,7 +995,10 @@
           dialog.close();
           render();
         };
-        $('#fromAll').onclick=()=>{dialog.close();CS.pick.open({tab:'assets',role:k,wireTarget:n});};
+        $('#fromAll').onclick = () => {
+          dialog.close();
+          CS.pick.open({ tab: 'assets', role: k, wireTarget: n });
+        };
         $('#local').onclick = () => {
           uploadTo = n.id;
           pickSelection = [...ids];
@@ -960,6 +1018,7 @@
           tasks.push({
             shot: tasks.length + 1,
             branch: m.id,
+            bindings: r.bindings,
             prompt: r.text,
             model: r.input.model,
             ratio: r.input.ratio,
@@ -1011,7 +1070,8 @@
             nodeId: $('#' + id).dataset.studioNodeId,
             role: n.type,
             assetId: n.ids.find((v) => !n.off.includes(v)) || id,
-            locked: false,
+            locked: !!n.locked,
+            inputLocks: n.type === 'mix' ? lockState(n) : undefined,
             aspect: '2:3',
             resolution: '2K',
             prompt: n.prompt,
@@ -1065,6 +1125,15 @@
       const n = node(b.closest('article').id),
         d = b.dataset,
         m = n.type === 'mix' ? n : input(n, 'mix');
+      if (d.btn === 'lock') {
+        if (!n.locked && !n.ids.some((i) => !n.off.includes(i))) return tell('先选择素材');
+        save();
+        n.locked = !n.locked;
+        render();
+        return;
+      }
+      if (d.btn === 'match') return pick(n, '智能匹配');
+      if (n.locked && (d.toggle != null || d.btn === 'upload')) return tell('先解锁' + names[n.type]);
       if (d.btn === 'pull') return choices(n, e.clientX, e.clientY);
       if (d.btn === 'applyEdit') return commitEdit(n);
       if (d.btn === 'versionBoard') {
@@ -1075,7 +1144,7 @@
         if (board.runs[run.branch] === run) {
           board.last = run.branch;
           run.active = run.items.indexOf(item);
-          board.focus=run.branch;
+          board.focus = run.branch;
           state.desk = 'board';
           CS.render();
         } else light.versionDialog(item);
@@ -1148,10 +1217,9 @@
         );
       if (['pack', 'delta'].includes(d.btn)) {
         const tasks = recipes(m);
-        if (tasks)
-          A.jobPack(d.btn === 'delta' ? tasks.filter((r) => !W.prior(board, m, r)) : tasks, [], board.title);
+        if (tasks) A.jobPack(d.btn === 'delta' ? tasks.filter((r) => !W.prior(board, m, r)) : tasks, [], board.title);
       }
-      if (d.btn === 'series') return CS.series.fromMix(m,plan(m),bank);
+      if (d.btn === 'series') return CS.series.fromMix(m, plan(m), bank, lockState(m));
       if (d.btn === 'review')
         schedule(m, graph.nodes.find((o) => o.type === 'result' && input(o, 'mix') === m)?.active || 0);
       if (d.btn === 'pin') registerPreview(n, output(n));
@@ -1235,6 +1303,7 @@
       }
       if (pending) end();
       if (wire) {
+        if (node(graph.links[+wire.dataset.link][0])?.locked) return tell('先解锁组件');
         save();
         graph.links.splice(+wire.dataset.link, 1);
         render();
@@ -1354,6 +1423,7 @@
       );
     };
     async function upload(n, files, selection) {
+      if (n?.locked) return tell('先解锁组件');
       if (!n) return;
       const added = [];
       for (const file of files) {
@@ -1370,7 +1440,7 @@
               files: [{ img, role: '取色' }],
             };
           }
-          if (!root.isConnected || node(n.id) !== n) return;
+          if (n.locked || !root.isConnected || node(n.id) !== n) return;
           board.uploads[id] = bank[id] = item;
           added.push(id);
         } catch {}
@@ -1422,7 +1492,7 @@
         if (!row) return;
         if (row.post) {
           const target = types.includes(n?.type) ? n : null;
-          return CS.pick.open({post:row.post, role:target?.type, wireTarget:target, dropPoint:pos});
+          return CS.pick.open({ post: row.post, role: target?.type, wireTarget: target, dropPoint: pos });
         }
         if (row.kind) return CS.shelfTarget(row, n, pos);
         if (!n || !types.includes(n.type)) return pin(row.imgs[0], row.name, pos);
@@ -1430,7 +1500,8 @@
           .convert(row.imgs[0], row.name, n.type)
           .then((v) => {
             if (!root.isConnected) return;
-            v.transient=true;board.uploads[v.id] = v;
+            v.transient = true;
+            board.uploads[v.id] = v;
             CS.shelfTarget({ kind: n.type, ids: [v.id] }, n, pos);
           })
           .catch(() => tell('图片无法读取'));
@@ -1446,6 +1517,7 @@
         }
         const origin = node(from),
           id = origin?.ids[j];
+        if (n?.locked) return tell('先解锁组件');
         if (!id || n?.type !== origin.type) return tell('拖到同类组件中');
         const target = e.target.closest('[data-toggle]');
         save();
@@ -1464,18 +1536,13 @@
 
       const files = Array.from(e.dataTransfer.files);
       if (files.length)
-        pop(
-          e.clientX,
-          e.clientY,
-          types.map((k) => `<button value="${k}">加入${names[k]}</button>`).join(''),
-          (k) => {
-            newCard(k, ...pos);
-            const fresh = node(sel);
-            fresh.ids = [];
-            render();
-            upload(fresh, files);
-          },
-        );
+        pop(e.clientX, e.clientY, types.map((k) => `<button value="${k}">加入${names[k]}</button>`).join(''), (k) => {
+          newCard(k, ...pos);
+          const fresh = node(sel);
+          fresh.ids = [];
+          render();
+          upload(fresh, files);
+        });
     };
     $('#upload').onchange = (e) => {
       upload(node(uploadTo), Array.from(e.target.files), pickSelection);
@@ -1573,6 +1640,7 @@
       const current = node(sel);
       let m = target?.type === 'mix' ? target : current?.type === 'mix' ? current : mixes.at(-1);
       if (target && target.type !== k && target.type !== 'mix') target = null;
+      if ((target?.type === k ? target : !row.separate && m && input(m, k))?.locked) return tell('先解锁' + names[k]);
       save();
       if (!m && !graph.nodes.length) {
         m = make('mix', 365, 79);
@@ -1604,7 +1672,18 @@
         if (m && !input(m, k)) link(n, m);
       }
       const existing = new Map(n.ids.map((id) => [bank[id]?.snapshotOf || id, id]));
-      const incoming = row.ids.map((id) => existing.get(id) || freezeAsset(id));
+      const addIds =
+        k === 'pose' &&
+        row.ids.length > 1 &&
+        row.ids.every((id) => bank[id].asset === bank[row.ids[0]].asset) &&
+        bank[row.ids[0]].asset?.startsWith('study-')
+          ? [
+              row.ids.find(
+                (id) => bank[id].img === state.image.refs.pose.find((v) => v.id === bank[id].asset)?.thumb,
+              ) || row.ids[0],
+            ]
+          : row.ids;
+      const incoming = addIds.map((id) => existing.get(id) || freezeAsset(id));
       if (k === 'person' && n.ids.length && incoming.every((id) => !n.ids.includes(id)) && !row.separate) {
         n.ids = [];
         n.off = [];
@@ -1616,9 +1695,13 @@
       render();
       if (row.separate) shelf.draw();
       if (fitNew || graph.nodes.length <= 3) fit();
-      tell('已加入' + names[k] + ' · ' + row.ids.length + ' 张');
+      tell('已加入' + names[k] + ' · ' + incoming.length + ' 张');
     };
-    if (!graph && CS.shelfItem){ graph = { nodes: [], links: [] };board.title='未命名画布';$('#canvasName').value=board.title;}
+    if (!graph && CS.shelfItem) {
+      graph = { nodes: [], links: [] };
+      board.title = '未命名画布';
+      $('#canvasName').value = board.title;
+    }
     if (!graph) reset();
     else {
       renderInitial();
@@ -1633,9 +1716,9 @@
       delete board.focus;
       sel = id;
       refreshSelection(id);
-      const targets=graph.links.filter(l=>l[0]===id).map(l=>l[1]);
-      const sources=graph.links.filter(l=>l[1]===id).map(l=>l[0]);
-      fit({ids:[id,...sources,...targets]});
+      const targets = graph.links.filter((l) => l[0] === id).map((l) => l[1]);
+      const sources = graph.links.filter((l) => l[1] === id).map((l) => l[0]);
+      fit({ ids: [id, ...sources, ...targets] });
     }
     if (startComparison) {
       startComparison = false;

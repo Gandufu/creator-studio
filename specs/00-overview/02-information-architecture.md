@@ -14,8 +14,8 @@
 | 成品画板 | `?route=img-studio&work=board` | 查看当前镜头及版本。独立窗口由画板或矩阵打开 |
 | 组图审片 | `?route=img-studio&work=review` | 从画板点「矩阵审片」可带入当前镜头。快捷创作的审片支持单张、并排和全组 |
 | 角色卡 | `?route=img-chars` | 独立列表、新建、导入与 32 格编辑。旧链接 `?route=img-studio&work=character` 打开当前角色。 |
-| 白模 | `?route=img-poses` | 导入白模、骨架或深度图，新建和调整姿势，保存多机位。旧链接 `work=pose` 可用 |
-| 服装 | `?route=img-wardrobes` | 同款多图导入、原帖取材、制作与复用。旧链接 `work=wardrobe` 可用 |
+| 白模 | `?route=img-poses` | 按动作、道具和机位找白模，切换白模、骨架和深度通道，导入或编辑姿势。旧链接 `work=pose` 可用 |
+| 服装 | `?route=img-wardrobes` | 按风格、形制、面料、颜色和视图检索，同款多图导入、原帖取材与复用。旧链接 `work=wardrobe` 可用 |
 | 风格实验 | `?route=img-studio&work=style` | 风格配方 |
 | 图库 | `?route=img-library` | 来源、题材、风格和用途筛选。加 `&view=styles` 按风格聚合。角色档案由角色卡管理 |
 | 选片与定稿、图文管理 | `?route=img-works`、`?route=img-cases` | 分别归入创作台和图库，旧链接保留。图像侧栏为创作台、角色卡、白模、服装、图库 |

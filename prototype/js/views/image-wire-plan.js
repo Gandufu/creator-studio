@@ -6,8 +6,8 @@
   const lastRun = () => board()?.runs[board().last];
   const title = () => board()?.title || '雪落窗前 · 双色试衣';
   function create() {
-    const b=(im.wireBoard ??= { title: '雪落窗前 · 双色试衣', serial: 0, uploads: {}, runs: {} });
-    b.canvasId??=A.id();
+    const b = (im.wireBoard ??= { title: '雪落窗前 · 双色试衣', serial: 0, uploads: {}, runs: {} });
+    b.canvasId ??= A.id();
     return b;
   }
   const defaults = {
@@ -32,6 +32,7 @@
       ['正面', '侧面', '背面'].forEach((view, j) =>
         put(j ? `robe${3 * i + j}` : i ? 'red' : 'green', 'wear', c + ' · ' + view, E.path('robe' + (3 * i + j)), {
           asset,
+          variant: view,
           source: '服装推演',
           prompt: c + '交领，淡金滚边、白纱宽袖与浅色绒边。',
         }),
@@ -40,6 +41,8 @@
     poses.forEach((asset, i) =>
       put('p' + i, 'pose', ['侧身望雪', '低头捧雪', '背身起立'][i], `assets/atelier/wire-p${i}.png`, {
         asset,
+        variant: '白模',
+        view: '原机位',
         source: i === 2 ? '推演图提取' : '原帖姿态提取',
       }),
     );
@@ -63,12 +66,23 @@
       ['scene', im.refs.portrait],
     ]) {
       for (const x of items) {
-        if (['snow-dress', 'snow-red-robe'].includes(x.id) || poses.includes(x.id)) continue;
+        if (['snow-dress', 'snow-red-robe'].includes(x.id) || poses.includes(x.id)) {
+          if (x.id === 'snow-dress' && x.files?.at(-1))
+            put('snow-detail', 'wear', '青瓷 · 细节', x.files.at(-1).img, {
+              asset: x.id,
+              source: x.sourceUrl,
+              variant: '细节',
+            });
+          continue;
+        }
         const files = x.files?.length ? x.files : [{ img: x.thumb, role: x.variants?.[0] }];
         files.forEach((f, i) =>
           put(kind + '-' + x.id + '-' + i, kind, [x.name, f.view, f.role].filter(Boolean).join(' · '), f.img, {
             asset: x.id,
-            custom:!!x.files?.length,revision:f.revision,
+            custom: !!x.files?.length && !x.atlasSeed,
+            revision: f.revision,
+            view: f.view,
+            variant: f.role,
             transient: x.transient || ['案例', '作品'].includes(x.type),
             source: x.sourceUrl || x.source,
             prompt: x.prompt,
@@ -112,7 +126,7 @@
         refs.push({
           key: roles[kind],
           id: x.asset || x.id,
-          referenceId:x.id,
+          referenceId: x.id,
           name: x.name,
           img: x.img,
           source: x.source || null,
@@ -142,8 +156,8 @@
       lockedPerson: person,
       costumeIds: [first('wear')],
       poseIds: [first('pose')],
-      poseVariant: '白模',
-      poseView: '参考机位',
+      poseVariant: groups.pose[0].variant || '白模',
+      poseView: groups.pose[0].view || '参考机位',
       styleId: style?.id || null,
       styleMix: style?.grade?.mix ?? 55,
       stylePreset: '',
@@ -160,7 +174,14 @@
       refs: C.mergeRefs(refs),
       wireInputs: shot,
     };
-    r.bindings=CS.imageLinks.read(r);
+    r.bindings = CS.imageLinks.read(r);
+    Object.assign(r.bindings[0], {
+      locks: Object.keys(m.locks || {}).filter((k) => m.locks[k]),
+      poseChannel: input.poseVariant,
+      poseView: input.poseView,
+      costumeRefs: [...shot.wear],
+      poseRefs: [...shot.pose],
+    });
     r.directive = C.directive(r);
     return D.compile(r);
   }
@@ -220,8 +241,8 @@
   function keepRun(b, m, run) {
     b.past ??= [];
     const old = b.runs[m.id];
-    run.canvasId=b.canvasId;
-    if(old?.workId)run.workId=old.workId;
+    run.canvasId = b.canvasId;
+    if (old?.workId) run.workId = old.workId;
     if (old && old.id !== run.id) b.past.unshift({ ...old, branch: m.id });
     b.runs[m.id] = run;
     state.wireReview = b.last = m.id;
@@ -348,7 +369,7 @@
       id: A.id(),
       items: picked,
       branch: m.id,
-      canvasId:b.canvasId,
+      canvasId: b.canvasId,
       created: Date.now(),
       draft: {
         ...structuredClone(w.draft),

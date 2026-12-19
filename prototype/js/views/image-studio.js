@@ -652,6 +652,7 @@
       }
       const originals=new Map();
       const json=JSON.stringify({image:im,quickId:kept.created?kept.id:null,items:kept.items,draft:kept.draft,active:quick?.active??active,approval:kept.approval,trial:trial&&trial.batch===kept.id&&trial.signature===signature()?{anchor:trial.anchor,failed:trial.failed,frozen:trial.frozen}:null},(key,value)=>{
+        if(value===im.refs.pose||value===im.refs.costume)return value.filter(x=>!x.atlasSeed);
         if(typeof value!=='string'||!value.startsWith('data:image/'))return value;
         if(!originals.has(value))originals.set(value,originals.size);
         return {localImage:originals.get(value)};

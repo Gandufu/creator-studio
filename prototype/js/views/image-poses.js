@@ -1,42 +1,27 @@
 (function () {
   'use strict';
-  const { state, esc, shell, imageTools: T, imageEngine: E } = CS,
+  const { state, esc, shell, imageTools: T } = CS,
     im = state.image;
   const channels = ['白模', '骨架', '深度'];
   const angles = ['正面', '斜侧', '侧面', '背面', '俯视', '仰视'];
   const snowIds = ['snow-side', 'snow-down', 'snow-stand'];
-  const names = ['站立', '平举', '疾跑', '攀登'];
-  const thumbs = new Map();
   function list() {
     const items = im.refs.pose.filter(
       (x) =>
         x.poseAsset || (x.files?.length && x.files.some((f) => channels.includes(f.role))) || snowIds.includes(x.id),
     );
-    return [
-      ...items.map((x) => {
-        const i = snowIds.indexOf(x.id);
-        if (i === -1) return x;
-        const img = 'assets/atelier/wire-p' + i + '.png';
-        return {
-          ...x,
-          thumb: img,
-          files: [{ img, role: '白模', view: '原机位' }],
-          origin: i === 2 ? '推演提取' : '原帖提取',
-          photo: x.thumb,
-        };
-      }),
-      ...names.map((action, i) => {
-        if (!thumbs.has(action)) thumbs.set(action, E.figure(action, i < 2 ? 0 : -35, 0, '白模', 380));
-        return {
-          id: 'preset-' + i,
-          action,
-          name: action,
-          thumb: thumbs.get(action),
-          origin: '基础动作',
-          preset: true,
-        };
-      }),
-    ];
+    return items.map((x) => {
+      const i = snowIds.indexOf(x.id);
+      if (i < 0) return x;
+      const img = 'assets/atelier/wire-p' + i + '.png';
+      return {
+        ...x,
+        thumb: img,
+        files: [{ img, role: '白模', view: '原机位' }],
+        origin: i === 2 ? '推演提取' : '原帖提取',
+        photo: x.thumb,
+      };
+    });
   }
   const isPose = (row) =>
     row.kind === 'pose' &&
@@ -55,14 +40,22 @@
       im.refs.pose.splice(i, 1);
     }
     im.refs.pose.unshift(item);
-    Object.assign(CS.hub.viewState('poses'), { page: 0, query: '', filter: '全部' });
+    Object.assign(CS.hub.viewState('poses'), { filters: {}, page: 0, query: '', filter: '全部' });
     shell.closeDialog();
     CS.navigate('img-poses');
     shell.toast('已保存白模 · ' + item.name);
   }
-  function inspect(item) {
-    if (item.preset || item.editable) return CS.poseRig.start(item);
-    let index = 0;
+  function inspect(item, initial = 0) {
+    if (item.editable) {
+      const file = item.files[initial],
+        snap = item.snapshots?.find((v) => v.files.some((f) => f.img === file.img));
+      return CS.poseRig.start({
+        ...item,
+        pass: file.role,
+        ...(snap ? { yaw: snap.yaw, pitch: snap.pitch || 0, rig: snap.points } : {}),
+      });
+    }
+    let index = initial;
     shell.openDialog({
       title: item.name,
       wide: true,
@@ -75,7 +68,7 @@
         function draw() {
           const f = item.files[index];
           body.innerHTML = `<div class="pm-detail"><img src="${esc(f.img)}" alt=""><aside><h3>${esc(item.name)}</h3><p>${esc(f.view || '原机位')} · ${esc(f.role)}</p><div class="pm-files">${item.files.map((v, i) => `<button data-pm-file="${i}" aria-pressed="${index === i}"><img src="${esc(v.img)}" alt=""><small>${esc(v.view || '原机位')} · ${esc(v.role)}</small></button>`).join('')}</div>
-            ${item.photo ? `<h4>来源照片</h4><img class="pm-source" src="${esc(item.photo)}" alt=""><button class="btn btn-secondary" id="pmTrace">从照片创作</button>` : ''}</aside></div>`;
+            ${item.atlasSeed ? '<button id="pmEdit" class="btn btn-secondary">调整动作</button>' : ''}${item.photo ? `<h4>来源照片</h4><img class="pm-source" src="${esc(item.photo)}" alt=""><button class="btn btn-secondary" id="pmTrace">从照片创作</button>` : ''}</aside></div>`;
           body.querySelectorAll('[data-pm-file]').forEach(
             (el) =>
               (el.onclick = () => {
@@ -83,6 +76,12 @@
                 draw();
               }),
           );
+          const edit = body.querySelector('#pmEdit');
+          if (edit)
+            edit.onclick = () => {
+              const [, yaw, pitch] = CS.atlas.cameras.find((c) => c[0] === f.view);
+              CS.poseRig.start({ ...item, yaw, pitch, pass: f.role }, item.photo);
+            };
           const trace = body.querySelector('#pmTrace');
           if (trace) trace.onclick = () => CS.poseRig.start(null, item.photo);
           foot.querySelector('#pmDownload').onclick = () =>
@@ -206,66 +205,6 @@
       },
     });
   }
-  CS.views['img-poses'] = (stage) => {
-    state.selection = null;
-    const view = CS.hub.viewState('poses', { size: 12, query: '', filter: '全部' });
-    stage.className = 'stage no-scroll';
-    stage.innerHTML = `<section class="page-wide rc-list pm-list"><div class="hub-heading"><h1>白模</h1><div class="hub-actions"><button class="btn btn-secondary" id="poseImport">${CS.ICONS.upload} 导入白模</button><button class="btn btn-primary" id="poseCreate">＋ 新建白模</button></div></div>
-      <div class="rc-tools"><div class="hub-filter">${['全部', '我的白模', '导入', '基础动作'].map((label) => `<button data-pose-filter="${label}">${label}</button>`).join('')}</div><input class="input" type="search" placeholder="搜索姿势、机位或通道" value="${esc(view.query)}"></div><div class="rc-grid"></div><div class="rc-pager"></div></section>`;
-    const q = (s) => stage.querySelector(s);
-    q('#poseImport').onclick = upload;
-    q('#poseCreate').onclick = () => CS.poseRig.start();
-    const items = list();
-    function draw() {
-      const filtered = items.filter(
-        (v) =>
-          (view.filter === '全部' ||
-            (view.filter === '基础动作'
-              ? v.preset
-              : view.filter === '导入'
-                ? v.origin === '本地导入' || v.source === 'upload'
-                : v.editable)) &&
-          [v.name, v.action, ...(v.variants || []), ...(v.views || [])]
-            .join(' ')
-            .toLowerCase()
-            .includes(view.query.trim().toLowerCase()),
-      );
-      const page = CS.hub.paginate(q('.rc-pager'), filtered, view, draw);
-      stage.querySelectorAll('[data-pose-filter]').forEach((el) => {
-        el.setAttribute('aria-pressed', view.filter === el.dataset.poseFilter);
-        el.onclick = () => {
-          view.filter = el.dataset.poseFilter;
-          view.page = 0;
-          draw();
-        };
-      });
-      q('.rc-grid').innerHTML =
-        page
-          .map(
-            (v, i) =>
-              `<article class="rc-item"><button class="rc-main" data-pose-open="${i}"><span class="rc-photo"><img src="${esc(v.thumb)}" alt=""><span>${esc(v.origin || '导入')}</span></span><strong>${esc(v.name)}</strong></button><div class="rc-meta"><span>${v.preset ? '可调关节' : new Set(v.files.map((f) => f.view)).size + ' 个机位 · ' + new Set(v.files.map((f) => f.role)).size + ' 个通道'}</span><button data-pose-use="${i}">${v.preset ? '从此创作' : CS.series.returnTitle ? '加入组图' : '用于生成'} ›</button></div></article>`,
-          )
-          .join('') || '<div class="hub-empty">没有匹配的白模</div>';
-      q('.rc-grid').scrollTop = 0;
-      stage
-        .querySelectorAll('[data-pose-open]')
-        .forEach((el) => (el.onclick = () => inspect(page[+el.dataset.poseOpen])));
-      stage.querySelectorAll('[data-pose-use]').forEach(
-        (el) =>
-          (el.onclick = () => {
-            const v = page[+el.dataset.poseUse];
-            if (v.preset) return inspect(v);
-            const f = v.files[0];
-            CS.materialUse('pose', v.id, { poseView: f.view || '原机位', poseVariant: f.role });
-          }),
-      );
-    }
-    q('input').oninput = (e) => {
-      view.query = e.target.value;
-      view.page = 0;
-      draw();
-    };
-    draw();
-  };
+  CS.views['img-poses'] = (stage) => CS.atlas.page(stage, 'pose', () => CS.poseRig.start(), upload);
   CS.poses = { store, isPose, upload, list, inspect };
 })();

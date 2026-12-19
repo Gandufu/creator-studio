@@ -53,10 +53,13 @@
     return [.07,.27,.5,.74,.94].map(p=>hex(colors[Math.floor(p*colors.length)]));
   }
   // Orthographic z-buffer. The pose, lighting preview and depth pass use the same joints.
-  function figure(action,yaw,lift,pass='白模',size=480,rig=null,markers=null) {
+  function figure(action,yaw,lift,pass='白模',size=480,rig=null,markers=null,pitch=0) {
     const c=canvas(size),g=c.getContext('2d'),rad=Math.PI/180;
     const a=yaw*rad, scale=size/219, bones=[],volumes=[];
-    const project=([x,y,z])=>[size/2+(x*Math.cos(a)+z*Math.sin(a))*scale,size/2+(y-97)*scale,z*Math.cos(a)-x*Math.sin(a)];
+    const project=([x,y,z])=>{
+      const u=x*Math.cos(a)+z*Math.sin(a),v=y-97,d=z*Math.cos(a)-x*Math.sin(a),b=pitch*rad;
+      return [size/2+u*scale,size/2+(v*Math.cos(b)+d*Math.sin(b))*scale,d*Math.cos(b)-v*Math.sin(b)];
+    };
     const ball=(p,r)=>volumes.push([...project(p),r*scale]);
     function limb(p,q,r,s) {
       bones.push([project(p),project(q)]);
