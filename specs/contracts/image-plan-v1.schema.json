@@ -194,6 +194,12 @@
             }
           }
         },
+        "promptAppend": {
+          "type": "string",
+          "maxLength": 6000,
+          "description": "附加在自动提示词后，参考图编号变化时保留。与 promptOverride 互斥。"
+        },
+        "promptBasis": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "手改正文时的自动提示词与取景摘要" },
         "promptOverride": {
           "type": "string",
           "pattern": "\\S"
@@ -216,7 +222,9 @@
           "description": "仅用于保留相册内的逐张穿搭差异。"
         }
       },
+      "not": { "required": [ "promptOverride", "promptAppend" ] },
       "dependentRequired": {
+        "promptBasis": [ "promptOverride" ],
         "outfitOverrides": [
           "sourceItemId"
         ]

@@ -1,0 +1,360 @@
+.dt-row,
+.dt-stagebar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dt-body {
+  display: grid;
+  grid-template-columns: clamp(214px, 15vw, 278px) minmax(0, 1fr) clamp(274px, 19vw, 350px);
+  flex: 1;
+  min-height: 0;
+}
+.dt-block {
+  display: grid;
+  gap: 10px;
+  padding: 18px 0;
+}
+.dt-range {
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  display: grid;
+  gap: 5px;
+  margin: 4px 0;
+}
+.dt-stagebar {
+  height: 61px;
+  flex: none;
+  gap: 12px;
+}
+.dt-cameras {
+  justify-content: center;
+  padding: 16px 0;
+}
+.dt-src {
+  max-height: 30vh;
+  width: 100%;
+  object-fit: contain;
+  background: var(--bg-canvas);
+  border-radius: 8px;
+}
+.dt-rig {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  container-type: size;
+  background: linear-gradient(180deg, var(--pose-top), var(--pose-floor));
+  border-radius: 10px;
+}
+
+.dt-block {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (max-height: 960px) {
+  .dt-block {
+    padding-block: 13px;
+    gap: 8px;
+  }
+}
+.pm-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 24px;
+}
+.pm-preview {
+  height: min(64vh, 720px);
+  width: 100%;
+  min-width: 0;
+  border-radius: 12px;
+  background: var(--bg-canvas);
+  object-fit: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+}
+.pm-files {
+  display: flex;
+  gap: 8px;
+  overflow: auto;
+  padding: 4px;
+}
+@media (max-width: 960px) {
+  .dt-posed {
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+  }
+  .dt-stagebar {
+    flex-wrap: wrap;
+    height: auto;
+    padding: 8px 0;
+    gap: 4px;
+  }
+  .pm-detail {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .pm-preview {
+    height: 40dvh;
+  }
+}
+.pose-overlay {
+  position: absolute;
+  max-width: none;
+  opacity: 0.9;
+  pointer-events: none;
+}
+.dt-range span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dt-body > aside,
+.dt-body > section {
+  min-width: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.dt-body > aside {
+  padding: 0 clamp(14px, 1.1vw, 23px) 15px;
+  border-right: 1px solid var(--border);
+  background: var(--bg-surface);
+}
+.dt-body > section {
+  background: var(--bg-canvas);
+  padding: clamp(16px, 1.5vw, 34px);
+}
+.dt-block h4 {
+  margin: 0 0 3px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.dt-block p {
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.dt-range span {
+  justify-content: space-between;
+}
+.dt-range output {
+  color: var(--ink-1);
+  font: 12px var(--font-mono);
+}
+.dt-range input {
+  width: 100%;
+  margin: 0;
+}
+.dt-posed > section {
+  display: flex;
+  flex-direction: column;
+  padding: 0 16px;
+  overflow: hidden;
+}
+.dt-rig > div {
+  position: relative;
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
+}
+.dt-body > aside {
+  overflow-wrap: anywhere;
+}
+.pm-detail p,
+.pm-files small {
+  color: var(--ink-3);
+  font-size: 12px;
+}
+.pm-detail aside {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  overflow-y: auto;
+  max-height: 64vh;
+}
+.pm-detail h3,
+.pm-detail h4,
+.pm-detail p {
+  margin: 0;
+}
+.pm-detail > img {
+  height: min(64vh, 720px);
+  width: 100%;
+  min-width: 0;
+  border-radius: 12px;
+  background: var(--bg-canvas);
+  object-fit: contain;
+}
+.pm-preview > img {
+  display: block;
+  min-height: 0;
+  width: 100%;
+  flex: 1;
+  object-fit: contain;
+}
+.pm-files button {
+  flex: none;
+  width: 94px;
+}
+.dt-rig canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+@media (max-width: 960px) {
+  .dt-posed > aside,
+  .dt-posed > section {
+    overflow: visible;
+    flex: none;
+  }
+  .dt-posed > section {
+    height: min(88vh, 740px);
+    min-height: 426px;
+  }
+  .dt-posed > aside {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(152px, 1fr));
+    gap: 8px;
+  }
+}
+.pm-files button img {
+  width: 100%;
+  height: 82px;
+  border-radius: 7px;
+  object-fit: contain;
+  background: var(--bg-subtle);
+}
+.dt-block + .dt-block {
+  border-top: 1px solid var(--border);
+}
+.dt-block .btn {
+  font-size: 12.5px;
+  height: 32px;
+  padding-inline: 10px;
+}
+.dt-block .dt-row {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.dt-work .dt-head {
+  flex-wrap: wrap;
+}
+.dt-posed .dt-rig {
+  overflow: hidden;
+}
+.dt-posed .dt-range {
+  font-size: 12.5px;
+}
+@media (max-width: 960px) {
+  .dt-posed .dt-cameras {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .dt-posed .dt-src {
+    max-height: 100px;
+  }
+}
+.dt-body > aside:last-child {
+  border-right: 0;
+  border-left: 1px solid var(--border);
+}
+.pm-detail aside .pm-files {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+}
+@media (max-width: 960px) {
+  .dt-posed .at-seg button {
+    font-size: 12px;
+  }
+}
+.dt-body button[aria-pressed="true"] > img {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.pm-files button[aria-pressed="true"] img {
+  outline: 2px solid var(--accent);
+}
+.dt-rig > div:has(.pose-overlay) canvas {
+  opacity: 0.35;
+}
+.dt-body .dt-block .dt-row {
+  gap: 5px;
+}
+.dt-block .dt-row .btn {
+  padding: 0 8px;
+}
+.dt-work .dt-head .btn {
+  height: 34px;
+  font-size: 13px;
+  padding-inline: 10px;
+}
+.dt-posed .dt-block .btn {
+  align-self: start;
+}
+@media (max-width: 960px) {
+  .dt-work[data-view="pose"] .dt-head {
+    padding: 9px;
+    height: auto;
+    gap: 6px;
+  }
+  .dt-posed .dt-cameras .btn {
+    padding: 0 8px;
+  }
+}
+.dt-stagebar .btn[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.dt-posed .at-seg button[aria-pressed="true"] {
+  color: var(--accent);
+}
+#dsPins {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+#dsJoint {
+  gap: 4px;
+}
+#dsPins button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 13px;
+  height: 13px;
+  border: 2px solid var(--white);
+  background: var(--pose-joint);
+  border-radius: 50%;
+  box-shadow: 0 1px 5px var(--pose-shadow);
+  cursor: grab;
+  touch-action: none;
+}
+#dsJoint button {
+  padding: 6px 8px;
+}
+#dsPins [aria-pressed="true"] {
+  outline: 2px solid var(--pose-joint);
+  outline-offset: 2px;
+  z-index: 2;
+}
+.dt-head #poseName {
+  width: min(22vw, 360px);
+  font-size: 14px;
+}
+#dsPins button.uncertain {
+  background: var(--pose-uncertain);
+}
+@media (max-width: 960px) {
+  .dt-work[data-view="pose"] #poseName {
+    width: 130px;
+  }
+}

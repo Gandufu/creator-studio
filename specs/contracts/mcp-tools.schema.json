@@ -14,6 +14,17 @@
       "type": "integer",
       "minimum": 1
     },
+    "libraryRef": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "mode": { "const": "library" }, "number": { "$ref": "#/$defs/number" },
+        "revisionId": { "$ref": "#/$defs/uuid" }, "viewId": { "$ref": "#/$defs/uuid" }
+      }, "required": [ "mode", "number" ]
+    },
+    "taggedSlots": {
+      "type": "object", "additionalProperties": false,
+      "properties": { "A": { "$ref": "#/$defs/libraryRef" }, "B": { "$ref": "#/$defs/libraryRef" } }
+    },
     "text": {
       "type": "string",
       "pattern": "\\S"
@@ -43,8 +54,22 @@
           "additionalProperties": false,
           "properties": {
             "collection": {
-              "enum": [ "materials", "albums", "groups", "versions", "comments" ]
+              "enum": [ "materials", "albums", "groups", "versions", "comments", "metrics" ]
             },
+            "days": { "type": "integer", "minimum": 1, "maximum": 3650 },
+            "taskType": { "enum": [ "single", "series" ] },
+            "model": { "type": "string", "minLength": 1, "maxLength": 128 },
+            "promptRevision": { "type": "string", "minLength": 1, "maxLength": 80 },
+            "view": { "enum": [ "images", "albums", "styles" ] },
+            "channel": { "enum": [ "x", "local", "other", "photo", "mannequin", "depth", "skeleton" ] },
+            "tags": { "type": "array", "maxItems": 36, "items": { "type": "string", "maxLength": 64 } },
+            "features": { "type": "array", "maxItems": 32, "items": { "type": "string", "pattern": "^[^=]+=.+$", "maxLength": 128 } },
+            "angles": { "type": "array", "maxItems": 32, "items": { "type": "string", "maxLength": 48 } },
+            "completeness": { "enum": [ "full", "partial" ] },
+            "style": { "type": "string", "maxLength": 80 },
+            "person": { "$ref": "#/$defs/uuid" },
+            "source": { "enum": [ "ai", "manual", "generated", "import" ] },
+            "reviewState": { "enum": [ "pending", "approved", "cancelled" ] },
             "kind": {
               "enum": [ "person", "wear", "pose", "template" ]
             },
@@ -60,7 +85,28 @@
               "maximum": 100
             }
           },
-          "required": [ "collection" ]
+          "required": [ "collection" ],
+          "allOf": [
+            {
+              "if": { "properties": { "collection": { "const": "metrics" } } },
+              "then": { "properties": {
+                "view": false, "channel": false, "style": false, "person": false, "reviewState": false,
+                "kind": false, "number": false, "id": false, "q": false, "page": false, "pageSize": false,
+                "source": { "enum": [ "manual", "ai" ] }
+              } },
+              "else": { "properties": { "days": false, "model": false, "promptRevision": false, "taskType": false } }
+            },
+            {
+              "if": { "properties": { "collection": { "const": "materials" } } },
+              "then": { "properties": { "channel": { "enum": [ "photo", "mannequin", "depth", "skeleton" ] } } },
+              "else": {
+                "properties": {
+                  "tags": false, "features": false, "angles": false, "completeness": false,
+                  "channel": { "enum": [ "x", "local", "other" ] }
+                }
+              }
+            }
+          ]
         }
       },
       "required": [ "name", "arguments" ]
@@ -79,9 +125,13 @@
               "enum": [ "prepare", "upload", "picker" ]
             },
             "mimeType": { "enum": [ "image/jpeg", "image/png", "image/webp" ] },
+            "sourceUrl": { "type": "string", "format": "uri", "pattern": "^https?://", "maxLength": 2048 },
+            "attribution": { "type": "string", "maxLength": 300 },
+            "kind": { "enum": [ "person", "wear", "pose", "template" ] },
             "byteSize": { "type": "integer", "minimum": 1, "maximum": 4294967296 },
             "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
             "receiptId": { "$ref": "#/$defs/uuid" },
+            "returnVersionId": { "$ref": "#/$defs/uuid" },
             "purpose": {
               "enum": [ "material", "temporary", "reference", "return", "external" ]
             },
@@ -93,6 +143,10 @@
           "required": [ "idempotencyRef", "source", "purpose" ],
           "allOf": [
             {
+              "if": { "required": [ "returnVersionId" ] },
+              "then": { "properties": { "purpose": { "const": "return" } } }
+            },
+            {
               "if": { "properties": { "source": { "const": "prepare" } } },
               "then": {
                 "required": [ "mimeType", "byteSize", "sha256" ],
@@ -101,7 +155,8 @@
               "else": {
                 "required": [ "receiptId" ],
                 "not": { "anyOf": [
-                  { "required": [ "mimeType" ] }, { "required": [ "byteSize" ] }, { "required": [ "sha256" ] }
+                  { "required": [ "mimeType" ] }, { "required": [ "byteSize" ] }, { "required": [ "sha256" ] },
+                  { "required": [ "sourceUrl" ] }, { "required": [ "attribution" ] }, { "required": [ "kind" ] }
                 ] }
               }
             },
@@ -154,20 +209,43 @@
               "type": "object",
               "additionalProperties": false,
               "properties": {
+                "action": { "const": "promote" },
+                "idempotencyRef": { "$ref": "#/$defs/text" },
+                "taskId": { "$ref": "#/$defs/uuid" },
+                "assetId": { "$ref": "#/$defs/uuid" },
+                "name": { "type": "string", "minLength": 1, "maxLength": 96 }
+              },
+              "required": [ "action", "idempotencyRef", "taskId", "assetId", "name" ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
                 "action": { "const": "revise" },
                 "idempotencyRef": { "$ref": "#/$defs/text" },
                 "materialId": { "$ref": "#/$defs/uuid" },
                 "revisionId": { "$ref": "#/$defs/uuid" },
+                "name": { "type": "string", "minLength": 1, "maxLength": 96 },
+                "tags": { "type": "array", "maxItems": 36, "items": { "type": "string", "minLength": 1, "maxLength": 64 } },
                 "views": {
                   "type": "array",
                   "minItems": 1,
+                  "maxItems": 256,
                   "items": {
                     "type": "object",
                     "additionalProperties": false,
                     "properties": {
                       "assetId": { "$ref": "#/$defs/uuid" },
-                      "slot": { "$ref": "#/$defs/number" },
-                      "label": { "$ref": "#/$defs/text" },
+                      "slot": { "type": "integer", "minimum": 1, "maximum": 256 },
+                      "label": { "type": "string", "minLength": 1, "maxLength": 96 },
+                      "primary": { "type": "boolean" },
+                      "auxiliary": { "type": "boolean" },
+                      "cover": { "type": "boolean" },
+                      "angle": { "type": "string", "maxLength": 48 },
+                      "crop": {
+                        "type": [ "array", "null" ], "minItems": 4, "maxItems": 4,
+                        "items": { "type": "number", "minimum": 0, "maximum": 1 }
+                      },
                       "channel": {
                         "enum": [ "photo", "mannequin", "depth", "skeleton" ]
                       }
@@ -220,6 +298,19 @@
                 "taskId": { "$ref": "#/$defs/uuid" },
                 "revision": { "$ref": "#/$defs/number" },
                 "model": { "$ref": "#/$defs/text" },
+                "aspectRatio": { "enum": [ "3:4", "4:3", "1:1", "9:16", "16:9" ] },
+                "operation": { "enum": [ "trial", "generate", "continue", "update", "reroll", "retry" ] },
+                "targets": {
+                  "type": "array", "maxItems": 72, "minItems": 1, "uniqueItems": true,
+                  "items": {
+                    "type": "object", "additionalProperties": false,
+                    "properties": {
+                      "group": { "type": "integer", "minimum": 1, "maximum": 6 },
+                      "shot": { "type": "integer", "minimum": 1, "maximum": 12 }
+                    }, "required": [ "group", "shot" ]
+                  }
+                },
+                "style": { "type": "string", "maxLength": 80 },
                 "plan": { "$ref": "urn:creator-studio:image-plan:v1" }
               },
               "required": [ "action", "idempotencyRef", "taskId", "revision", "model", "plan" ]
@@ -233,22 +324,45 @@
                 "taskId": { "$ref": "#/$defs/uuid" },
                 "revision": { "$ref": "#/$defs/number" },
                 "model": { "$ref": "#/$defs/text" },
+                "aspectRatio": { "enum": [ "3:4", "4:3", "1:1", "9:16", "16:9" ] },
+                "operation": { "enum": [ "trial", "generate", "continue", "update", "reroll", "retry" ] },
+                "targets": {
+                  "type": "array", "maxItems": 72, "minItems": 1, "uniqueItems": true,
+                  "items": {
+                    "type": "object", "additionalProperties": false,
+                    "properties": {
+                      "group": { "type": "integer", "minimum": 1, "maximum": 6 },
+                      "shot": { "type": "integer", "minimum": 1, "maximum": 12 }
+                    }, "required": [ "group", "shot" ]
+                  }
+                },
                 "kind": {
                   "enum": [ "person", "pose", "wear" ]
                 },
+                "materialId": { "$ref": "#/$defs/uuid" },
+                "revisionId": { "$ref": "#/$defs/uuid" },
                 "sourceAssetIds": {
                   "type": "array",
-                  "minItems": 1,
+                  "maxItems": 14,
                   "items": { "$ref": "#/$defs/uuid" }
                 },
                 "slots": {
-                  "type": "array",
-                  "minItems": 1,
-                  "items": { "$ref": "#/$defs/number" }
+                  "type": "array", "minItems": 1, "maxItems": 32, "uniqueItems": true,
+                  "items": { "type": "integer", "minimum": 1, "maximum": 32 }
                 },
-                "instruction": { "$ref": "#/$defs/text" }
+                "overrides": {
+                  "type": "object", "propertyNames": { "pattern": "^([1-9]|[12][0-9]|3[0-2])$" },
+                  "additionalProperties": { "type": "string", "maxLength": 12000, "minLength": 1 }
+                },
+                "instruction": { "type": "string", "maxLength": 6000 }
               },
-              "required": [ "action", "idempotencyRef", "taskId", "revision", "model", "kind", "sourceAssetIds", "slots", "instruction" ]
+              "dependentRequired": { "materialId": [ "revisionId" ], "revisionId": [ "materialId" ] },
+              "required": [ "action", "idempotencyRef", "taskId", "revision", "model", "kind", "sourceAssetIds", "slots", "instruction" ],
+              "anyOf": [
+                { "required": [ "materialId" ] },
+                { "properties": { "sourceAssetIds": { "minItems": 1 } } },
+                { "properties": { "instruction": { "$ref": "#/$defs/text" } } }
+              ]
             }
           ]
         }
@@ -275,7 +389,7 @@
               "enum": [ "trial", "generate", "continue", "update", "reroll", "retry" ]
             },
             "mode": {
-              "enum": [ "free", "propose", "budget_execute" ]
+              "enum": [ "harness", "free", "propose", "budget_execute" ]
             },
             "targets": {
               "type": "array",
@@ -418,9 +532,23 @@
               "type": "object",
               "additionalProperties": false,
               "properties": {
+                "action": { "const": "deliver" },
+                "idempotencyRef": { "$ref": "#/$defs/text" },
+                "versionId": { "$ref": "#/$defs/uuid" },
+                "assetId": { "$ref": "#/$defs/uuid" },
+                "engine": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._/ -]{0,79}$" },
+                "promptHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+              },
+              "required": [ "action", "idempotencyRef", "versionId", "assetId", "engine", "promptHash" ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
                 "action": { "const": "upload" },
                 "idempotencyRef": { "$ref": "#/$defs/text" },
                 "shotId": { "$ref": "#/$defs/uuid" },
+                "basedOn": { "$ref": "#/$defs/uuid" },
                 "assetId": { "$ref": "#/$defs/uuid" },
                 "revision": { "$ref": "#/$defs/number" }
               },
@@ -445,6 +573,9 @@
                 "action": { "const": "reuse" },
                 "idempotencyRef": { "$ref": "#/$defs/text" },
                 "albumId": { "$ref": "#/$defs/uuid" },
+                "itemIds": { "type": "array", "minItems": 1, "maxItems": 12, "uniqueItems": true, "items": { "$ref": "#/$defs/uuid" } },
+                "taskId": { "$ref": "#/$defs/uuid" },
+                "revision": { "$ref": "#/$defs/number" },
                 "mode": {
                   "enum": [ "album", "style", "composition" ]
                 }
@@ -468,6 +599,21 @@
                 "action": { "const": "import" },
                 "idempotencyRef": { "$ref": "#/$defs/text" },
                 "title": { "$ref": "#/$defs/text" },
+                "style": { "type": "string", "maxLength": 80 },
+                "subject": { "type": "string", "maxLength": 80 },
+                "sourceUrl": { "type": "string", "format": "uri", "pattern": "^https?://" },
+                "originalText": { "type": "string", "maxLength": 12000 },
+                "entries": {
+                  "type": "array", "maxItems": 256, "items": {
+                    "type": "object", "additionalProperties": false,
+                    "properties": {
+                      "portraits": { "$ref": "#/$defs/taggedSlots" },
+                      "poses": { "$ref": "#/$defs/taggedSlots" },
+                      "outfits": { "$ref": "#/$defs/taggedSlots" },
+                      "caption": { "type": "string", "maxLength": 1000 }
+                    }
+                  }
+                },
                 "assetIds": {
                   "type": "array",
                   "minItems": 1,
@@ -534,6 +680,17 @@
               "type": "object",
               "additionalProperties": false,
               "properties": {
+                "action": { "const": "input" },
+                "idempotencyRef": { "$ref": "#/$defs/text" },
+                "versionId": { "$ref": "#/$defs/uuid" },
+                "position": { "type": "integer", "minimum": 1, "maximum": 16 }
+              },
+              "required": [ "action", "idempotencyRef", "versionId", "position" ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
                 "action": { "const": "asset" },
                 "idempotencyRef": { "$ref": "#/$defs/text" },
                 "assetId": { "$ref": "#/$defs/uuid" }
@@ -545,6 +702,7 @@
               "additionalProperties": false,
               "properties": {
                 "action": { "const": "album" },
+                "itemIds": { "type": "array", "items": { "$ref": "#/$defs/uuid" }, "uniqueItems": true, "minItems": 1, "maxItems": 100 },
                 "idempotencyRef": { "$ref": "#/$defs/text" },
                 "albumId": { "$ref": "#/$defs/uuid" }
               },

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Creator Studio 图像创作"
+  short_description: "按编号或临时照片组图创作，先试拍，再按反馈调整指定照片并追踪审核"
+  default_prompt: "用 $image-creation，按人像 001、穿搭 002、动作 004 试拍一张窗前雪景，等我确认后再续拍。"

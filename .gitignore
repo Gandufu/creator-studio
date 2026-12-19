@@ -12,3 +12,10 @@ __pycache__/
 .venv/
 *.tsbuildinfo
 .studio-local/
+.pytest_cache/
+.ruff_cache/
+*.pyc
+*.pyo
+*.log
+.pnpm-store/
+playwright/.cache/

@@ -1,0 +1,72 @@
+.settings h2 {
+  font-size: 15px;
+  font-weight: 620;
+}
+.settings .panel {
+  flex: none;
+  min-width: 0;
+}
+.settings .code-box {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.setting-row {
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+  overflow-wrap: anywhere;
+}
+.setting-row .muted {
+  font-size: 12.5px;
+}
+.short-num {
+  max-width: 110px;
+}
+.scope-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 14px;
+  margin: 0;
+}
+.scope-list legend {
+  color: var(--ink-2);
+  padding-inline: 6px;
+}
+.fill {
+  min-width: 0;
+  flex: 1;
+}
+.folder-choice {
+  cursor: pointer;
+  padding: 10px;
+  background: var(--bg-surface-2);
+  border-radius: var(--radius-sm);
+}
+.settings .tab-bar {
+  margin-bottom: 0;
+  padding-bottom: 1px;
+  overflow: auto hidden;
+}
+.settings .tabs {
+  flex-shrink: 0;
+}
+.settings .input {
+  max-width: 100%;
+}
+.settings .panel > .setting-row > .fill {
+  min-width: min(100%, 160px);
+}
+@media (max-width: 1000px) {
+  .topbar .drive-status {
+    display: none;
+  }
+}
+.audit-link {
+  color: var(--accent);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  max-width: 260px;
+}

@@ -1,0 +1,30 @@
+{
+  "name": "creator-studio",
+  "private": true,
+  "packageManager": "pnpm@10.34.10",
+  "engines": {
+    "node": "22.x",
+    "pnpm": "10.x"
+  },
+  "scripts": {
+    "typecheck": "pnpm --filter @creator-studio/web typecheck",
+    "lint": "biome check apps/web/src apps/web/tests apps/web/e2e apps/web/vite.config.ts playwright.config.ts packages/tokens/src scripts",
+    "format": "biome check --write apps/web/src apps/web/tests apps/web/e2e apps/web/vite.config.ts playwright.config.ts packages/tokens/src scripts",
+    "tokens": "node scripts/tokens.mjs",
+    "gen:api-types": "node scripts/generate-api.mjs",
+    "check:design": "node scripts/check-design-gates.mjs",
+    "dev": "pnpm --filter @creator-studio/web dev",
+    "build": "pnpm --filter @creator-studio/web build",
+    "test:unit": "pnpm --filter @creator-studio/web test",
+    "test:e2e": "playwright test --config=playwright.config.ts"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.3.0",
+    "@playwright/test": "^1.56.0",
+    "openapi-typescript": "^7.10.1",
+    "@types/node": "^22.18.0",
+    "pngjs": "^7.0.0",
+    "pixelmatch": "^7.1.0",
+    "typescript": "~5.8.3"
+  }
+}

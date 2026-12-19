@@ -12,7 +12,7 @@
 
 ## MCP 与设置
 
-沿用原型独立的 [MCP 与设置](http://localhost:4409/?route=settings&theme=dark) 入口，正式版包含 `/settings/mcp`（接入、权限、提案、调用记录）、`/settings/models`（模型和费用）与 `/admin/drive`（账号、目标目录、自动保存与同步队列）。它们和五个图像入口均为首期必做。AI 可从 `/mcp` 或本机 Stdio 发起创作。网页确认提案直接打开 `/studio/image?proposal=<id>`，审片链接定位到对应组和张。
+沿用原型独立的 [MCP 与设置](http://localhost:4409/?route=settings&theme=dark) 入口，正式版包含 `/settings/mcp`（安装包、接入和令牌）、`/settings/calls`（调用记录）、`/settings/models`（模型和费用）与 `/admin/drive`（账号、目标目录、自动保存与同步队列）。它们和五个图像入口均为首期必做。AI 可从 `/mcp` 或本机 Stdio 发起创作。网页确认提案直接打开 `/studio/image?proposal=<id>`，审片链接定位到对应组和张。
 
 ## 页内操作
 

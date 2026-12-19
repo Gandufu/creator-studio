@@ -1,0 +1,6 @@
+{
+  "files": {"includes": ["**", "!!**/api-types.gen.ts", "!!**/openapi.json", "!!packages/tokens/src/**"]},
+  "formatter": {"enabled": true, "indentStyle":"space", "lineWidth": 110},
+  "javascript": {"formatter": {"quoteStyle":"single","semicolons":"asNeeded"}},
+  "linter": {"enabled": true, "rules": {"preset": "recommended", "suspicious":{"noExplicitAny":"error"}}}
+}

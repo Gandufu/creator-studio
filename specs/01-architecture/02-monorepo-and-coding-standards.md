@@ -2,7 +2,7 @@
 
 ## 当前与目标目录
 
-仓库现阶段交付 `prototype/`、`specs/`、`.agents/`。下列正式目录在 [T0](../03-implementation/gpt-execution-guide.md) 起按需建立，静态原型保持零构建。
+正式工程按 [T0 至 T4](../03-implementation/gpt-execution-guide.md) 分层实现。`specs/` 定义行为契约，`.agents/` 保存工程规则。`prototype/` 保留零构建交互基准。
 
 | 目标路径 | 职责 |
 |---|---|
@@ -27,4 +27,4 @@
 
 ## 校验入口
 
-T0 建立 `Makefile`、pnpm 工作区、Python 依赖锁、PostgreSQL 17 隔离测试环境与无密钥的 `.env.example`。正式开发后统一执行 `make gen-types`、`make check`、`make test`。仅更新规格时验证 Markdown 路径、JSON Schema、SVG 和 [SQL 用例](verify-image-schema.sql)。具体完成条件见[验收清单](../03-implementation/acceptance-checklist.md)。
+T0 建立 `Makefile`、pnpm 工作区、Python 依赖锁、PostgreSQL 17 隔离测试环境与无密钥的 `.env.example`。工程变更执行 `make gen-types`、`make check`、`make test`。仅更新规格时验证 Markdown 路径、JSON Schema、SVG 和 [SQL 用例](verify-image-schema.sql)。具体完成条件见[验收清单](../03-implementation/acceptance-checklist.md)。

@@ -1,0 +1,148 @@
+.outfit-editor {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 22px;
+  font-size: 13px;
+}
+.form-caption {
+  margin-right: auto;
+}
+.sample-view {
+  background: var(--bg-canvas);
+  border-radius: 10px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  flex: 1;
+  min-height: 60px;
+  grid-template-rows: minmax(0, 1fr);
+  color: var(--ink-3);
+}
+.mask-stage {
+  height: min(61vh, 680px);
+  background: var(--bg-canvas);
+  border-radius: 10px;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  place-items: center;
+}
+@media (max-width: 850px) {
+  .outfit-editor {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .form-caption {
+    display: none;
+  }
+  .mask-stage {
+    height: 48vh;
+  }
+}
+.outfit-editor > aside {
+  border-right: 1px solid var(--border);
+  padding-right: 18px;
+  gap: 16px;
+  overflow-y: auto;
+  max-height: 66vh;
+}
+.outfit-editor > section {
+  height: clamp(400px, 64vh, 850px);
+  gap: 10px;
+  min-width: 0;
+}
+.sample-view img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.sample-view:has(img) {
+  cursor: zoom-in;
+}
+.outfit-colors button {
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  background: var(--bg-subtle);
+  font-size: 12px;
+}
+.mask-stage canvas {
+  display: block;
+  touch-action: none;
+  max-width: 100%;
+  max-height: 100%;
+  cursor: crosshair;
+}
+@media (max-width: 850px) {
+  .outfit-editor > aside {
+    border-right: none;
+    max-height: none;
+    overflow: visible;
+    padding: 0;
+  }
+  .outfit-editor > section {
+    height: 48dvh;
+    min-height: 400px;
+  }
+}
+.collection .pm-files {
+  flex: none;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.collection .pm-chips {
+  flex-wrap: wrap;
+}
+.collection .at-seg {
+  display: flex;
+  width: fit-content;
+}
+.outfit-colors [data-color="1"] {
+  background: var(--outfit-red);
+}
+.outfit-colors [data-color="2"] {
+  background: var(--outfit-blue);
+}
+.outfit-colors [data-color="3"] {
+  background: var(--outfit-ivory);
+}
+.outfit-colors [data-color="4"] {
+  background: var(--outfit-green);
+}
+.outfit-colors [data-color="5"] {
+  background: var(--outfit-black);
+}
+.outfit-editor .line a {
+  margin-left: auto;
+  margin-right: 0;
+}
+.collection .pm-files button {
+  width: 74px;
+  flex: none;
+}
+.collection .pm-files img {
+  height: 66px;
+}
+.collection .pm-files small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.collection .at-seg button {
+  padding: 4px 12px;
+}
+.outfit-colors button[aria-pressed="true"] {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+dialog.dialog.wide.collection {
+  width: min(94vw, 1130px);
+  max-width: 1130px;
+}
+.collection .pm-files [aria-pressed="true"] small {
+  color: var(--accent);
+}
+.collection .at-seg button[aria-pressed="true"] {
+  color: var(--accent);
+}

@@ -1,6 +1,16 @@
 # 03 · PostgreSQL 17 图像数据模型
 
-[建表 SQL](0001_initial.sql) 定义首期 35 张表（图像与通用基础 26 张、MCP 5 张、Google Drive 4 张）、约束、索引和触发器。[验证 SQL](verify-image-schema.sql) 只使用构造数据。正式工程由 SQLAlchemy 2 和 Alembic 管理 `0001_initial`，建表脚本是空库对照基线。仓库目前没有已发布迁移。本次不连接业务库，不执行旧表删除或历史数据转换。已有部署必须先比较实际 schema，再制定向前迁移与回滚方案。
+[建表 SQL](0001_initial.sql) 定义首期 35 张表（图像与通用基础 26 张、MCP 5 张、Google Drive 4 张）、约束、索引和触发器。[验证 SQL](verify-image-schema.sql) 只使用构造数据。正式工程由 SQLAlchemy 2 和 Alembic 管理 `0001_initial`，建表脚本是空库对照基线。正式应用执行 `alembic upgrade head`。初始迁移冻结这份基线，后续扩展逐版验证升级与回滚。已有部署必须先比较实际 schema，再制定向前迁移与回滚方案。
+
+## 增量迁移
+
+[0002_storage_receipts](../../apps/api/alembic/versions/0002_storage_receipts.py) 在 35 张表上补充操作字段。`image_assets` 保存文件显示名、用途、归档目录和短期回执，回执关联提交人、可选 MCP 令牌及到期和领取时间。未领取的资产不得用于创作或同步。`drive_files.folder_key` 记录要解析的相对目录，消费者定位到准确父目录后才上传。`model_attempts.usage` 保存供应商报告的用量，实扣未知时不推测。回滚这一版本会移除这些扩展信息，只在可丢弃的测试库中执行。
+
+[0003_material_inputs](../../apps/api/alembic/versions/0003_material_inputs.py) 为素材制作单列输入用途 `source`，人物位固定为 0。由原图提取衣物、动作或补角色格时记录原始图序及取景，素材不会混入照片的构图参考。已有此类版本时拒绝降级。`material_revisions.profile` 保存特征、固定描述、辅助格、四格确认和单格提示词，`material_views` 独立保存主图与封面。标签及特征增加 GIN 索引。
+
+[0004_harness_returns](../../apps/api/alembic/versions/0004_harness_returns.py) 增加 `image_assets.return_version_id`，用工作区内复合外键绑定回传目标。一次上传最多关联一个产出版本。Harness 路径沿用 `image_runs` 和 `shot_versions`，记录客户端、引擎、图序与提示词摘要，不生成 Studio 供应商调用或预算流水。
+
+[0005_review_delivery](../../apps/api/alembic/versions/0005_review_delivery.py) 给相册增加展示修订号，给导入条目保留所选视图，给评论保留可选的 AI 署名。Drive 清单在同一文件映射中保留已排队的内容和相册修订，使多进程可恢复上传并按原 fileId 更新。原片映射不带清单内容。
 
 ## 先分清四个粒度
 

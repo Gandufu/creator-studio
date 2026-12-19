@@ -1,0 +1,11 @@
+{
+  "compilerOptions": {
+    "target":"ES2022","lib":["ES2022","DOM","DOM.Iterable"],
+    "skipLibCheck":true,"esModuleInterop":true,"allowSyntheticDefaultImports":true,
+    "module":"ESNext","moduleResolution":"bundler","moduleDetection":"force","jsx":"react-jsx",
+    "types":["vite/client","node","google.picker"],"resolveJsonModule":true,"isolatedModules":true,
+    "strict":true,"noUncheckedIndexedAccess":true,"noUnusedLocals":true,"noUnusedParameters":true,
+    "noFallthroughCasesInSwitch":true,"noEmit":true,"verbatimModuleSyntax":true
+  },
+  "include":["src","tests","e2e","../../playwright.config.ts","vite.config.ts"]
+}

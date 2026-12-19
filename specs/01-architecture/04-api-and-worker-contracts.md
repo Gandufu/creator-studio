@@ -19,16 +19,21 @@
 | `POST /image/assets`、`GET /image/assets/:id/content` | multipart 分块上传。用途为素材、临时人像、画面参考、回传或外部导入。响应含资产 ID、摘要、尺寸与权限。内容支持 206 |
 | `GET /image/materials`、`POST /image/materials`、`GET /image/materials/:id` | 按 `kind/number/tags` 和领域特征查询。新建时原子发号，返回当前修订和视图 |
 | `POST /image/materials/:id/revisions`、`POST /image/materials/:id/archive` | 提交完整格位或多视图修订、主图、封面与特征。归档保留历史 |
+| `GET /image/tasks` | 按用途、关键词分页查询本工作区可用草稿及已有作品 |
 | `POST /image/tasks`、`GET /image/tasks/:id`、`PATCH /image/tasks/:id` | 新建、恢复和保存草稿。`purpose` 为 photo、person、wear、pose。返回 taskId、revision、draft 和当前组张状态 |
 | `POST /image/tasks/:id/resolve` | 输入草稿修订、模型与范围，返回 planHash、坐标、图序、提示词、需执行与保留数量、依赖、能力冲突和费用上限。无模型调用 |
 | `POST /image/tasks/:id/runs` | 提交 planHash、revision、operation、targets、模型参数和用户确认的预算。返回 202、runId 与实际创建的版本。过期决策重新预览 |
 | `GET /image/runs/:id`、`POST /image/runs/:id/stop` | 查询进度、逐张状态与费用。停止未完成执行，未决结果仍对账 |
+| `POST /image/attempts/:id/settle` | Owner 凭供应商单据登记已核实的金额或未决调用失败。不得通过该接口把未返回的图片标记为成功 |
 | `GET /image/groups`、`GET /image/groups/:id` | 已提交的照片组，支持 source、reviewState、执行状态、标题、编号、提示词及评论检索。详情按张返回版本和输入 |
 | `GET /image/shots/:id/versions`、`POST /image/shots/:id/select` | 返回历史。明确采用旧成功版时同时恢复对应输入及目标，增加组修订 |
+| `POST /image/shots/:id/upload` | 以组修订和幂等键回传改图。旧修订进入历史，不覆盖新选择 |
+| `GET /image/review/metrics` | 按首次出图的 `model`、`promptRevision`、任务来源 `source`、组创建时间窗 `days` 和 `taskType=single/series` 选组，保留本组后续各版和重试，金额按币种分别统计。测试样片不参与 |
 | `POST /image/versions/:id/comments` | 非空正文，最长 500 字。返回作者、时间和版本 ID |
 | `POST /image/groups/:id/review` | action 取 cancel、restore 或 approve。仅网页有权成员可通过。返回 reviewState、revision、albumId |
 | `GET /image/albums`、`GET /image/albums/:id`、`PATCH /image/albums/:id` | view 取 albums、images、styles。人物、风格、编号和来源分面。仅调整展示信息、封面和顺序 |
 | `POST /image/albums/import`、`POST /image/albums/:id/reuse` | 导入已校验外部图片和出处。复用选项为单张搭配、整组、构图或风格。生成独立草稿，显式存模板时分配编号 |
+| `GET /image/albums/facets`、`POST /image/albums/:id/template` | 读取有效人物、题材和风格分面，按相册建立独立风格模板 |
 | `POST /image/exports` | 指定授权资产或相册 ID，签发单图或组包下载。兑换时原子写入以票据 UUID 为主键的消费审计，重放拒绝 |
 
 ## MCP 与存储接口
@@ -37,14 +42,16 @@
 
 | 接口 | 行为 |
 |---|---|
+| `GET /mcp/catalog`、`GET /mcp/skill` | 返回当前部署地址、工具与资源清单。已登录成员可下载只含指令、配置示例和调用脚本的图像 Skill 安装包 |
 | `GET /mcp/tokens`、`POST /mcp/tokens`、`POST /mcp/tokens/:id/revoke` | 签发时一次显示令牌，列表只显示前缀、授权和额度，撤销阻止新增派发 |
 | `PUT /mcp/selection`、`DELETE /mcp/selection` | 200ms 防抖，校验成员有权读取目标节点，离开或清空选区时删除，超时不返回 |
 | `GET /mcp/calls`、`GET /mcp/proposals`、`POST /mcp/proposals/:id/decision` | 查询脱敏记录和待确认内容，网页决定 adopt、reject 或 approve。批准校验计划摘要与价格，以提案 ID 幂等创建一次运行 |
-| `POST /image/uploads`、`PUT /image/uploads/:id` | 申请短时单次上传凭证，分块提交并校验图片，得到与成员绑定的 receiptId。Picker 也由服务验证后发放受权回执。MCP 不传本机绝对路径 |
+| `POST /image/uploads`、`PUT /image/uploads/:id` | 申请短时单次上传凭证，按签名地址发起流式 PUT 并校验图片，得到与成员、用途、任务及调用令牌绑定的 receiptId。仅领取一次，默认 5 分钟过期。Picker 也由服务验证后发放受权回执。MCP 不传本机绝对路径 |
 | `PUT /drive/config`、`POST /drive/oauth/start`、`GET /drive/oauth/callback` | 配置客户端 ID 和密钥，启动授权。回调校验 state、回调地址、PKCE 和工作区成员，网页响应不含刷新令牌 |
 | `GET /drive/connection`、`GET /drive/folders`、`POST /drive/folders` | 读取脱敏连接和可访问目录，支持分页、Picker、显式新建或验证指定 ID |
 | `PUT /drive/destination`、`PUT /drive/auto-sync`、`POST /drive/disconnect` | 确认账号和目标、自动保存与补传范围。断开后不删除远端数据 |
-| `GET /drive/jobs`、`POST /drive/jobs/:id/retry`、`POST /drive/jobs/:id/cancel` | 按资产、任务和状态查回执。重试只恢复文件同步，不新建生成运行 |
+| `POST /drive/picker`、`POST /drive/import` | Owner 调用 Picker 获取短时访问凭据并导入选定文件。为 MCP 导入时签发一次性领取回执 |
+| `GET /drive/jobs`、`POST /drive/jobs/:id/retry`、`POST /drive/jobs/:id/cancel` | 按 `assetId`、`taskId` 和 `status` 查回执，`q` 匹配文件名或任务标题。任务范围包含历史出图版本和已入库的相册清单。重试只恢复文件同步，不新建生成运行 |
 
 工具名称、参数与资源见 [MCP 契约](../contracts/mcp-tools.schema.json)和[权限表](../02-modules/04-mcp-collaboration.md)。校验器预注册 [image-plan-v1](../contracts/image-plan-v1.schema.json) 的 URN。`tools/call` 的 params 由 name 和 arguments 组成。写操作必传 idempotencyRef，同键不同摘要冲突。先验证令牌、成员和范围，再返回重放结果。`image_generate` 省略 mode 时按 propose 处理，免费执行显式指定 free。计划过期需重新解析。不得通过草稿、回传或导入跳过审核。
 
@@ -80,3 +87,9 @@
 | 存储 | `STORAGE_DRIVER=local-cas/s3`、`CAS_ROOT`、`MAX_UPLOAD_BYTES` 上限 4294967296。对象存储按需配置 `S3_ENDPOINT`、`S3_REGION`、`S3_BUCKET`、`S3_ACCESS_KEY_ID`、`S3_SECRET_ACCESS_KEY` |
 | 接入 | `PUBLIC_BASE_URL` 决定 MCP 地址与 OAuth 回调。Google 客户端密钥加密存入 `provider_credentials`，刷新凭据存入 `drive_connections`。Stdio 从进程环境读取令牌，禁止写入配置样例和日志 |
 | 测试 | `ENABLE_MOCK_PROVIDERS=true`，测试目录与真实工作区隔离。示例环境文件不写可用密钥 |
+
+## 出图端与回传
+
+- `GET /image/models` 区分 Harness、Studio 配置的 OpenAI 或 Gemini、隔离测试样片。Owner 经 `PUT /image/providers/{provider_id}` 加密保存每家密钥、模型、币种和单张金额上限，浏览器与 MCP 只读脱敏能力。切换供应商重新解析并确认金额。配置改动使旧报价失效。
+- OpenAI 无参考时调用 [图片生成接口](https://developers.openai.com/api/reference/resources/images/methods/generate/)，有参考时使用[图片编辑接口](https://developers.openai.com/api/reference/resources/images/methods/edit/)，图序与 position 一致。每次请求只生成一张。未知实扣必须保留未决。
+- Harness 等待回传时，执行状态为 `awaiting_upload`。网页可向同一成员的授权客户端交接，客户端发起的执行需同一令牌完成。`GET /image/downloads/{id}` 校验一次性签名、时效、工作区、成员、令牌及目标，下载带 SHA-256 的实际取景图。`POST /image/versions/{id}/deliver` 或 MCP deliver 锁定并完成该版本。传回不同提示词应先修改计划。手工改图走审核页的新增版本接口。
