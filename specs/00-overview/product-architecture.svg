@@ -1,75 +1,149 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 610" width="1320" height="610" role="img" aria-labelledby="title desc">
-  <title id="title">Creator Studio 四层产品架构</title>
-  <desc id="desc">四类业务应用调用专业创作能力，共用来源、资产、任务和交付记录，外部工具可替换。各行内的能力可组合，列之间没有一一对应关系。</desc>
-  <style>text { font-family: -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;fill:#172C35 } .main {font-size:20px;font-weight:650} .note {font-size:16px;fill:#455D64} .id {font:bold 15px ui-monospace,monospace;letter-spacing:1px}</style>
-  <rect width="1320" height="610" rx="18" fill="#F7F8F7"/>
-  <text x="34" y="48" font-size="26" font-weight="700">Creator Studio</text><text x="250" y="48" font-size="23">产品架构</text>
-  <text x="1283" y="45" class="note" text-anchor="end">创作者定方向、选方案、做决定　 /　 AI 组织制作</text>
-  <path d="M51 113 V502" fill="none" stroke="#ABC1C0" stroke-width="2"/>
-  <g transform="translate(0 76)">
-  <rect x="83" width="1206" height="105" rx="12" fill="white" stroke="#DDE6E6"/>
-  <rect x="83" width="202" height="105" rx="12" fill="#B25539" fill-opacity=".075"/>
-  <circle cx="51" cy="52" r="20" fill="#B25539"/>
-  <text x="51" y="57" text-anchor="middle" class="id" style="fill:#fff">01</text>
-  <text x="96" y="45" font-weight="700" font-size="20" style="fill:#B25539">上层业务应用</text>
-  <text x="96" y="75" class="note">交付什么</text>
-  <g transform="translate(302 0)">
-  <text y="45" class="main" style="font-size:19px">游戏素材制作</text><text y="75" class="note">角色、动作、图集与引擎包</text></g>
-  <g transform="translate(551 0)"><path d="M-12 22v61" stroke="#DBE4E4"/>
-  <text y="45" class="main" style="font-size:19px">自媒体运营</text><text y="75" class="note">抖音、小红书、X</text></g>
-  <g transform="translate(800 0)"><path d="M-12 22v61" stroke="#DBE4E4"/>
-  <text y="45" class="main" style="font-size:19px">PPT 制作</text><text y="75" class="note">大纲、图表与可编辑页面</text></g>
-  <g transform="translate(1049 0)"><path d="M-12 22v61" stroke="#DBE4E4"/>
-  <text y="45" class="main" style="font-size:19px">图文与影音创作</text><text y="75" class="note">图卡、短片与系列作品</text></g>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="690" viewBox="0 0 1280 690" role="img" aria-labelledby="title description">
+  <title id="title">Creator Studio 图像生成首期架构</title>
+  <desc id="description">从三个素材库或临时人像选图，在 AI创作台生成、按张查看并按组审核，通过后存入成品组图库。底层复用同一套权限、存储与任务队列。</desc>
+  <style>
+    text { font-family: Inter, "PingFang SC", "Microsoft YaHei", sans-serif; fill: #182237 }
+    .h { font-size: 28px; font-weight: 650 }
+    .sub { font-size: 16px; fill: #546584 }
+    .group { font-size: 18px; font-weight: 600 }
+    .card { font-size: 18px; font-weight: 600; text-anchor: middle }
+    .num { font-family: "SF Mono", Menlo, monospace; font-size: 15px; font-weight: 600; fill: #315be7 }
+    .path { stroke: #b9c7e8; stroke-width: 2; fill: none }
+  </style>
+  <rect width="1280" height="690" rx="20" fill="#f5f7fc"/>
+  <text x="38" y="53" class="h">Creator Studio　图像生成</text>
+  <text x="1240" y="51" class="sub" text-anchor="end">首期  /  单张与组图</text>
+  <path d="M38 78H1242" stroke="#d8e0ef"/>
+  <path d="M48 120V510" class="path"/>
+  <g transform="translate(0 96)">
+    <circle cx="48" cy="26" r="9" fill="#e1e8ff"/><circle cx="48" cy="26" r="4" fill="#315be7"/>
+    <text x="70" y="31" class="num">01</text>
+    <text x="70" y="65" class="group">上层业务应用</text>
+    <g transform="translate(260 0)">
+      <rect width="182" height="100" rx="12" fill="#e6edff" stroke="#afc3ff"/>
+      <text x="91" y="43" class="card">AI创作台</text>
+      <text x="91" y="72" text-anchor="middle" class="sub">记录与新增</text>
+    </g>
+    <g transform="translate(460 0)">
+      <rect width="182" height="100" rx="12" fill="#fff" stroke="#d9e0ee"/>
+      <text x="91" y="43" class="card">人像颜值库</text>
+      <text x="91" y="72" text-anchor="middle" class="sub">编号 · 32 格</text>
+    </g>
+    <g transform="translate(660 0)">
+      <rect width="182" height="100" rx="12" fill="#fff" stroke="#d9e0ee"/>
+      <text x="91" y="43" class="card">动作姿势库</text>
+      <text x="91" y="72" text-anchor="middle" class="sub">视角 · 通道</text>
+    </g>
+    <g transform="translate(860 0)">
+      <rect width="182" height="100" rx="12" fill="#fff" stroke="#d9e0ee"/>
+      <text x="91" y="43" class="card">服装穿搭库</text>
+      <text x="91" y="72" text-anchor="middle" class="sub">风格 · 多视图</text>
+    </g>
+    <g transform="translate(1060 0)">
+      <rect width="182" height="100" rx="12" fill="#e6edff" stroke="#afc3ff"/>
+      <text x="91" y="43" class="card">成品组图库</text>
+      <text x="91" y="72" text-anchor="middle" class="sub">导入 · 审核成品</text>
+    </g>
   </g>
-  <g transform="translate(0 194)">
-  <rect x="83" width="1206" height="105" rx="12" fill="white" stroke="#DDE6E6"/>
-  <rect x="83" width="202" height="105" rx="12" fill="#6554A1" fill-opacity=".075"/>
-  <circle cx="51" cy="52" r="20" fill="#6554A1"/>
-  <text x="51" y="57" text-anchor="middle" class="id" style="fill:#fff">02</text>
-  <text x="96" y="45" font-weight="700" font-size="20" style="fill:#6554A1">专业创作能力</text>
-  <text x="96" y="75" class="note">怎样制作</text>
-  <g transform="translate(302 0)">
-  <text y="45" class="main" style="font-size:19px">白模、分镜与视频</text><text y="75" class="note">镜头调度、AI 剪辑与生成</text></g>
-  <g transform="translate(551 0)"><path d="M-12 22v61" stroke="#DBE4E4"/>
-  <text y="45" class="main" style="font-size:19px">选题研究与文稿</text><text y="75" class="note">资料核对、母稿与提纲</text></g>
-  <g transform="translate(800 0)"><path d="M-12 22v61" stroke="#DBE4E4"/>
-  <text y="45" class="main" style="font-size:19px">图片与角色设计</text><text y="75" class="note">身份、服装、场景与局改</text></g>
-  <g transform="translate(1049 0)"><path d="M-12 22v61" stroke="#DBE4E4"/>
-  <text y="45" class="main" style="font-size:19px">排版、动画与资产加工</text><text y="75" class="note">版式、时序、规格与校验</text></g>
+  <g transform="translate(0 222)">
+    <circle cx="48" cy="26" r="9" fill="#e1e8ff"/><circle cx="48" cy="26" r="4" fill="#315be7"/>
+    <text x="70" y="31" class="num">02</text>
+    <text x="70" y="65" class="group">专业创作能力</text>
+    <g transform="translate(260 0)">
+      <rect width="182" height="100" rx="12" fill="#ebf7f5" stroke="#c0e6dd"/>
+      <text x="91" y="43" class="card">绑定参考</text>
+      <text x="91" y="72" text-anchor="middle" class="sub">库内 · 临时 · 随机</text>
+    </g>
+    <path d="M445 50h10m-4-4 4 4-4 4" stroke="#288577" stroke-width="1.6" fill="none"/>
+    <g transform="translate(460 0)">
+      <rect width="182" height="100" rx="12" fill="#ebf7f5" stroke="#c0e6dd"/>
+      <text x="91" y="43" class="card">编排照片</text>
+      <text x="91" y="72" text-anchor="middle" class="sub">组内穿搭 · 逐张动作</text>
+    </g>
+    <path d="M645 50h10m-4-4 4 4-4 4" stroke="#288577" stroke-width="1.6" fill="none"/>
+    <g transform="translate(660 0)">
+      <rect width="182" height="100" rx="12" fill="#ebf7f5" stroke="#c0e6dd"/>
+      <text x="91" y="43" class="card">试拍与续拍</text>
+      <text x="91" y="72" text-anchor="middle" class="sub">只更新改动</text>
+    </g>
+    <path d="M845 50h10m-4-4 4 4-4 4" stroke="#288577" stroke-width="1.6" fill="none"/>
+    <g transform="translate(860 0)">
+      <rect width="182" height="100" rx="12" fill="#ebf7f5" stroke="#c0e6dd"/>
+      <text x="91" y="43" class="card">逐张审片</text>
+      <text x="91" y="72" text-anchor="middle" class="sub">提示词 · 版本 · 评论</text>
+    </g>
+    <path d="M1045 50h10m-4-4 4 4-4 4" stroke="#288577" stroke-width="1.6" fill="none"/>
+    <g transform="translate(1060 0)">
+      <rect width="182" height="100" rx="12" fill="#ebf7f5" stroke="#c0e6dd"/>
+      <text x="91" y="43" class="card">入库与复用</text>
+      <text x="91" y="72" text-anchor="middle" class="sub">按组确认</text>
+    </g>
   </g>
-  <g transform="translate(0 312)">
-  <rect x="83" width="1206" height="105" rx="12" fill="white" stroke="#DDE6E6"/>
-  <rect x="83" width="202" height="105" rx="12" fill="#127467" fill-opacity=".075"/>
-  <circle cx="51" cy="52" r="20" fill="#127467"/>
-  <text x="51" y="57" text-anchor="middle" class="id" style="fill:#fff">03</text>
-  <text x="96" y="45" font-weight="700" font-size="20" style="fill:#127467">共用创作基础</text>
-  <text x="96" y="75" class="note">如何延续</text>
-  <g transform="translate(302 0)">
-  <text y="45" class="main" style="font-size:19px">AI 分析与任务编排</text><text y="75" class="note">提案、执行、重试与对账</text></g>
-  <g transform="translate(551 0)"><path d="M-12 22v61" stroke="#DBE4E4"/>
-  <text y="45" class="main" style="font-size:19px">灵感案例与提示词</text><text y="75" class="note">案例拆解、筛选与配方</text></g>
-  <g transform="translate(800 0)"><path d="M-12 22v61" stroke="#DBE4E4"/>
-  <text y="45" class="main" style="font-size:19px">数字资产与版本</text><text y="75" class="note">来源、选版与使用位置</text></g>
-  <g transform="translate(1049 0)"><path d="M-12 22v61" stroke="#DBE4E4"/>
-  <text y="45" class="main" style="font-size:19px">审核、授权与交付</text><text y="75" class="note">范围、成本、去向与回执</text></g>
+  <g transform="translate(0 348)">
+    <circle cx="48" cy="26" r="9" fill="#e1e8ff"/><circle cx="48" cy="26" r="4" fill="#315be7"/>
+    <text x="70" y="31" class="num">03</text>
+    <text x="70" y="65" class="group">共用创作基础</text>
+    <g transform="translate(260 0)">
+      <rect width="182" height="100" rx="12" fill="#fff" stroke="#d9e0ee"/>
+      <text x="91" y="43" class="card">用户与工作区</text>
+      <text x="91" y="72" text-anchor="middle" class="sub">会话 · 授权</text>
+    </g>
+    <g transform="translate(460 0)">
+      <rect width="182" height="100" rx="12" fill="#fff" stroke="#d9e0ee"/>
+      <text x="91" y="43" class="card">文件与素材</text>
+      <text x="91" y="72" text-anchor="middle" class="sub">去重 · 修订</text>
+    </g>
+    <g transform="translate(660 0)">
+      <rect width="182" height="100" rx="12" fill="#fff" stroke="#d9e0ee"/>
+      <text x="91" y="43" class="card">计划与版本</text>
+      <text x="91" y="72" text-anchor="middle" class="sub">快照 · 输入图序</text>
+    </g>
+    <g transform="translate(860 0)">
+      <rect width="182" height="100" rx="12" fill="#fff" stroke="#d9e0ee"/>
+      <text x="91" y="43" class="card">队列与事件</text>
+      <text x="91" y="72" text-anchor="middle" class="sub">租约 · 断线恢复</text>
+    </g>
+    <g transform="translate(1060 0)">
+      <rect width="182" height="100" rx="12" fill="#fff" stroke="#d9e0ee"/>
+      <text x="91" y="43" class="card">审计与计费</text>
+      <text x="91" y="72" text-anchor="middle" class="sub">预留 · 实扣</text>
+    </g>
   </g>
-  <g transform="translate(0 430)">
-  <rect x="83" width="1206" height="105" rx="12" fill="white" stroke="#DDE6E6"/>
-  <rect x="83" width="202" height="105" rx="12" fill="#396584" fill-opacity=".075"/>
-  <circle cx="51" cy="52" r="20" fill="#396584"/>
-  <text x="51" y="57" text-anchor="middle" class="id" style="fill:#fff">04</text>
-  <text x="96" y="45" font-weight="700" font-size="17" style="fill:#396584">外部工具与基础设施</text>
-  <text x="96" y="75" class="note">调用什么</text>
-  <g transform="translate(302 0)">
-  <text y="45" class="main" style="font-size:16.5px">Blender、白模引擎、FFmpeg</text><text y="75" class="note">三维预演与确定性处理</text></g>
-  <g transform="translate(551 0)"><path d="M-12 22v61" stroke="#DBE4E4"/>
-  <text y="45" class="main" style="font-size:16.5px">帧集、Muse、X 等来源</text><text y="75" class="note">采集、导入与查询</text></g>
-  <g transform="translate(800 0)"><path d="M-12 22v61" stroke="#DBE4E4"/>
-  <text y="45" class="main" style="font-size:16.5px">GPT、Gemini、ComfyUI</text><text y="75" class="note">多模态分析和生成</text></g>
-  <g transform="translate(1049 0)"><path d="M-12 22v61" stroke="#DBE4E4"/>
-  <text y="45" class="main" style="font-size:16.5px">PostgreSQL、媒体存储、Drive</text><text y="75" class="note">业务记录、媒体原件与交付</text></g>
+  <g transform="translate(0 474)">
+    <circle cx="48" cy="26" r="9" fill="#e1e8ff"/><circle cx="48" cy="26" r="4" fill="#315be7"/>
+    <text x="70" y="31" class="num">04</text>
+    <text x="70" y="65" class="group">外部工具与基础设施</text>
+    <g transform="translate(260 0)">
+      <rect width="182" height="100" rx="12" fill="#fff" stroke="#d9e0ee"/>
+      <text x="91" y="43" class="card">React 19</text>
+      <text x="91" y="72" text-anchor="middle" class="sub">TypeScript · Vite 6</text>
+    </g>
+    <g transform="translate(460 0)">
+      <rect width="182" height="100" rx="12" fill="#fff" stroke="#d9e0ee"/>
+      <text x="91" y="43" class="card">FastAPI</text>
+      <text x="91" y="72" text-anchor="middle" class="sub">Python 3.12</text>
+    </g>
+    <g transform="translate(660 0)">
+      <rect width="182" height="100" rx="12" fill="#fff" stroke="#d9e0ee"/>
+      <text x="91" y="43" class="card">PostgreSQL 17</text>
+      <text x="91" y="72" text-anchor="middle" class="sub">事务 · 队列</text>
+    </g>
+    <g transform="translate(860 0)">
+      <rect width="182" height="100" rx="12" fill="#fff" stroke="#d9e0ee"/>
+      <text x="91" y="43" class="card">流式 CAS</text>
+      <text x="91" y="72" text-anchor="middle" class="sub">本机或对象存储</text>
+    </g>
+    <g transform="translate(1060 0)">
+      <rect width="182" height="100" rx="12" fill="#fff" stroke="#d9e0ee"/>
+      <text x="91" y="43" class="card">图像提供商</text>
+      <text x="91" y="72" text-anchor="middle" class="sub">真实适配器 · 测试替身</text>
+    </g>
   </g>
-  <text x="34" y="584" class="note">按任务组合不同能力，所有作品都能追溯来源、版本和使用范围。</text>
-  <text x="1283" y="584" class="note" text-anchor="end">产品范围　 /　 v1.0</text>
+  <rect x="38" y="600" width="1204" height="64" rx="12" fill="#172643"/>
+  <g font-size="17" font-weight="500">
+    <text x="70" y="639" style="fill:#b0c5ff">3 组 × 6 张</text>
+    <text x="281" y="639" style="fill:#fff">试拍 1 张，续拍 17 张</text>
+    <text x="610" y="639" style="fill:#fff">改一个动作，保留 17 张</text>
+    <text x="955" y="639" style="fill:#fff">换一组穿搭，保留 12 张</text>
+  </g>
 </svg>

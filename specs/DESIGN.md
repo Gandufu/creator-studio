@@ -1,91 +1,36 @@
-# DESIGN.md — Creator Studio v5.0 设计系统与 `data-studio-node-id` 节点规范
+# Creator Studio · 图像创作设计规范
 
-> 对标 **Linear（极简高密生产力）× Figma（画布与检查器精度）× Playbook（视觉资产卡片与版本堆叠）× Frame Set（纯净无框画廊与分面图库）**。本文件是 `prototype/` 与未来 `apps/web` 的视觉、布局与画布节点契约唯一事实源。
+以[页面与路由](00-overview/02-information-architecture.md)定义当前交付范围，[原型](../prototype/README.md)校对选图、预览与审核。正式版按[设计变量](contracts/design-tokens.json)实现双主题。
 
----
+## 页面职责
 
-## 1. 视觉风格与双主题 Token 体系
+| 页面 | 主内容 | 主要操作 |
+|---|---|---|
+| AI创作台 | 记录列表，手动和 AI 共用 | 右上「新增」，行内查看和审核 |
+| 新增照片 | 左侧选材、组张和完整提示词，右侧候选或结果 | 试拍、续拍、更新改动 |
+| 人像颜值库 | 人物卡片，点开直达 32 格 | 维护主辅肖像、逐格确认 |
+| 动作姿势库、服装穿搭库 | 分类、检索、同一素材多视图 | 创建、导入、提取、替换 |
+| 成品组图库 | 多图封面、单张及风格视图 | 导入、放大、沿用搭配或整组复用 |
 
-唯一机器可读源：[specs/contracts/design-tokens.json](contracts/design-tokens.json)。支持 **深色专业生产力（Dark，原型默认）** 与 **纯净白钴蓝（Light，Frame Set 基因）** 一键无缝切换。
+只保留图像创作下的五个并列入口。「新增」为列表动作。顶栏显示面包屑和当前操作，不重复绘制导航、项目选择器或云盘状态。原帖信息在图库查看。素材的展示编号可搜索，内部主键留在数据层。
 
-### 1.1 色彩语义 Tokens
+## 交互基准
 
-| Token | Dark（默认专业创作态） | Light（纯净浏览态） | 用途 |
-| :--- | :--- | :--- | :--- |
-| `--bg-canvas` | `#101319` | `#ffffff` | 根背景画布 |
-| `--bg-app` | `#151922` | `#ffffff` | 主工作区卡片与内容底面 |
-| `--bg-sidebar` | `#191d27` | `#f6f7fa` | 左侧平行导航栏 |
-| `--bg-subtle` | `#1f2431` | `#f6f7fa` | 次级底面、输入框、表头、胶囊底 |
-| `--bg-hover` | `#252c3c` | `#f2f5fc` | 列表行与菜单悬停态 |
-| `--bg-stage` | `#0b0e14` | `#f5f6fa` | 创作台画布、视频监视器、3D 视口舞台底 |
-| `--text-primary` | `#eef1f8` | `#191d28` | 标题、正文主文字 |
-| `--text-secondary` | `#b8c1d6` | `#434b5c` | 次级说明与表单标签 |
-| `--text-muted` | `#8691a8` | `#646c7c` | 元数据、时间、面包屑 |
-| `--border-subtle` | `#232938` | `#edf0f5` | 内部细分割线（1px hairline） |
-| `--border-default` | `#2e3547` | `#e3e6ec` | 卡片、输入框、侧栏边框 |
-| `--border-strong` | `#444e66` | `#c8ceda` | 选中边框、悬停强调、虚线拖放槽 |
-| `--accent` | `#6d94ff` | `#2857eb` | 品牌钴蓝主强调（选中、主按钮、激活态） |
-| `--accent-soft` | `rgba(109,148,255,0.16)` | `#ebf0ff` | 导航选中底、信息芯片底 |
-| `--status-ok` | `#4ade80` / `#103224` | `#10734f` / `#eaf8f1` | Drive 已同步、校验通过、定稿、MCP 在线 |
-| `--status-warn` | `#fbbf24` / `#382b12` | `#9b530a` / `#fff6e6` | 待审阅、草稿、待核对、预算提醒 |
-| `--status-danger` | `#fb7185` / `#3b1b24` | `#b12c40` / `#fff0f1` | 缺素材阻断、撤销、错误、超额拦截 |
+- [视觉基础](01-design-system/01-foundations.md) · [布局与断点](01-design-system/02-layout-grid.md) · [组件](01-design-system/03-components.md)
+- [列表与详情](01-design-system/04-list-and-detail-pattern.md) · [文案与反模式](01-design-system/05-content-and-anti-patterns.md) · [验收](03-implementation/acceptance-checklist.md)
+- 图片选择、动作替换和提示词编辑保留当前组与张。方向键切图，Esc 退出最上层弹窗，关闭后焦点回到触发位置。输入框编辑时不拦截方向键。
+- 深浅主题保留统一图序、裁切与主体可见范围。对比原图时不能通过滤镜二次处理。图片区按容器缩放，长图不得撑破视口。
 
-### 1.2 排版、数字精度与圆角密度
+## 可寻址节点
 
-- **字体族**：无衬线界面栈 `Inter / PingFang SC / Segoe UI Variable`；等宽代码与参数栈 `JetBrains Mono / SF Mono`。
-- **等宽数字铁律**：所有计数、分辨率、时间码、面数、预算金额、SHA-256 与帧号必须应用 `.num`（`font-variant-numeric: tabular-nums`）或 `.mono`。
-- **控件与圆角基准**：
-  - 主控件高度 `36px`（紧凑工具条 `30–32px`）；
-  - 圆角阶梯：`xs 5px` / `sm 7px` / `control 8px` / `card 12px` / `modal 16px` / `pill 999px`。
+正式编辑器使用 `data-studio-node-id="<studio>:<entityId>:<nodeType>-<key>"`。节点 ID 使用实体 ID 和稳定槽位，禁止用显示名、页码或当前排序。首期同步前端选区，MCP 资源发布后置。
 
----
+| 节点 | 示例 |
+|---|---|
+| 人像格 | `image:<materialId>:portrait-06` |
+| A 人物的第 2 组衣服 | `image:<groupId>:wear-A` |
+| B 人物在某张照片的动作 | `image:<shotId>:pose-B` |
+| 照片版本和提示词 | `image:<versionId>:output-main`、`image:<versionId>:prompt-final` |
+| 图库条目 | `image:<albumId>:item-<itemId>` |
 
-## 2. 布局网格与四级定宽容器
-
-| 容器类 | 宽度与对齐纪律（适配 1440 / 1920 / 2560 宽屏） | 适用页面 | 强制纪律 |
-| :--- | :--- | :--- | :--- |
-| `.page-wide` | **`100%` 全宽流式（`max-width: none; margin: 0`）**，卡片网格 `repeat(auto-fill, minmax(252px, 1fr))` | 项目管理看板、资料空间（含左目录树）、灵感与提示词、公开灵感馆 | **严禁 `margin: 0 auto` 在 2K/4K 屏撕出侧栏右侧黑洞留白**；1440–2560px 自然自适应 4–7 列 |
-| `.page-medium` | `max-width: 1160px; margin: 0`（紧贴工作区左缘） | MCP & Skills 中心、Google 云盘同步队列、全局配置 | 表格列清晰不挤压，按钮内容定宽，大屏下紧贴侧栏无死黑沟壑 |
-| `.page-narrow` | `max-width: 840px; margin: 0`（紧贴工作区左缘） | 账号、模型与本机引擎连接、字典、数据核验、旧库迁移 | 禁止 2400px 满屏空框与通栏大按钮，同时紧贴侧栏左缘 |
-| `.page-canvas` | `100%`（占满 `calc(100vh - 56px)`） | 图像合成、视频剪辑、文档与排版、游戏 3D 与特效 | 画布占绝对主角，右侧资料空间抽屉与 AI 副驾驶按需展开，0 死留白 |
-
-### 外壳骨架尺寸
-- **左侧全局平行导航**：展开 `224px` / 折叠 `64px`（保持 0 折叠树）；移动端 `<= 900px` 收为滑出抽屉。
-- **资料空间页内左侧目录树（仅 `/space` 内嵌）**：`238px` 独立纵向滚动、支持一键收起/展开，承载 4 大模态垂直分库与数百项多维特征词典（自定义细箭头折叠，严格 `0 <details>`，绝不污染全局主侧栏）。
-- **顶部全局上下文栏**：固定 `56px`，毛玻璃背景 `backdrop-filter: blur(12px)`。
-- **右侧滑出抽屉**：全局资料空间抽屉 `420px`；技术文档/帮助抽屉 `468px`。
-
----
-
-## 3. 核心交互模式纪律
-
-1. **零原生 `<details>`**：任何页面、设置、检查器或调试器均禁止 `<details><summary>`，统一用 Tab、分段开关、Inspector 卡片分区或右侧 Drawer。
-2. **按钮内容定宽**：所有普通按钮默认 `width: fit-content; justify-self: start`（仅创作台窄槽内的核心生成主按钮允许按栏宽铺满）。
-3. **统一 4 段列表 + 零占位浮动批量条**：`页头 → 单行工具栏 → 网格/表格 → 分页器`；未勾选时批量条完全隐藏（0 DOM 高度占位），勾选 `>= 1` 项底部居中弹出深色浮动胶囊条（支持打包 `.zip` 下载、移入正式项目、同步 Drive、归档）。
-4. **弹窗底部操作层级**：严格 `1 主按钮 + 最多 2 次按钮 + ··· 更多菜单`。
-5. **去说明书化**：页面正文禁止出现工程架构自述或常驻免责声明墙；高风险确认（付费生成、版权升级、公开入馆、云盘断开、撤销令牌）仅在点击触发后的确认弹窗用 1 句话清晰说明。
-
----
-
-## 4. `data-studio-node-id` 画布节点寻址规范（对接 MCP `studio://canvas/selection`）
-
-参考 Figma Dev Mode 与 OpenDesign `data-node-id` 规范，四大创作台与资料空间内所有可被 AI Agent 感知和接管的对象必须携带 `data-studio-node-id` 属性：
-
-图像原型的连线节点使用 `img:<space>:wire-<node>`，画板选区使用 `img:<batch>:output-<item>` 并附带版本。拖动节点或改变显示顺序时保持标识不变。独立查看器跟随主窗口或锁定指定图片。当前选区留在浏览器内，正式接入后再同步到 MCP。
-
-### 4.1 统一命名语法
-```text
-<studio>:<entity_id>:<node_type>-<node_key>
-```
-
-| 场景 | 示例 `data-studio-node-id` | 实时暴露给 `studio://canvas/selection` 的结构化载荷 |
-| :--- | :--- | :--- |
-| **图像合成** | `img:work_valkyrie_01:slot-costume` / `img:work_valkyrie_01:canvas-main` | `{ studio: "image", spaceId, nodeId, role, assetId, locked, aspect, resolution, maskZone, prompt }` |
-| **视频剪辑** | `vid:work_pv_01:clip-02` / `vid:work_pv_01:track-bgm` | `{ studio: "video", spaceId, nodeId, clipIndex, inSec, outSec, aspect, hasAudio, beatSnap, assetId }` |
-| **文档与排版** | `doc:work_launch_01:block-kpi` / `doc:work_launch_01:block-table-1` | `{ studio: "doc", spaceId, nodeId, blockType, activeTargetFormat, contentSummary, assetRefs }` |
-| **游戏 3D & VFX** | `g3d:work_boss_01:mesh-valkyrie` / `g3d:work_vfx_01:sheet-slash4x4` | `{ studio: "game3d", spaceId, nodeId, subMode, targetQuads, pbrSize, autoRig, viewportMode, assetId }` |
-| **资料空间** | `space:asset_001:card` | `{ studio: "space", spaceId, nodeId, assetId, category, version, storageState, drivePath }` |
-
-### 4.2 选中态交互反馈
-- 被选中的画布元素显示 `1.5px solid var(--accent)` 轮廓与右上角极简等宽节点角标（可于 MCP 中心或顶栏 MCP 胶囊中实时查看对应 JSON）；
-- 外部 AI 客户端通过 MCP Resource `studio://canvas/selection` 读取当前焦点对象，无需创作者手工复制 ID 或路径。
+同一界面同一节点只分配一次，预览副本与主编辑对象区分。节点属性不含密钥、上传路径、原始提示词或临时下载地址。

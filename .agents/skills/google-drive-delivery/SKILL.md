@@ -7,9 +7,9 @@ description: 实现与维护 Creator Studio 的 Google OAuth 应用配置、灵�
 
 ## 权威契约
 
-- 业务 Spec：`specs/02-modules/05-google-drive-delivery.md`
+- 延期范围见 `specs/03-implementation/deferred.md`，恢复开发时先补云盘专属规格与验收。
 - 架构与契约：`specs/01-architecture/03-database-schema.md`、`specs/01-architecture/04-api-and-worker-contracts.md`
-- 原型基准：`prototype/js/views/settings-drive.js`
+- 现有设置演示见 `prototype/js/views/settings-suite.js`。
 
 ## 完整闭环 4 要素（严禁缺项）
 

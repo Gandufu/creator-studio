@@ -1,16 +1,16 @@
 ---
 name: mcp-integration
-description: 实现与维护 Creator Studio v5.0 的 Figma MCP 形态服务（Streamable HTTP /mcp + Stdio、4 类实时 Resources、12 个分级 Tools、原子预算账本、AI 提案直通创作台与访问审计）。涉及 /mcp、/settings/mcp 或 MCP Server 时激活。
+description: 实现与维护 Creator Studio 的 Figma MCP 形态服务（Streamable HTTP /mcp + Stdio、4 类实时 Resources、12 个分级 Tools、原子预算账本、AI 提案直通创作台与访问审计）。涉及 /mcp、/settings/mcp 或 MCP Server 时激活。
 ---
 
 # MCP v3 Integration Skill（Figma MCP 形态与分级治理闭环）
 
 ## 权威契约
 
-- 业务 Spec：`specs/02-modules/04-mcp-collaboration.md`
-- 协议与 Schema 契约：`specs/01-architecture/04-api-and-worker-contracts.md`、`specs/contracts/mcp-tools.schema.json`
-- 数据库契约：`specs/01-architecture/03-database-schema.md`（`mcp_tokens`、`mcp_budget_ledger`、`mcp_proposals`、`active_canvas_selections`）
-- 原型基准：`prototype/js/views/mcp-hub.js`
+- 延期范围见 `specs/03-implementation/deferred.md`，恢复开发时先补 MCP 专属规格与验收。
+- 协议与 Schema 契约：`specs/01-architecture/04-api-and-worker-contracts.md`、`specs/contracts/deferred/mcp-tools.schema.json`
+- 恢复时在 `specs/01-architecture/03-database-schema.md` 补充数据库契约（`mcp_tokens`、`mcp_budget_ledger`、`mcp_proposals`、`active_canvas_selections`）
+- 现有设置演示见 `prototype/js/views/settings-suite.js`。
 
 ## 完整闭环 4 要素（严禁缺项）
 
@@ -26,7 +26,7 @@ description: 实现与维护 Creator Studio v5.0 的 Figma MCP 形态服务（St
    - Step 1 表单提交 → Step 2 **仅展示一次令牌**：支持掩码显隐、复制令牌、一键复制 Streamable HTTP 配置卡片（供 Muse / Antigravity / Codex / Claude Code / Cursor 1 行接入）与下载 `mcp.env`。
 3. **4 Resources + 12 Tools + AI 提案直通闭环（`/mcp` → `/studio/image?proposal=<id>`）**：
    - 4 类 Resources：`studio://projects`、`studio://projects/{project_id}/spec`、`studio://space/assets`、`studio://canvas/selection`；
-   - 12 个标准 Tools 严格 1:1 对齐 `specs/contracts/mcp-tools.schema.json`；
+   - 12 个标准 Tools 严格 1:1 对齐 `specs/contracts/deferred/mcp-tools.schema.json`；
    - AI 提案卡片展示来源案例、参数锁 Chips 与参考图，提供人工 3 动作：`退回` / `送入创作台 →` / `采纳为草稿`。
 4. **访问与扣费审计 + `? 接入指引` 抽屉**：
    - 记录时间、工具、项目、Token 前缀、操作与预估/实扣费用；接入说明以结构化代码卡收入右侧 `?` 抽屉，严禁贴长段 README 或免责墙。

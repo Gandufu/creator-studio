@@ -1,0 +1,281 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:creator-studio:image-plan:v1",
+  "title": "照片创作计划 · v1",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "people": {
+      "type": "integer",
+      "enum": [
+        1,
+        2
+      ]
+    },
+    "instruction": {
+      "type": "string"
+    },
+    "portraits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "A": {
+          "$ref": "#/$defs/portrait"
+        },
+        "B": {
+          "$ref": "#/$defs/portrait"
+        }
+      }
+    },
+    "template": {
+      "$ref": "#/$defs/library"
+    },
+    "references": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/extra"
+      },
+      "minItems": 0
+    },
+    "groups": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/group"
+      },
+      "minItems": 1,
+      "maxItems": 6
+    }
+  },
+  "required": [
+    "version",
+    "people",
+    "instruction",
+    "groups"
+  ],
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "library": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "const": "library"
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "revisionId": {
+          "$ref": "#/$defs/uuid"
+        },
+        "viewId": {
+          "$ref": "#/$defs/uuid"
+        }
+      },
+      "required": [
+        "mode",
+        "number"
+      ]
+    },
+    "random": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "const": "random"
+        }
+      },
+      "required": [
+        "mode"
+      ]
+    },
+    "choice": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/library"
+        },
+        {
+          "$ref": "#/$defs/random"
+        }
+      ]
+    },
+    "portrait": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/choice"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "mode": {
+              "const": "temporary"
+            },
+            "assetId": {
+              "$ref": "#/$defs/uuid"
+            }
+          },
+          "required": [
+            "mode",
+            "assetId"
+          ]
+        }
+      ]
+    },
+    "extra": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "assetId": {
+          "$ref": "#/$defs/uuid"
+        },
+        "purpose": {
+          "enum": [
+            "composition",
+            "style",
+            "light"
+          ]
+        }
+      },
+      "required": [
+        "assetId",
+        "purpose"
+      ]
+    },
+    "group": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "outfits": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "A": {
+              "$ref": "#/$defs/choice"
+            },
+            "B": {
+              "$ref": "#/$defs/choice"
+            }
+          }
+        },
+        "shots": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/shot"
+          },
+          "minItems": 1,
+          "maxItems": 12
+        }
+      },
+      "required": [
+        "shots"
+      ]
+    },
+    "shot": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "poses": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "A": {
+              "$ref": "#/$defs/choice"
+            },
+            "B": {
+              "$ref": "#/$defs/choice"
+            }
+          }
+        },
+        "promptOverride": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "sourceItemId": {
+          "$ref": "#/$defs/uuid",
+          "description": "整组复用的图库条目，用于追溯逐张来源。"
+        },
+        "outfitOverrides": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "A": {
+              "$ref": "#/$defs/choice"
+            },
+            "B": {
+              "$ref": "#/$defs/choice"
+            }
+          },
+          "description": "仅用于保留相册内的逐张穿搭差异。"
+        }
+      },
+      "dependentRequired": {
+        "outfitOverrides": [
+          "sourceItemId"
+        ]
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "people": {
+            "const": 1
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "portraits": {
+            "not": {
+              "required": [
+                "B"
+              ]
+            }
+          },
+          "groups": {
+            "items": {
+              "properties": {
+                "outfits": {
+                  "not": {
+                    "required": [
+                      "B"
+                    ]
+                  }
+                },
+                "shots": {
+                  "items": {
+                    "properties": {
+                      "poses": {
+                        "not": {
+                          "required": [
+                            "B"
+                          ]
+                        }
+                      },
+                      "outfitOverrides": {
+                        "not": {
+                          "required": [
+                            "B"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

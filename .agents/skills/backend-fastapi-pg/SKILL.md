@@ -9,8 +9,8 @@ description: 开发与维护 Creator Studio 的 Python 3.12 + FastAPI + SQLAlche
 
 - 系统架构与 ADR：`specs/01-architecture/01-system-architecture.md`
 - 目录结构与编码规范：`specs/01-architecture/02-monorepo-and-coding-standards.md`
-- 29 张表完整 DDL：`specs/01-architecture/03-database-schema.md`
-- REST API / SSE / MCP / `.env` 契约：`specs/01-architecture/04-api-and-worker-contracts.md`
+- 图像首期数据模型与建表 SQL：`specs/01-architecture/03-database-schema.md`
+- 首期 REST API / SSE / `.env` 契约：`specs/01-architecture/04-api-and-worker-contracts.md`
 - 硬规则：`.agents/rules/03-security-boundaries.md`、`.agents/rules/05-frontend-backend-standards.md`
 
 ---
@@ -31,7 +31,8 @@ description: 开发与维护 Creator Studio 的 Python 3.12 + FastAPI + SQLAlche
 4. **PostgreSQL 17 `SKIP LOCKED` 队列与原子预算账本**：
    - 入队与资产/业务记录必须在同一数据库事务内提交，提交后 `NOTIFY studio_job_ready`。
    - 消费者严格使用 `SELECT ... FROM studio_jobs WHERE status IN ('queued','retrying') AND queue_lane = :lane AND run_after <= now() ORDER BY priority, created_at FOR UPDATE SKIP LOCKED LIMIT :batch`。
-   - MCP Tier 2 付费执行先对 `mcp_tokens` 执行 `SELECT ... FOR UPDATE`，校验当日 `mcp_budget_ledger` 汇总金额与次数未超硬顶，再插入带唯一约束 `UNIQUE (token_id, idempotency_ref)` 的 `reserved` 账目。
+   - 图像付费运行按 `image_runs` 加锁，用 `model_attempts` 预留和核对实扣。未决调用不重派。
+   - 后续 MCP Tier 2 付费执行先对 `mcp_tokens` 执行 `SELECT ... FOR UPDATE`，校验当日 `mcp_budget_ledger` 汇总金额与次数未超硬顶，再插入带唯一约束 `UNIQUE (token_id, idempotency_ref)` 的 `reserved` 账目。
 5. **外部子进程与加解密安全**：
    - 调用 `ffmpeg` / `ffprobe` / `blender` 一律 `asyncio.create_subprocess_exec(...)`，严禁 `shell=True`。
    - 所有密文使用 `app/core/crypto.py` 的 `AESGCM`（`v1:<iv>:<tag>:<ciphertext>`）；`structlog` 自动脱敏敏感键。

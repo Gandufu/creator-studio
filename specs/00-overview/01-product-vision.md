@@ -1,75 +1,37 @@
-# 01 · 产品全景、源码级底座盘点与四层架构闭环（v5.0）
+# 01 · 图像生成首期需求
 
-> 当前可运行范围见[图像原型指南](../../prototype/README.md)。下文描述正式产品目标。
+创作者给出参考图或一句描述，先确认一张，再决定是否完成整组。系统保存每张图真正使用的输入、提示词、结果和评价，修改时只重做受影响的照片。交付单位是用户确认过的照片或组图。
 
-> **核心定位**：面向真实长期生产的**平行双模跨模态 AI 创作与资产平台**——既支持从「项目管理」发起规范化跨模态任务与品牌/角色锁定，也支持随时单开四大自由创作场景即兴生产；全部产物以本机流式 CAS 为权威热库并默认镜像至 Google Drive 标准目录树，在「资料空间」内实现多模态在线检视、跨场景一键复用与双通道本地下载，并通过标准化 MCP v3 与 `SKILL.md` 生态暴露给外部 AI Agent 协同接管。
+![首期四层架构](product-architecture.svg)
 
----
+## 发布边界
 
-## 1. 四层产品架构锚点
+只实现图像创作五个入口和支撑它们的登录、存储、模型配置、异步执行与审计。没有项目选择器，不要求先建项目。生成记录允许区分手动与 AI 来源。首期用同一领域服务接收授权调用方的生图请求，用样例验证 AI 来源，不把独立 MCP 服务或插件安装作为首发条件。
 
-![Creator Studio 四层产品架构](product-architecture.svg)
+[页面与路由](02-information-architecture.md)对应当前原型。[延期清单](../03-implementation/deferred.md)单列其余模块。旧的跨业务任务编号不再用于排期。
 
----
+## 需求追踪
 
-## 2. 平行双模工作流闭环总览
+| 需求 | 创作者要完成的事 | 规格 | 实施 | 验收 |
+|---|---|---|---|---|
+| IMG-01 | 在一份列表里查看、搜索和翻页，分辨手动与 AI 记录，右上新增 | [记录](../02-modules/02-image-review.md) | T4 | A01 |
+| IMG-02 | 按编号、名称或特征选人，维护 32 格肖像和主辅参考 | [素材](../02-modules/01-image-materials.md) | T2 | A02 |
+| IMG-03 | 选择并维护动作、穿搭及其多视图，区分素材编号和图序 | [素材](../02-modules/01-image-materials.md) | T2 | A03 |
+| IMG-04 | 使用临时人像、建卡、上传或从图库选参考，保证用途正确 | [素材](../02-modules/01-image-materials.md) | T2 | A04 |
+| IMG-05 | 单人或双人，单张或多组，锁定人像、按组换装、逐张设置动作 | [编排](../02-modules/03-image-series.md) | T3 | A05 |
+| IMG-06 | 看到本张参考顺序和完整提示词，编辑、重置与复制 | [编排](../02-modules/03-image-series.md) | T3 | A06 |
+| IMG-07 | 试拍、续拍、只改一张或一组，重放请求不重复派发 | [执行](../02-modules/03-creative-studio.md) | T3 | A07 |
+| IMG-08 | 大图预览、版本对比、逐张回传、下载与评论 | [记录](../02-modules/02-image-review.md) | T4 | A08 |
+| IMG-09 | 审核、取消、恢复、通过入库，避免重复归档 | [记录](../02-modules/02-image-review.md) | T4 | A09 |
+| IMG-10 | 浏览组图、全部图片与风格，检索、导入和复用 | [图库](../02-modules/02-image-review.md) | T4 | A10 |
+| IMG-11 | 本机和云端工作区隔离、权限、文件与模型凭据安全 | [架构](../01-architecture/01-system-architecture.md) | T0、T1 | A11 |
+| IMG-12 | 追踪实际执行、失败原因、重做范围和费用 | [契约](../01-architecture/04-api-and-worker-contracts.md) | T1、T3、T4 | A12 |
 
-```mermaid
-flowchart LR
-  subgraph Entry["双模入口（无强绑定摩擦）"]
-    M1["模式 A · 自由创作\n默认挂载 ⚡ 01_Quick_Drafts"]
-    M2["模式 B · 项目驱动\n顶栏切换 📁 具体项目 / 看板直达"]
-  end
+## 判断有没有减少抽卡
 
-  subgraph Studios["四大自由创作场景（可随时单开与互推）"]
-    S1["01 图像合成\n肖像/白模/服装/蒙版 → 定妆与三视图"]
-    S2["02 视频剪辑\n首尾帧/延展/文本剪辑/多轨 NLE"]
-    S3["03 文档与排版\nDocAST 一键编译 6 端 + 公众号/小红书"]
-    S4["04 游戏 3D 与特效\n3D 重拓扑绑骨 / VFX / 2D 像素 / 预演"]
-  end
+以工作区、时间窗、模型、提示词版本和任务类型分组。试拍与续拍属于同一轮，取消、超时未决和未审核分别报告。可回看原始任务和执行明细。
 
-  subgraph Hub["资产总线与外部 Agent 生态"]
-    SP["资料空间 (Asset Space)\n全局复用库 · 草稿箱 · 项目资料\n多模态在线 Inspector · 双通道本地下载"]
-    INSP["灵感与提示词\n多图拆解 · 纯提示词 · X 采集 · 公开灵感馆"]
-    GD["Google Drive 标准目录树\n本机 CAS 权威 + 8MiB 分片同步 + SHA-256"]
-    MCP["MCP v3 & Skills 中心\n3 Resources · 实时选区 · 分级预算 · 4 SKILL.md"]
-  end
-
-  Entry --> Studios
-  INSP -->|"原词配方 / 参考入槽"| Studios
-  Studios -->|"10ms 入库 + 版本堆叠 + 血缘"| SP
-  SP -->|"一键推入 4 大场景复用"| Studios
-  SP <-->|"标准目录树镜像 & Picker"| GD
-  SP -->|"单文件多格式 / 批量流式 .zip"| Local["本地磁盘 / Unity·UE5 工程"]
-  MCP <-->|"Resources + 分级 Tools"| SP
-  MCP <-->|"data-studio-node-id 选区桥"| Studios
-```
-
----
-
-## 3. 核心生产级底座重构要点
-
-本架构直接面向真实生产级全栈实现，围绕以下 4 项核心底座设计：
-
-| 层次 | 目标生产技术底座 | 关键架构设计 |
-| :--- | :--- | :--- |
-| **数据与空间** | PostgreSQL 17 + SQLAlchemy 2 / Alembic 迁移（`0001_initial` 起步）、多工作区隔离（`workspace_id`）、不可变版本堆叠与跨空间血缘 | 统一 `spaces` 容器内置 `00_Global_Assets`（全局公共库）与 `01_Quick_Drafts`（自由草稿箱），解除同项目引用死锁并支持多版本堆叠 `stack_id`；单机到云服务器（团队模式）零表结构返工 |
-| **存储与云盘** | `BlobStorage` 抽象层（默认流式 4GiB `local-cas` 卷，可平滑切 S3/R2）+ Google Drive `drive.file` 最小权限 + Google Picker | 8MiB 分片 Resumable Upload、自动维护标准项目目录树、5s 防抖 `.project_manifest.json` 与单文件多格式/流式 `.zip` 本地直下 |
-| **四大创作台** | React 19 (TS) 前端 + Python 3.12 (FastAPI) 单语言后端 + `studio_jobs` PG 队列/SSE + 可选 `--extra gpu` 扩展 | 服务端全统一 Python：内置 6 端文档编译器（`python-docx`/`python-pptx`/`openpyxl`/`css-inline`/`playwright`）、`FFmpeg` NLE 与 `trimesh`；商业 API 保障无 GPU 云服务器全闭环；有显卡节点同一代码直接解锁 ComfyUI/Whisper/Blender |
-| **MCP 与安全** | 官方 Python `mcp` SDK（Streamable HTTP `/mcp` + Stdio）+ 4 套官方 `SKILL.md` + `AES-256-GCM` 凭据库 | Figma MCP 形态：暴露 4 类实时 Resources（项目列表/项目设定进度/资料空间/画布选区 `data-studio-node-id`）、Tier 0–3 分级权限、`mcp_budget_ledger` 原子防烧钱账本与云端签名直链下载 |
-
----
-
-## 4. CS-01 至 CS-17 需求覆盖追踪（100% 闭环，零遗漏）
-
-| 需求编号 | 核心要求 | v5.0 UI 与模块归属 | 对应 Spec |
-| :--- | :--- | :--- | :--- |
-| CS-01, CS-10 | 跨平台本机运行、数据程序分离、旧库只读迁移与校验 | 系统设置 → 数据核验 / 原工作台资料 | [06-settings-and-governance.md](../02-modules/06-settings-and-governance.md) |
-| CS-02, CS-06 | 全局搜索 `⌘K`、跨模态任务看板与统一 SSE 异步队列 | 顶栏总线 + 项目管理 | [01-home-and-projects.md](../02-modules/01-home-and-projects.md) |
-| CS-03, CS-05 | 自由草稿/项目双模、不可变版本堆叠、血缘与局部派生 | 顶栏切换器 + 项目管理 + 资料空间 | [01-home-and-projects.md](../02-modules/01-home-and-projects.md) |
-| CS-04, CS-08 | 多模态资产库、人像/服装/白模分面参考、版权状态机、引用追溯 | 资料空间 + 灵感与提示词 + 公开灵感馆 | [02-assets-and-inspiration.md](../02-modules/02-assets-and-inspiration.md) |
-| CS-07 | 模型与本机引擎连接、MCP v3 Resources/分级 Tools/预算账本/Skills | MCP & Skills 中心 + 设置 → 模型连接 | [04-mcp-collaboration.md](../02-modules/04-mcp-collaboration.md) |
-| CS-09 | Google Drive OAuth/标准目录树/SHA-256 核验 + 单文件/整包本地直下 | 顶栏 Drive 胶囊 + 资料空间 + 设置 → 云盘 | [05-google-drive-delivery.md](../02-modules/05-google-drive-delivery.md) |
-| CS-11, CS-17 | 统一 `DocAST v1` 编译 6 端（Word/PPT/Excel/HTML/公众号/小红书）+ 渠道发布与复盘 | 文档与排版 + 项目管理 → 渠道复盘 | [03-creative-studio.md](../02-modules/03-creative-studio.md) |
-| CS-12, CS-13 | 图像连线与快捷创作、三视图、成品画板、版本与审片 + 视频首尾帧/延展/文本剪辑/多轨 NLE | 图像合成 + 视频剪辑 | [03-creative-studio.md](../02-modules/03-creative-studio.md) |
-| CS-14, CS-15, CS-16 | 游戏 3D 重拓扑绑骨 + Alpha VFX 序列帧 + 2D 像素骨骼 + 3D 构图布光预演 | 游戏 3D 与特效（4 分段子模式） | [03-creative-studio.md](../02-modules/03-creative-studio.md) |
+- 首轮整组通过率 = 所有位置均采用首个生成版本的通过组数 ÷ 有首轮生成结果且已作出审核决定的组数。分母含已取消组，待审和恢复待审组单列。回传替换不能计首次生成通过。另列首轮技术失败数。
+- 每张平均生成重试数 = 已通过组内各位置首次实际生图之后新增的模型执行次数之和 ÷ 这些组的照片数。分开记录技术重试和创作者重做，扣除网络重放和缓存命中。
+- 每张采用成本 = 同一币种下这些批次所有已结算实扣之和 ÷ 实际入库张数。零分母显示「暂无数据」。同一版本复用不重复记费。比较降幅前固定基线样本、提供商、分辨率和任务规模。
+- 固定三组六张试例对比初次执行、局部修改与全量重做。评审人分别核对身份、穿搭结构、动作、重复度和整体审美。原型不产生真实通过率、费用或改进结论。
