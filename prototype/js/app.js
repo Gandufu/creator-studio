@@ -9,6 +9,8 @@ window.CS = window.CS || {};
       route = 'img-card';
       desk = null;
     }
+    if ((st.route === 'img-card' || st.route === 'img-cast') && route !== st.route &&
+        window.CS.characters.pendingExit(()=>navigate(route,desk))) return;
     if (st.route.startsWith('img-')) window.CS.imageTools.persist();
     window.CS.series?.beforeNavigate(route,desk);
     st.toolOrigin = route === 'img-studio' && st.route === 'img-library' &&
@@ -17,6 +19,7 @@ window.CS = window.CS || {};
     st.selectedIds = [];
     if (route !== 'img-studio' || st.route !== route) st.desk = 'generate';
     if (desk) st.desk = desk;
+    else if (route === 'img-studio') st.desk = 'recent';
     st.route = route;
     var meta = window.CS.shell.ROUTE_META[route];
     st.expandedDomain = (meta && meta.domain) ? meta.domain : null;
@@ -34,6 +37,23 @@ window.CS = window.CS || {};
     window.CS.state.activeEditor = null;
     if (fallbackRoute) window.CS.state.route = fallbackRoute;
     render();
+  }
+
+  function syncStudioUrl(st) {
+    if (location.protocol === 'file:' || st.activeEditor) return;
+    const url = new URL(location.href);
+    const params = url.searchParams;
+    if (!['img-studio','img-library'].includes(st.route) && !['img-studio','img-library'].includes(params.get('route'))) return;
+    if (params.get('route') !== st.route || st.route==='img-studio' && params.get('work') !== st.desk) {
+      for (const key of ['work', 'editor', 'sample', 'view', 'album', 'character']) params.delete(key);
+    }
+    params.set('route', st.route);
+    if (st.route === 'img-studio') params.set('work', st.desk);
+    params.set('theme', st.theme);
+    const quickReview = st.desk === 'review' && st.wireReview === null;
+    if (url.href !== location.href || quickReview !== !!history.state?.quickReview) {
+      history.replaceState({ ...history.state, quickReview }, '', url);
+    }
   }
 
   function render() {
@@ -61,6 +81,7 @@ window.CS = window.CS || {};
     }
 
     window.CS.shell.renderBulkBar();
+    syncStudioUrl(st);
     bindShellDynamicEvents();
   }
 
@@ -85,7 +106,10 @@ window.CS = window.CS || {};
 
     // Sidebar route buttons
     document.querySelectorAll('[data-route]').forEach(function (btn) {
-      btn.onclick = function () { navigate(btn.dataset.route, btn.dataset.route === 'img-studio' ? 'recent' : null); };
+      btn.onclick = function () {
+        if (btn.dataset.route === 'img-library') window.CS.hub.viewState('gallery',{albums:true}).albumId = '';
+        navigate(btn.dataset.route, btn.dataset.route === 'img-studio' ? 'recent' : null);
+      };
     });
 
     // Facet controls
@@ -158,11 +182,20 @@ window.CS = window.CS || {};
     // Support URL hash / query for easy QA screenshots (e.g. ?route=ui-systems&theme=dark)
     var params = new URLSearchParams(window.location.search);
     window.CS.state.desk=params.get('work') || 'recent';
+    if (params.get('route') === 'img-studio') {
+      if (params.get('work')==='ai') window.CS.state.desk='recent';
+      if (params.has('sample') && window.CS.state.desk==='recent' || params.get('work')==='generate') window.CS.state.desk='create';
+    }
+    if (window.CS.state.desk === 'review' && history.state?.quickReview) window.CS.state.wireReview = null;
     if (params.get('theme')) window.CS.state.theme = params.get('theme');
     if (params.get('editor')) {
       var ep = params.get('editor').split(':');
       openEditor(ep[0], ep[1]);
       return;
+    }
+    if (params.get('route') === 'img-card' && params.has('character')) {
+      const card = window.CS.state.image.characters.find(c=>c.id===params.get('character'));
+      if(card) window.CS.state.image.activeCharId=card.id;
     }
     if (params.get('route') && window.CS.shell.ROUTE_META[params.get('route')]) {
       navigate(params.get('route'),params.get('route')==='img-studio'?window.CS.state.desk:null);
@@ -177,5 +210,5 @@ window.CS = window.CS || {};
   window.CS.closeEditor = closeEditor;
   window.CS.render = render;
 
-  document.addEventListener('DOMContentLoaded', async ()=>{await window.CS.imageReady;window.CS.series.seed();window.CS.atlas.seed();window.CS.series.loadDemo();boot();});
+  document.addEventListener('DOMContentLoaded', async ()=>{await window.CS.imageReady;window.CS.series.seed();window.CS.atlas.seed();window.CS.albums.seed();window.CS.series.loadDemo();await window.CS.creator.init();boot();});
 })();

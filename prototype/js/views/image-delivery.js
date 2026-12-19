@@ -153,7 +153,7 @@
               item.version=item.versions.length-1;item.recipe=r;
             }
             if(results.length===count)batch.draft=structuredClone(state.image.studio);
-            shell.closeDialog();A.choose(results[0].r.order);await A.persist();CS.desks.nav('review');
+            shell.closeDialog();await A.persist();CS.render();
             shell.toast(`新增 ${results.length} 版 · 沿用 ${plans.length-results.length} 镜`);
           }
         });

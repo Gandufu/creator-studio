@@ -75,7 +75,7 @@
         post: c,
         title: c.title,
         cover: c.cover || c.media[0].img,
-        meta: [CS.shelf.styleOf(c), c.source, c.author].filter(Boolean).join(' · '),
+        meta: CS.albums.album(c) ? CS.albums.title(c) : CS.shelf.styleOf(c),
         items: c.media
           .filter((m) => m.img)
           .map((m) => ({
@@ -202,6 +202,7 @@
   }
   function open({
     tab = 'assets',
+    portrait,
     post,
     whole,
     filterKind = '',
@@ -217,6 +218,27 @@
   } = {}) {
     const board = W.create(),
       data = sources(board);
+    const sections = { ...tabs };
+    if (portrait?.photosOnly) {
+      delete sections.recent;
+      delete data.recent;
+    }
+    if (portrait) data.assets = data.assets.filter((row) => row.post);
+    if (portrait) {
+      if (portrait.library?.length) {
+        sections.actor = '角色用图';
+        data.actor = portrait.library.map((v) => ({
+          title: v.name,
+          cover: v.img,
+          meta: v.title || v.origin,
+          items: [v],
+        }));
+      }
+      if (portrait.samples?.length) {
+        sections.examples = '样稿';
+        data.examples = portrait.samples;
+      }
+    }
     if (tab === 'posts') {
       tab = 'assets';
       filterKind = 'reference';
@@ -236,9 +258,9 @@
     if (group && whole) chosen = group.items.map((item) => ({ ...item }));
     let preset = null;
     shell.openDialog({
-      title: save ? '存为素材' : '统一选图',
+      title: portrait?.title || (save ? '存为素材' : '统一选图'),
       wide: true,
-      body: `<div class="pick-layout"><nav>${Object.entries(tabs)
+      body: `<div class="pick-layout"><nav>${Object.entries(sections)
         .map(([k, l]) => `<button data-source="${k}">${l}<small>${data[k].length || ''}</small></button>`)
         .join('')}</nav>
       <section><div class="pick-head"><input type="search" class="input" placeholder="跨来源搜索名称、作者或用途"><select id="pkFilter" class="select">${options({ '': '全部素材', reference: '参考图', final: '成品', ...kinds }, category)}</select><label class="btn btn-secondary">本地上传<input hidden type="file" multiple accept="image/jpeg,image/png,image/webp"></label></div>
@@ -259,8 +281,10 @@
           roleMenu = foot.querySelector('#pkRole');
         function select(item) {
           const i = chosen.findIndex((x) => x.img === item.img);
-          if (i < 0) chosen.push({ ...item });
-          else chosen.splice(i, 1);
+          if (i < 0) {
+            if (portrait?.single) chosen = [];
+            chosen.push({ ...item });
+          } else chosen.splice(i, 1);
           preset = null;
           if (!field.value.trim()) field.value = group?.title || item.name;
           draw();
@@ -284,15 +308,18 @@
               preset = null;
               draw();
             };
+          roleMenu.hidden = !!portrait;
           store.hidden = save || kind === 'photo';
           field.hidden = kind === 'photo';
-          apply.textContent = save
-            ? '确认保存'
-            : kind === 'style'
-              ? '应用风格'
-              : receive && kind === 'photo'
-                ? '添加画面'
-                : '放入画布';
+          apply.textContent = portrait
+            ? portrait.action
+            : save
+              ? '确认保存'
+              : kind === 'style'
+                ? '应用风格'
+                : receive && kind === 'photo'
+                  ? '添加画面'
+                  : '放入画布';
           apply.disabled = store.disabled = !chosen.length;
         }
         const pages = new Map();
@@ -313,9 +340,9 @@
                   [x.title, x.meta, ...x.items.map((i) => i.name)].join(' ').toLowerCase().includes(query),
               );
           path.innerHTML = single
-            ? `<button id="pkBack">‹ ${query ? '搜索结果' : tabs[tab]}</button><b>${esc(group.title)}</b><button id="pkAll">选择整组</button>`
-            : `<b>${query ? '搜索结果' : tabs[tab]} · ${rows.length}</b>`;
-          filter.hidden = single || tab !== 'assets' || !!query;
+            ? `<button id="pkBack">‹ ${query ? '搜索结果' : sections[tab]}</button><b>${esc(group.title)}</b><button id="pkAll">选择整组</button>`
+            : `<b>${query ? '搜索结果' : sections[tab]} · ${rows.length}</b>`;
+          filter.hidden = !!portrait || single || tab !== 'assets' || !!query;
           if (single) {
             if (group.editions) {
               const { work, selected } = group.editions;
@@ -334,7 +361,7 @@
               };
               q('#pkAll').before(menu);
             }
-            if (group.post) {
+            if (group.post && !portrait) {
               const create = document.createElement('button');
               create.id = 'pkSeries';
               create.textContent = '新建组图';
@@ -345,6 +372,7 @@
               group = null;
               draw(true);
             };
+            q('#pkAll').hidden = !!portrait?.single;
             q('#pkAll').onclick = () => {
               for (const item of group.items) if (!chosen.some((x) => x.img === item.img)) chosen.push({ ...item });
               if (!field.value) field.value = group.title;
@@ -369,8 +397,8 @@
                 const cover = single ? x.img === group.cover : false;
                 const meta = single
                   ? (cover ? '封面 · ' : '') + D.pad(i + state.page * state.size)
-                  : [x.scope ? tabs[x.scope] : '', x.meta].filter(Boolean).join(' · ');
-                return `<button data-choice="${i}" aria-pressed="${n >= 0}"><div>${image(single ? x.img : x.cover)}
+                  : [x.scope ? sections[x.scope] : '', x.meta].filter(Boolean).join(' · ');
+                return `<button data-choice="${i}" aria-pressed="${n >= 0}"><div>${!single && CS.albums.album(x.post) ? CS.albums.montage(x.items.map((m) => m.img)) : image(single ? x.img : x.cover)}
               ${n >= 0 ? `<em>✓ ${n + 1}</em>` : !item ? `<em>${x.items.length} 张 ›</em>` : ''}</div>
               <b>${esc(single ? x.name : x.title)}</b><small>${esc(meta)}</small></button>`;
               })
@@ -421,6 +449,8 @@
             const items = await Promise.all(
               [...files].map(async (f) => photo(await T.readPhoto(f), f.name, '本地上传')),
             );
+            if (portrait?.single && items.length > 1) return shell.toast('本次选一张图片');
+            if (portrait?.single) chosen = [];
             data.upload.push(...items.map((x) => ({ items: [x], title: x.name, cover: x.img, meta: '本机' })));
             for (const x of items) if (!chosen.some((y) => y.img === x.img)) chosen.push(x);
             preset = null;
@@ -472,5 +502,16 @@
       },
     });
   }
-  CS.pick = { open, ref, saveLook };
+  function pickPhoto(title, apply, action = '选用照片') {
+    open({
+      tab: 'assets',
+      role: 'photo',
+      portrait: { title, action, single: true, photosOnly: true },
+      receive(items) {
+        if (items.length !== 1) return false;
+        apply(items[0].img, items[0]);
+      },
+    });
+  }
+  CS.pick = { open, ref, saveLook, photo: pickPhoto };
 })();

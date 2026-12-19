@@ -185,7 +185,7 @@
         if (!n) return [];
         return setsFor(n);
       });
-      const missing = types.filter((k, i) => !sets[i].length && (i < 3 || input(m, k))).map((t) => names[t]);
+      const missing = types.filter((k, i) => !sets[i].length && i === 0).map((t) => names[t]);
       const dims = sets.map((a) => a.length || 1),
         size = missing.length
           ? 0
@@ -247,12 +247,17 @@
       const tasks = recipes(m);
       if (tasks) A.inspect(tasks, i);
     }
+    let trialBranch = null;
     async function run(m, index, trial = false, destination = 'review') {
       const tasks = recipes(m);
       if (!tasks) return;
       root.inert = true;
       try {
-        await W.review(board, m, tasks, index, root, graph, trial, destination);
+        const trialRun = await W.review(board, m, tasks, index, root, graph, trial, destination);
+        if (trialRun && destination === 'wire') {
+          trialBranch = m.id;
+          render();
+        }
       } catch (e) {
         tell('组图准备失败，请检查素材后重试');
       } finally {
@@ -260,6 +265,49 @@
       }
     }
 
+    function showTrial(m, session) {
+      root.querySelector('.ws-wire-preview')?.remove();
+      const shot = session.items[session.active],
+        v = A.frame(shot);
+      const n = graph.nodes.find((n) => n.type === 'result' && input(n, 'mix') === m);
+      const bar = n && document.getElementById(n.id)?.querySelector('.title');
+      const box = document.createElement('aside');
+      box.className = 'ws-wire-preview';
+      box.innerHTML = `<div><b>${v.pending ? '等待回传' : session.remaining ? '试拍 ' + D.pad(shot.recipe.order) : '本批 ' + session.items.length + ' 张'}</b><button data-dismiss aria-label="关闭预览">×</button></div>
+        ${bar || v.pending ? '' : `<img src="${esc(v.img)}" alt="试拍样片">`}
+        <div><button class="outline" data-check>${v.pending ? '回传选片' : '详细审片'}</button>${session.remaining && !v.pending ? '<button class="primary" data-accept>通过并续拍</button>' : ''}</div>`;
+      if (bar) {
+        bar.querySelector('.grow').after(box);
+        box.addEventListener('click', (e) => e.stopPropagation());
+      } else root.append(box);
+      box.querySelector('[data-dismiss]').onclick = () => {
+        trialBranch = null;
+        box.remove();
+      };
+      box.querySelector('[data-check]').onclick = () => CS.shelf.openRun(board, session);
+      const accept = box.querySelector('[data-accept]');
+      if (accept)
+        accept.onclick = async () => {
+          const next = node(m.id) && recipes(node(m.id));
+          if (
+            !next ||
+            next.length !== session.remaining.length ||
+            next.some((r, i) => !W.same(r, session.remaining[i]))
+          )
+            return tell('配方已修改，请重新试拍');
+          root.inert = true;
+          try {
+            v.review = { ...v.review, result: '通过' };
+            await W.finishTrial(session, true);
+            if (!root.isConnected) return;
+            render();
+          } catch {
+            tell('续拍失败，请重试');
+          } finally {
+            root.inert = false;
+          }
+        };
+    }
     function schedule(m, idx) {
       const tasks = recipes(m);
       if (!tasks) return;
@@ -297,7 +345,15 @@
                     local = W.sample(r);
                   if (ready) keep++;
                   const status = ready ? v.review?.result || '沿用' : local ? '本地样片' : '需回传';
-                  return `<button class="sf-shot" data-plan-shot="${i}" aria-pressed="${selected === i}"><div>${ready ? `<img src="${esc(v.img)}" alt="">` : ['wear', 'pose'].map((k) => `<img src="${esc(images[r.wireInputs[k][0]])}" alt="">`).join('')}</div><span>${D.pad(i)} · ${esc(r.name)}</span><small>${status}${changes[key(r)] ? ' · 已调整' : ''}</small></button>`;
+                  return `<button class="sf-shot" data-plan-shot="${i}" aria-pressed="${selected === i}"><div>${
+                    ready
+                      ? `<img src="${esc(v.img)}" alt="">`
+                      : ['wear', 'pose', 'person']
+                          .filter((k) => r.wireInputs[k]?.length)
+                          .slice(0, 2)
+                          .map((k) => `<img src="${esc(images[r.wireInputs[k][0]])}" alt="">`)
+                          .join('')
+                  }</div><span>${D.pad(i)} · ${esc(r.name)}</span><small>${status}${changes[key(r)] ? ' · 已调整' : ''}</small></button>`;
                 })
                 .join('');
               body.querySelectorAll('[data-plan-shot]').forEach(
@@ -332,7 +388,7 @@
             };
             f.querySelector('#sfTrial').onclick = () => {
               accept();
-              run(m, selected, tasks.length > 1);
+              run(m, selected, tasks.length > 1, 'wire');
             };
             draw();
           },
@@ -550,7 +606,7 @@
         `<div class="ports">${types
           .map((k, i) => {
             const a = input(n, k);
-            return `<div class="port" style="--h:${hue(k)}"><span class="tag">${ico(k, 16)}</span><b>${names[k]}</b><div class="grow"></div>${a ? `<button class="meta" data-edit="${k}">${a.ids.length > a.off.length ? (a.each === 2 ? setsFor(a).length + ' 组 · ' + (a.ids.length - a.off.length) + ' 张' : a.ids.length - a.off.length + ' 张 · ' + groups[k][+a.each]) : '选材 ＋'}</button><button class="ic" title="断开${names[k]}" data-unlink="${k}">${ico('del', 13)}</button>` : `<button class="pick" data-connect="${k}">${i >= 3 ? '可选' : '接入'} ＋</button>`}</div>`;
+            return `<div class="port" style="--h:${hue(k)}"><span class="tag">${ico(k, 16)}</span><b>${names[k]}</b><div class="grow"></div>${a ? `<button class="meta" data-edit="${k}">${a.ids.length > a.off.length ? (a.each === 2 ? setsFor(a).length + ' 组 · ' + (a.ids.length - a.off.length) + ' 张' : a.ids.length - a.off.length + ' 张 · ' + groups[k][+a.each]) : '选材 ＋'}</button><button class="ic" title="断开${names[k]}" data-unlink="${k}">${ico('del', 13)}</button>` : `<button class="pick" data-connect="${k}">${i ? '可选' : '接入'} ＋</button>`}</div>`;
           })
           .join('')}</div>
  ${types.map((k, i) => port(n, 'in', k, 82 + i * 40)).join('')}${port(n, 'out', 'mix', 224)}
@@ -572,7 +628,7 @@
        : n.mode === 'one'
          ? '各取首项'
          : z.dims
-             .map((d, i) => (i < 3 || d > 1 ? d + [' 人', ' 款', ' 姿势', ' 风格', ' 场景'][i] : ''))
+             .map((d, i) => (z.sets[i].length ? d + [' 人', ' 款', ' 姿势', ' 风格', ' 场景'][i] : ''))
              .filter(Boolean)
              .join(' × ')
  }<b>${z.size} 张</b></div>
@@ -592,7 +648,7 @@
         const id = start + j,
           shot = z.item(id),
           v = preview(m, z, id);
-        return `<button data-shot="${id}" class="${id === i ? 'on' : ''}" title="${esc(shot.wear.map((k) => titles[k]).join('+') + ' · ' + titles[shot.pose[0]])}">${v ? `<img src="${esc(v.img)}" alt="第 ${id + 1} 镜">` : id + 1}</button>`;
+        return `<button data-shot="${id}" class="${id === i ? 'on' : ''}" title="${esc([...shot.person, ...shot.wear, ...shot.pose].map((k) => titles[k]).join(' · '))}">${v ? `<img src="${esc(v.img)}" alt="第 ${id + 1} 镜">` : id + 1}</button>`;
       }).join('');
       const changed =
         z.size && z.size <= 48 && board.runs[m.id]
@@ -612,7 +668,7 @@
         (photo
           ? port(n, 'out', 'result', 250) + '<button class="lt-pull" data-btn="pull">拉线续作 ↗</button>'
           : '') +
-        `<button class="frame" draggable="${!!photo}" data-btn="${photo ? 'zoom' : 'plan'}" ${!z.size ? 'disabled' : ''}>${photo ? `<img alt="当前样片" src="${esc(photo.img)}"><span class="mark">${esc(photo.origin)} · ${esc(titles[current.wear[0]].split(' · ')[0])} · ${esc(titles[current.pose[0]])}</span>` : `<div class="empty-msg">${ico('result', 27)}${z.size ? '待回传 · 查看配方' : '待连接 ' + z.missing.join('、')}</div>`}</button>
+        `<button class="frame" draggable="${!!photo}" data-btn="${photo ? 'zoom' : 'plan'}" ${!z.size ? 'disabled' : ''}>${photo ? `<img alt="当前样片" src="${esc(photo.img)}"><span class="mark">${esc(photo.origin)} · ${esc([titles[current.wear[0]]?.split(' · ')[0], titles[current.pose[0]]].filter(Boolean).join(' · ') || titles[current.person[0]])}</span>` : `<div class="empty-msg">${ico('result', 27)}${z.size ? '待回传 · 查看配方' : '待连接 ' + z.missing.join('、')}</div>`}</button>
  <div class="thumbs">${thumbs}</div><div class="under"><button data-next="-1" ${!z.size ? 'disabled' : ''}>←</button><span>${z.size ? i + 1 : 0} / ${z.size}</span><button data-next="1" ${!z.size ? 'disabled' : ''}>→</button><div class="grow"></div>${photo ? '<button data-btn="pin" class="pin-btn">放到画布</button>' : ''}${footer}<button data-btn="pack" ${!z.size || z.size > 48 ? 'disabled' : ''}>任务包</button></div>`
       );
     }
@@ -752,6 +808,7 @@
       }
     }
     function render() {
+      root.querySelector('.ws-wire-preview')?.remove();
       pending = null;
       $('#tip').textContent = '拖动标题移动组件 · 从彩色圆点拉线 · 双击空白添加';
       persist();
@@ -762,6 +819,8 @@
             `<article id="${n.id}" data-studio-node-id="img:${A.space()}:wire-${n.id}" class="${n.type} ${n.id === sel ? 'selected' : ''}" style="left:${n.x}px;top:${n.y}px;--h:${hue(n.type)}">${n.type === 'mix' ? mix(n) : n.type === 'result' ? result(n) : n.type === 'print' ? printCard(n) : n.type === 'edit' ? editCard(n) : source(n)}</article>`,
         )
         .join('');
+      if (trialBranch && node(trialBranch) && board.runs[trialBranch])
+        showTrial(node(trialBranch), board.runs[trialBranch]);
       if (!pins().length && savedView) focusPrints(false);
 
       if (!savedView) $('#showPrints').textContent = pins().length ? '只看成品 ' + pins().length : '成品对照';
@@ -941,6 +1000,29 @@
 
     function pick(n, mode = '全部') {
       if (n.locked) return tell('先解锁' + names[n.type]);
+      if (n.type === 'person' && mode !== '单张人像') {
+        return CS.castLibrary.choose({
+          title: '选择角色卡 · 替换当前人像',
+          current: bank[n.ids.find((i) => !n.off.includes(i))]?.asset,
+          other: '单张人像',
+          onOther: () => pick(n, '单张人像'),
+          onSelect(c) {
+            if (n.locked || node(n.id) !== n) return;
+            const ids = CS.continuity.identityRefs(c).map((v, i) => {
+              const key = 'c-' + c.id + '-' + i;
+              return bank[key]?.img === v.img
+                ? key
+                : lib.person.find((id) => bank[id].asset === c.id && bank[id].img === v.img);
+            });
+            if (ids.some((i) => !i)) return tell('缺少身份参考');
+            save();
+            n.ids = ids.map(freezeAsset);
+            n.off = [];
+            n.each = 0;
+            render();
+          },
+        });
+      }
       if (['pose', 'wear'].includes(n.type)) {
         const mix = graph.nodes.find((m) => m.type === 'mix' && input(m, n.type) === n);
         const hint = [

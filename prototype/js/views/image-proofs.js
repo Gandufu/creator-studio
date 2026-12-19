@@ -20,10 +20,10 @@
     const r=structuredClone(recipe(o)),old=structuredClone(r),version=o.version;
     const key=({'脸偏了':'char','衣服错':'costume','姿势错':'pose','风格漂移':'style'})[issue];
     const library={char:im.characters,costume:im.refs.costume,pose:im.refs.pose,style:im.styles}[key]||[];
-    const draft=[...library.map(v=>({id:v.id,name:v.name,img:v.thumb||v.avatar||v.files[0].img}))];
+    const draft=[...library.map(v=>({id:v.id,name:v.name,img:v.avatar?C.identityRefs(v)[0].img:v.thumb||v.files[0].img}))];
     if(key==='char'){
       const person=im.characters.find(p=>p.id===r.input.charId);
-      if(person?.anchors)draft.unshift(...person.anchors.map((img,i)=>({id:person.id,img,name:'原帖 '+pad(i)})));
+      if(person?.anchors)draft.unshift(...C.originalRefs(person).map(v=>({id:person.id,img:v.img,name:v.label,single:true})));
     }
     const selectRef=el=>{
       const target=draft[+el.value];
@@ -35,7 +35,7 @@
         C.replace(r,'style',C.styleRefs(style));
       }else if(key==='char'){
         const person=C.snapshot(target.id);
-        if(target.name.startsWith('原帖'))person.approvedRefs=[{img:target.img,label:target.name}];
+        if(target.single){person.avatar=target.img;person.approvedRefs=[{img:target.img,label:target.name}];}
         r.input.charId=target.id;r.input.identity=person;r.input.lockedPerson=person;
         C.replace(r,key,C.refs(person,r.input.poseIds[0],r.input.costumeIds[0]));
       }else{
@@ -108,7 +108,7 @@
     const issueKeys=Object.keys(reasons).filter(k=>!(notPerson&&['脸偏了','姿势错'].includes(k))&&!(r.type==='空景'&&k==='衣服错'));
     const visible=it=>filter==='全部'||(filter==='待处理'?status(it)!=='通过':status(it)===filter);
     const select=i=>{A.choose(i);A.persist();refresh();};
-    split(root,`<h2>${batch.remaining?'试拍审片':'组图审片'}</h2><span class="dt-pill">${ready.length} / ${items.length} 通过</span>${batch.draft.wire?`<small class="sf-saved">${audit.valid.length} 已生成${audit.pending.length?' · '+audit.pending.length+' 待回传':''}</small>`:''}<span class="is-space"></span>${batch.draft.wire?btn('backWire','返回画布')+btn('saveWire','保存选片',false,!audit.valid.length)+btn('report','交付检查'):btn('report','交付检查')}${file('批量回传','ccReturn',true)}${batch.remaining?btn('continue','续拍 '+(batch.remaining.length-1)+' 镜',true,status(o)!=='通过'):btn('contact','联系表')}${btn('video','用作首帧',false,v.pending)}${btn('deliver','交付通过项',true,!ready.length)}`,
+    split(root,`<h2>${batch.remaining?'试拍审片':'组图审片'}</h2><span class="dt-pill">${ready.length} / ${items.length} 通过</span>${batch.draft.wire?`<small class="sf-saved">${audit.valid.length} 已生成${audit.pending.length?' · '+audit.pending.length+' 待回传':''}</small>`:''}<span class="is-space"></span>${batch.draft.wire?btn('backWire','返回画布')+btn('saveWire','保存选片',false,!audit.valid.length)+btn('report','交付检查'):btn('backQuick','返回创作')+btn('report','交付检查')}${file('批量回传','ccReturn',true)}${batch.remaining?btn('continue','续拍 '+(batch.remaining.length-1)+' 镜',true,status(o)!=='通过'):btn('contact','联系表')}${btn('video','用作首帧',false,v.pending)}${btn('deliver','交付通过项',true,!ready.length)}`,
       segment('镜头清单',choices(['全部','待处理','通过','待回传','待审','局修','重做','待判'].map(v=>[v,v]),filter,'dtFilter')+items.map((item,i)=>visible(item)?side(A.frame(item).img,`${pad(recipe(item).order??i)}　${recipe(item).name||'镜头'}`,`v${item.version+1} · ${status(item)}`,item===o,`data-shot="${i}"`):'').join('')+
         (items.some(visible)?'':'<p>此筛选下没有镜头</p>'))+
       segment('系列基准',`<small>${batch.approval?'已确认':'参考样片'} · 第 ${pad(master.order)} 镜</small><img class="dt-master" src="${master.img}" alt="">`),
@@ -140,7 +140,7 @@
     };
     const handlers={swap:()=>{swap=!swap;refresh()},versions:()=>CS.light.versionDialog(o),window:CS.light.openViewer,openBoard:()=>CS.light.openBoard(),job:()=>A.jobPack([r]),runs:()=>CS.shelf.history(),reuseImage:()=>CS.shelf.asRef(v.img,r.name),
       async continue(el){el.disabled=true;try{mode='matrix';await CS.wirePlan.finishTrial(batch)}finally{el.disabled=false}},
-      backWire:()=>nav('wire'),saveWire:A.save,report:CS.delivery.sheet,contact:A.actions.board,video:()=>A.toVideo(A.archive(batch.draft.title,[o],'草稿','图像创作',[]),0),
+      backQuick:()=>nav('generate'),backWire:()=>nav('wire'),saveWire:A.save,report:CS.delivery.sheet,contact:A.actions.board,video:()=>A.toVideo(A.archive(batch.draft.title,[o],'草稿','图像创作',[]),0),
       deliver(){A.downloadOptions(ready.map(it=>({src:A.frame(it).img,title:`${pad(recipe(it).order)}-${recipe(it).name}-v${it.version+1}`})));},
       recipe:()=>A.inspect([r]),fix(){update();A.repair();const el=document.querySelector('#plIssue');el.value=report.issue;el.onchange();if(report.note)document.querySelector('#plInstruction').value=report.note;},
       redo(){update();revision(o,report.issue,report.note);}

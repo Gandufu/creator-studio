@@ -158,3 +158,10 @@
 .stage > .is-studio .is-strip:has(> .is-thumb:nth-child(6):last-child) > .is-thumb {
   max-width: max(72px, calc((100vh - 320px) / 7.5));
 }
+
+.dt-references{align-items:flex-start}
+.dt-references button{width:fit-content;display:block;cursor:zoom-in}
+.dt-references img{display:block;max-height:148px;object-position:center 36%}
+.dt-references figcaption{color:var(--ink-2)}
+.dt-plates button,.dt-four button{position:relative}
+.dt-ref-tag{position:absolute;top:5px;left:5px;background:rgba(14,19,30,.8);color:white;border-radius:5px;padding:3px 6px;font-size:11px;font-style:normal;line-height:1.4}

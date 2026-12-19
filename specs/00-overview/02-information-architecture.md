@@ -8,17 +8,19 @@
 
 | 原型页面 | 查询参数 | 用途 |
 | --- | --- | --- |
-| 创作台 | `?route=img-studio&work=recent` | 默认显示我的作品。右上角新建组图、风格画布、连线画布或单图。切到 `work=records` 查看按画面归并的历史版本 |
-| 连线画布 | `?route=img-studio&work=wire` | 从空白画布搭建或继续上次创作。`work=generate` 打开快捷创作 |
+| AI创作台 | `?route=img-studio&work=recent` | 人工和 AI 共用创作记录。查看逐张提示词、评论、取消、恢复和通过入库。右上角「新增」进入手动创作 |
+| 照片创作 | `?route=img-studio&work=create` | 选人像、动作和穿搭。参考图可上传或从成品组图库选取。单人和双人均可生成单张或多组。旧示例链接仍可直接打开对应搭配 |
+| 历史记录 | `?route=img-studio&work=records` | 查看以前的批次与版本 |
+| 连线画布 | `?route=img-studio&work=wire` | 从空白画布搭建或继续上次创作。在结果节点核对试拍和续拍 |
 | 组图编排 | `?route=img-studio&work=series` | 连线画布内的组图模式，支持多角色绑定、跨案例风格、续作与审片 |
 | 成品画板 | `?route=img-studio&work=board` | 查看当前镜头及版本。独立窗口由画板或矩阵打开 |
 | 组图审片 | `?route=img-studio&work=review` | 从画板点「矩阵审片」可带入当前镜头。快捷创作的审片支持单张、并排和全组 |
-| 角色卡 | `?route=img-chars` | 独立列表、新建、导入与 32 格编辑。旧链接 `?route=img-studio&work=character` 打开当前角色。 |
-| 白模 | `?route=img-poses` | 按动作、道具和机位找白模，切换白模、骨架和深度通道，导入或编辑姿势。旧链接 `work=pose` 可用 |
-| 服装 | `?route=img-wardrobes` | 按风格、形制、面料、颜色和视图检索，同款多图导入、原帖取材与复用。旧链接 `work=wardrobe` 可用 |
+| 人像颜值库 | `?route=img-chars` | 人物分组与特征检索。点头像直接打开 32 格，左侧为整组共用的主肖像与辅助角度，图库选图按需打开。旧链接 `?route=img-studio&work=character` 打开当前角色。 |
+| 动作姿势库 | `?route=img-poses` | 按动作、道具和机位找白模，切换白模、骨架和深度通道，可直接创建、导入或从照片提取姿势。旧链接 `work=pose` 可用 |
+| 服装穿搭库 | `?route=img-wardrobes` | 按风格、形制、面料、颜色和视图检索。生成穿搭、导入多视图、从照片提取衣物。旧链接 `work=wardrobe` 可用 |
 | 风格实验 | `?route=img-studio&work=style` | 风格配方 |
-| 图库 | `?route=img-library` | 来源、题材、风格和用途筛选。加 `&view=styles` 按风格聚合。角色档案由角色卡管理 |
-| 选片与定稿、图文管理 | `?route=img-works`、`?route=img-cases` | 分别归入创作台和图库，旧链接保留。图像侧栏为创作台、角色卡、白模、服装、图库 |
+| 成品组图库 | `?route=img-library` | 默认按角色、风格、组号浏览组图，打开后逐张查看。`&view=images` 查看全部图片，`&view=styles` 按风格聚合。角色档案由角色卡管理 |
+| 选片与定稿、图文管理 | `?route=img-works`、`?route=img-cases` | 分别归入AI创作台和成品组图库，旧链接保留。图像侧栏依次为AI创作台、人像颜值库、动作姿势库、服装穿搭库、成品组图库 |
 
 编辑页通过顶栏面包屑返回所属列表。服装由侧栏进入，风格工具随图库分类显示。画板、审片和独立查看器共享图片。独立查看器只读，不单独建立项目、批次或版本。
 

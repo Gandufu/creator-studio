@@ -18,7 +18,7 @@
   const list = (key, draft=s) => [draft[keys[key]]].flat().filter(Boolean);
   const find = (key, value) => catalog(key).find(item => item.id === value);
   const selected = (key, draft=s) => list(key,draft).map(value => find(key,value)).filter(Boolean);
-  const photo = item => item.avatar || item.thumb;
+  const photo = item => item.avatar ? continuity.identityRefs(item)[0].img : item.thumb;
   function identity(item,input) {
     return input.identity?.id===item.id ? input.identity : item;
   }
@@ -33,19 +33,42 @@
     if (before.length>40) before.shift();
     after.length=0;
   }
+  let previewIndex=null;
+  const emptyDraft=()=>!!s.draftId && s.draftId!==batch.draft.draftId;
+  function restoreSettings(draft){
+    const next=copy(draft);
+    for(const k of Object.keys(s))delete s[k];
+    Object.assign(s,next);
+    continuity.setup(s);
+    before.length=after.length=0;
+    previewIndex=null;focus=false;CS.quickDesk?.reset();resetView();
+  }
+  function openDraft(draft){
+    persist();
+    restoreSettings(draft);
+    trial=null;
+    CS.navigate('img-studio','generate');
+  }
   function change(patch) {
+    if(Object.hasOwn(patch,'trialIndex'))previewIndex=patch.trialIndex;
+    else if(patch.task)previewIndex=null;
+    if(Object.hasOwn(patch,'costumeIds')&&!patch.refViews)patch.refViews={...s.refViews,costume:{}};
+    if(Object.hasOwn(patch,'poseIds')&&!patch.refViews)patch.refViews={...(patch.refViews||s.refViews),pose:{}};
+    if(patch.costumeIds && !patch.costumeView)patch.costumeView=null;
+    if(s.task==='series'&&patch.costumeIds&&!patch.scenes)patch.scenes=s.scenes.map(r=>({...r,look:''}));
     remember();
-    if(s.task==='series'&&patch.poseIds&&!patch.scenes)patch.scenes=s.scenes.map((r,i)=>r.type==='人物'?{...r,pose:patch.poseIds[i%patch.poseIds.length]||''}:r);
+    if(s.task==='series'&&patch.poseIds)patch.scenes=(patch.scenes||s.scenes).map((r,i)=>r.type==='人物'?{...r,pose:patch.poseIds[i%patch.poseIds.length]||''}:r);
     Object.assign(s,patch);continuity.setup(s);
     CS.render();persist();
   }
   function rewind(from,to) {
     if (!from.length) return;
+    previewIndex=null;
     to.push(copy(s));
     const snapshot=from.pop();
     for(const key of Object.keys(s))if(!Object.hasOwn(snapshot,key))delete s[key];
     Object.assign(s,snapshot);continuity.setup(s);
-    CS.render();
+    CS.render();persist();
   }
   function unlocked(key) {
     if (!s.locks[key]) return true;
@@ -57,10 +80,11 @@
     const multi = Array.isArray(s[keys[key]]);
     remember();
     s[keys[key]] = multi ? [...new Set([...(append ? list(key) : []),value])] : value;
+    if(key==='pose'||key==='costume')s.refViews={...s.refViews,[key]:{}};
     if(key==='main') s.mainRole='场景';
-    if(key==='costume') s.costumeView=null;
+    if(key==='costume'){s.costumeView=null;if(s.task==='series')s.scenes=s.scenes.map(r=>({...r,look:''}));}
     if(key==='pose'&&s.task==='series')s.scenes=s.scenes.map(r=>r.type==='人物'?{...r,pose:value}:r);
-    if(key==='char') s.identity=null;
+    if(key==='char'){s.identity=null;s.lockedPerson=null;s.locks={...s.locks,char:true};}
     Object.assign(s,extra);continuity.setup(s);
     return true;
   }
@@ -86,18 +110,29 @@
     const person=input.charId?continuity.person(input):null;
     input.identity=person;
     if(!person)input.lockedPerson=null;
-    const order = input.expression==='保持原图'?['main','char','costume','pose']:['pose','main','char','costume'];
-    const refs=order.flatMap(key=>key==='char'?continuity.refs(person,pose,costume):selected(key,input).map(item=>{
+    const order=['char','costume','pose','main'];
+    const views=(key,id)=>input.refViews?.[key]?.[id]||[];
+    const hasViews=views('costume',costume).length||views('pose',pose).length;
+    const bank=hasViews?CS.wirePlan.catalog(CS.wirePlan.create()):{};
+    const wearRule='按图中整套穿搭还原领口、袖型、衣长、叠穿关系、面料、配色、鞋履及配饰。名称仅辅助识别，忽略图中的人脸与姿势。';
+    const poseRule='仅取动作、重心、关节朝向、肢体遮挡及镜头透视。忽略白模外形与材质。';
+    const refs=order.flatMap(key=>key==='char'?continuity.refs(person,pose,costume):selected(key,input).flatMap(item=>{
+      const chosen=views(key,item.id).map(v=>bank[v]).filter(v=>v?.asset===item.id);
+      if(chosen.length){
+        if(key==='pose'){input.poseVariant=chosen[0].variant;input.poseView=chosen[0].view;}
+        if(key==='costume')input.costumeView={id:item.id,index:Math.max(0,item.files?.findIndex(f=>f.img===chosen[0].img)??0)};
+        return chosen.map(v=>({key,id:item.id,referenceId:v.id,img:v.img,name:key==='costume'?[item.name,v.variant].filter(Boolean).join(' · '):v.name,rule:key==='pose'?poseRule:wearRule,source:item.sourceUrl}));
+      }
       let rule;
-      if(key==='main') rule=input.mainRole==='构图'?'只取构图和景别，不沿用人物与服饰':'只取环境、光向和色调';
+      if(key==='main') rule=input.mainRole==='构图'?'只取构图和景别，忽略原有人物与服饰。':'只取环境、光向和色调，保留空间纵深，忽略原有人物。';
       if(key==='costume'&&item.files?.length){
         const detail=item.files.find(f=>/^细节/.test(f.role));
         const back=item.files.find(f=>f.role.startsWith('背面'));
         const ref=(input.costumeView?.id===item.id&&item.files[input.costumeView.index])||(input.shotType==='单品'?detail:/背向|背部|背面/.test(input.prompt)?back:null);
         if(ref)item={...item,thumb:ref.img,name:item.name+' · '+ref.role};
       }
-      if(key==='costume') rule=`沿用版型、面料、颜色与细节。${item.prompt}`;
-      if(key==='pose' && input.poseVariant==='白模' && !item.files){
+      if(key==='costume') rule=wearRule+(item.prompt||'');
+      if(key==='pose' && !item.files){
         const n=['snow-side','snow-down','snow-stand'].indexOf(item.id);
         if(n>=0)item={...item,thumb:'assets/atelier/wire-p'+n+'.png',variants:['白模']};
       }
@@ -106,10 +141,17 @@
         item={...item,thumb:file.img};input.poseVariant=file.role;input.poseView=file.view||item.views[0];
       }
       if(key==='pose'&&!item.files){input.poseVariant=item.variants[0];input.poseView=item.views[0];}
-      if(key==='pose') rule=`${input.poseVariant}，${input.poseView}。只取动作与重心，不保留白模外观`;
+      if(key==='pose') rule=`${input.poseVariant}，${input.poseView}。${poseRule}`;
       return {key,id:item.id,name:item.name,img:photo(item),rule,source:item.sourceUrl||null};
     }));
-    return {input,refs,bindings:CS.imageLinks.read({input})};
+    const bindings=CS.imageLinks.read({input});
+    if(bindings.length){
+      for(const [key,field] of [['pose','pose'],['costume','costume']]){
+        const keys=refs.filter(v=>v.key===key).map(v=>v.referenceId||v.id);
+        if(keys.length){bindings[0][field+'Refs']=keys;bindings[0][field+'Ref']=keys[0];}
+      }
+    }
+    return {input,refs,bindings};
   }
   function combinations(draft=s) {
     return plan.build(draft,recipe);
@@ -121,15 +163,15 @@
   const E=CS.imageEngine,lab=CS.imageLab,plan=CS.imagePlan;
   const faceBox=(r)=>r.input.snow&&r.input.charId==='snow'&&r.input.ratio==='2:3'?
     [[.37,.405,.18,.15],[.54,.24,.26,.17],[.25,.11,.58,.36]][r.input.sample]:null;
-  const reviewIndex=()=>Math.min(s.trialIndex,combinations().length-1);
+  const reviewIndex=()=>Math.min(previewIndex??s.trialIndex??0,combinations().length-1);
   const readyTrial=()=>trial&&trial.batch===batch.id&&trial.signature===signature();
   function signature(){
-    return JSON.stringify([s.task,s.trialIndex,space(),s.locks,combinations().map(r=>[r.style?.grade,r.style?.swatches,r.text,r.refs.map(t=>[t.id,t.img]),r.input.model,r.input.styleMix,r.name])]);
+    return JSON.stringify([s.task,s.trialIndex,space(),s.locks,combinations().map(r=>[r.style?.grade,r.style?.swatches,r.text,r.refs.map(t=>[t.id,t.img,t.crop]),r.input.model,r.input.styleMix,r.name])]);
   }
   function validate(plans){
     if(plans.length>48)return '本次最多 48 张，请减少组合';
     if(plans.some(r=>r.input.task==='series'&&r.type==='人物'&&!r.input.charId))return '系列人物镜头缺少角色，请选角色或改用单图';
-    if(plans.some(r=>r.input.task==='series'&&r.type==='单品'&&!r.input.costumeIds.length))return '商品镜头缺少服装';
+
     if(plans.some(r=>!r.refs.length&&!r.input.prompt.trim()))return '请输入描述或选择参考图';
     return '';
   }
@@ -146,13 +188,20 @@
     if(running)return;
     const plans=combinations(),error=validate(plans);
     if(error||CS.desks.check(plans).some(v=>v.stop))return CS.desks.checkDialog();
-    const anchor=reviewIndex(),draft=copy(s),key=signature();
+    const anchor=reviewIndex();
+    const previous=emptyDraft()?null:batch;
+    s.trialIndex=anchor;
+    const draft=copy(s),key=signature();
     running=true;CS.render();
     try{
       const item=await produce(plans[anchor]);
       if(plans[anchor].input.charId==='snow'&&plans[anchor].input.sample===1&&plans[anchor].input.ratio==='2:3')item.versions.push({img:path('snow-red'),origin:'换色推演',parent:0,recipe:redRecipe(plans[anchor])});
       if(key!==signature())return toast('配方已有变化，请重新试拍');
+      if(draft.draftId && im.quickDrafts)delete im.quickDrafts[draft.draftId];
+      previewIndex=anchor;
       newBatch(draft,[item]);batch.created=Date.now();
+      batch.workId=previous?.workId;
+      batch.workspaceId=previous?.workspaceId||previous?.id||draft.draftId||batch.id;
       trial=plans.length>1?{batch:batch.id,signature:key,plans,anchor,items:[]}:null;
       if(trial)trial.items[anchor]=item;
       persist();
@@ -182,23 +231,24 @@
       active=base.items.findIndex(o=>o.recipe.order===run.anchor);
       if(failed.length){run.failed=failed;toast(`第 ${failed.join('、')} 镜失败`);}
       else{trial=null;base.approved=run.anchor;}
-      resetView('grid');persist();
+      resetView();previewIndex=run.anchor;persist();
     }finally{running=false;CS.render();}
   }
   function instructions(plans){
     const anchor=reviewIndex(), waiting=readyTrial(),count=plans.length;
+    const pristine=emptyDraft()&&!plans.some(r=>r.refs.length||r.input.prompt.trim());
     const rest=waiting?trial.plans.length-trial.items.filter(Boolean).length:0;
-    const delta=waiting?null:CS.delivery.delta(batch,plans);
+    const delta=waiting||emptyDraft()?null:CS.delivery.delta(batch,plans);
     const trialLabel=delta?(delta.updated.length?'核对改动 '+delta.updated.length+' 镜':'沿用本组'):waiting?(trial.failed?'重试 '+rest+' 张':'确认并续拍'):(count===1?'生成单图':'试拍一张');
     return `<div class="is-create">
       <div class="is-row"><small>${delta?'已确认 '+pad(delta.baseline.order)+' · '+(count-delta.updated.length)+' 镜可用':waiting?trial.failed?'待重试 · '+trial.failed.join('、'):'第 '+pad(anchor)+' 张已试拍 · 剩余 '+rest+' 张':count===1?'单张出图':`先拍 ${pad(anchor)} · 共 ${count} 张`}</small><span class="is-space"></span>${button('inspect','预览实际图序和提示词','','看配方')}${button('package','导出参考与提示词','download','任务包')}</div>
-      <div class="pl-run"><button id="checkInputs" class="btn btn-secondary" data-act="preflight">${CS.desks.check(plans).some(v=>v.stop)?'处理冲突':'检查输入'}</button>${waiting?button('generate','重新试拍','refresh','再试一张'):''}<button class="btn btn-primary" id="stGenerate" data-act="${delta?'delta':waiting?'finish':'generate'}" ${running?'disabled':''}>${icon('spark')}${running?'制作中…':trialLabel}</button></div></div>`;
+      <div class="pl-run"><button id="checkInputs" class="btn btn-secondary" data-act="preflight">${!pristine&&CS.desks.check(plans).some(v=>v.stop)?'处理冲突':'检查输入'}</button>${waiting?button('generate','重新试拍','refresh','再试一张'):''}<button class="btn btn-primary" id="stGenerate" data-act="${delta?'delta':waiting?'finish':'generate'}" ${running||pristine?'disabled':''}>${icon('spark')}${running?'制作中…':trialLabel}</button></div></div>`;
   }
   function styleDialog(){
     let k=Math.max(0,im.styles.findIndex(t=>t.id===s.styleId)),mix=s.styleMix??45;
     openDialog({title:'风格参考',wide:true,body:'',foot:`${cancel}<button class="btn btn-secondary" id="plNone">移除风格</button><button class="btn btn-primary" id="plUse">应用风格</button>`,onMount(b,f){
       let request=0;
-      const original=frame(current()).base||frame(current()).img;
+      const original=emptyDraft()?(combinations()[0]?.refs[0]?.img||im.styles[k].files[0]?.img):frame(current()).base||frame(current()).img;
       function draw(){
         const t=im.styles[k];
         b.innerHTML=`<div class="pl-style"><div><div class="pl-before"><figure><img src="${original}" alt=""><figcaption>原片</figcaption></figure><figure><img src="${original}" id="plAfter" alt=""><figcaption>调色预览</figcaption></figure></div>
@@ -230,16 +280,16 @@
     for(const r of plans){
       const prefix=pad(r.order);
       const refs=r.refs.map((ref,i)=>{
-        const name=`${prefix}/ref-${pad(i)}.${extension(ref.img)}`;
-        rows.push({src:ref.img,file:name});
-        return {name:ref.name,role:ref.key,roles:ref.roles||[ref.key],id:ref.id,referenceIds:(ref.parts||[ref]).map(v=>v.referenceId||v.id),rule:ref.rule,file:name,source:ref.source||null};
+        const name=`${prefix}/ref-${pad(i)}.${ref.crop?'png':extension(ref.img)}`;
+        rows.push({src:ref.img,file:name,crop:ref.crop});
+        return {name:ref.name,role:ref.key,portraitCrop:ref.crop||undefined,portraitRole:ref.portraitRole,roles:ref.roles||[ref.key],id:ref.id,referenceIds:(ref.parts||[ref]).map(v=>v.referenceId||v.id),rule:ref.rule,file:name,source:ref.source||null};
       });
       const input=r.input;
       manifest.push({shot:prefix,seriesRow:r.seriesRow,revision:r.revision,actors:input.actors,bindings:CS.imageLinks.read(r),medium:r.seriesRow?input.stylePreset:undefined,returnName:r.ticket?prefix+'-'+r.ticket+'.png':null,name:r.name,caseSource:r.caseSource||null,source:find('char',input.charId)?.sourceUrl||null,rights:'待核对',model:input.model,ratio:input.ratio,resolution:input.resolution,style:input.styleId,styleVersion:r.style?.edition,styleMix:input.styleMix,grade:r.style?continuity.gradeOf(r.style,input.styleMix):null,styleName:r.style?.name||null,swatches:r.style?.swatches||null,styleSources:r.style?.files.map(v=>({role:v.role,source:v.sourceUrl||r.style.sourceUrl||null})),prompt:r.text,refs});
       rows.push({file:`${prefix}/prompt.txt`,text:r.text});
     }
     rows.push(...extras,{file:'manifest.json',text:JSON.stringify({title,version:1,shots:manifest},null,2)});
-    openDialog({title:'导出任务包',body:`<div class="is-form"><b>${esc(title)} · ${plans.length} 张</b><span>包含每镜提示词、参考原图和任务清单。</span>${plans.map(r=>`<div class="is-row"><small>${pad(r.order)}</small>${esc(r.name)} <span class="is-space"></span>${r.refs.length} 张参考</div>`).join('')}</div>`,foot:cancel+'<button class="btn btn-primary" id="plExport">导出 ZIP</button>',onMount(b,f){
+    openDialog({title:'导出任务包',body:`<div class="is-form"><b>${esc(title)} · ${plans.length} 张</b><span>包含每张图的提示词、参考图和任务清单。</span>${plans.map(r=>`<div class="is-row"><small>${pad(r.order)}</small>${esc(r.name)} <span class="is-space"></span>${r.refs.length} 张参考</div>`).join('')}</div>`,foot:cancel+'<button class="btn btn-primary" id="plExport">导出 ZIP</button>',onMount(b,f){
       f.querySelector('#plExport').onclick=async e=>{if(await bundle(rows,e.target))onExport?.();};
     }});
   }
@@ -328,7 +378,7 @@
     const red=recipe({...r.input,costumeView:null},'snow-red-robe',r.input.poseIds[0]);
     const next={...r,...red};
     next.refs=continuity.mergeRefs([...red.refs,...r.refs.filter(v=>v.key==='style'||v.key==='baseline')]);
-    next.text=next.refs.map((v,i)=>'图 '+(i+1)+' · '+v.name+'　'+v.rule).concat(next.input.prompt).join('\n');
+    next.text=CS.reference.compose(next);
     return next;
   }
   function addSnow(){
@@ -344,7 +394,7 @@
       ['余雪','空景','只留空窗、灯笼和纸伞，雪光落在桌角，画面无人。','']
     ].map(([name,type,note,pose],i)=>({name,type,note,pose,base:'',look:'',sample:i,snow:true}));
     const original={sourceUrl:post,source:'X',rights:'待核对'};
-    const person={id:'snow',name:'雪落窗前 · 青衣',avatar:ref(2),anchors:[first,second],...original,
+    const person={id:'snow',name:'雪宁',avatar:ref(2),anchors:[first,second],...original,
       subtitle:'原片 2 · 推演 3',fixedTraits:['仅用原帖两图确认脸型与五官，半束长发，保留鬓边碎发'],palette:[],
       groups:copy(im.characters[0].groups),stripNativeOutfit:true,slices:{5:ref(0),6:second,8:first,7:ref(1),10:ref(2)}};
     const put=(a,v)=>{if(!a.some(t=>t.id===v.id))a.unshift(v);};
@@ -356,12 +406,12 @@
     const title='雪落窗前 · 青衣';
     put(im.cases,{...original,id:'snow-post',title,author:'@yueliangji62497',model:'未注明',category:'人像摄影',tags:['汉服','雪景','逆光'],status:'草稿',cover:first,
       promptOriginal:'雪落窗前，古风美人如画来',promptZh:'窗边青衣，飞雪与日光。',media:[first,second].map((img,i)=>({img,label:['低头捧雪','侧身望雪'][i],promptOverride:scenes[i].note}))});
-    const draft={...plan.defaults(),scenes,trialIndex:1,title,mainId:'snow-room',charId:'snow',identity:null,costumeIds:['snow-dress'],poseIds:['snow-side'],poseVariant:'参考图',poseView:'原机位',locks:{char:true},mainRole:'场景',styleId:'snow-light',styleMix:0,ratio:'2:3',resolution:'2K',model:'Gemini 2.5 Image',stylePreset:'写实电影',expression:'自然重绘',prompt:'木格窗外，阳光斜穿飞雪。深色窗框衬着银白雪光，光从左后方勾出边缘。保留冷暖层次与轻纱的通透感。'};
+    const draft={...plan.defaults(),scenes,trialIndex:1,title,mainId:'snow-room',charId:'snow',identity:null,costumeIds:['snow-dress'],poseIds:['snow-side'],poseVariant:'白模',poseView:'原机位',locks:{char:true},mainRole:'场景',styleId:'snow-light',styleMix:0,ratio:'2:3',resolution:'2K',model:'Gemini 2.5 Image',stylePreset:'写实电影',expression:'自然重绘',prompt:'深色木窗框出雪庭，室内压暗两档，保留木纹和纸伞的暗部层次。左后方冬日斜光穿过飞雪，近处雪片虚化，窗外雪粒清晰，远处树影渐隐。银灰冷调里留一线暖光，雪地反光柔和补亮阴影，避免亮部过曝。'};
     continuity.setup(draft);
     const items=combinations(draft).map((r,i)=>{
       const original=i<2;
       const img=original?[first,second][i]:path('snow-shot'+(i-2));
-      const versions=[{img,origin:original?'原帖照片':'AI 推演',sourceUrl:post}];
+      const versions=[{img,origin:original?'图库参考':'AI 推演',sourceUrl:post}];
       if(i===1)versions.push({img:path('snow-red'),origin:'换色推演',parent:0,recipe:redRecipe(r)});
       return {id:id(),recipe:r,picked:true,version:0,versions};
     });
@@ -370,6 +420,7 @@
     newBatch(s,items,1);
     const w=archive(title,items,'草稿','人像摄影/汉服',['青衣','雪景','窗边逆光']);
     put(im.works,{...w,...original,id:'snow-work'});
+    batch.workId='snow-work';
   }
 
 
@@ -416,10 +467,11 @@
   }
   im.works.unshift(archive(s.title,batch.items,'草稿','服装穿搭/机能户外',['山脊晨光','机能穿搭','回眸']));
   function reuse(w,index) {
+    if(w.draft?.photoSetup)return CS.photos.open(w,index);
     if(!w.shots&&CS.series)return CS.series.fromImages({...w,images:index==null?w.images:[w.images[index]],title:w.title+' · 副本'});
     if(w.draft?.seriesPlan)return CS.series.reopen(w,index);
     if(w.draft?.wire)return CS.wirePlan.reopen(w,index);
-    remember();
+    persist();
     const shot=w.shots?.[index];
     const draft=copy(shot?{...w.draft,...(frame(shot).recipe||shot.recipe).input,task:'one',trialIndex:0}:w.draft || {
       ...s,identity:null,mainId:null,charId:null,costumeIds:[],poseIds:[],locks:{},mainRole:'场景',
@@ -445,14 +497,14 @@
       draft.refOrder={0:pinned.refs.map(ref=>ref.key+'|'+ref.name)};
       if(draft.charId&&pinned.refs.some(ref=>ref.key==='char')){
         draft.locks.char=true;
-        draft.lockedPerson={...draft.identity,id:draft.charId,approvedRefs:pinned.refs.filter(ref=>ref.key==='char').map(ref=>({img:ref.img,label:ref.name}))};
+        draft.lockedPerson={...draft.identity,id:draft.charId,approvedRefs:pinned.refs.filter(ref=>ref.key==='char').map(ref=>({img:ref.img,label:ref.name,crop:ref.crop}))};
       }
     }
     continuity.setup(draft);
-    Object.assign(s,draft);
-    focus=false;
+    restoreSettings(draft);
+    trial=null;
     newBatch(s,copy(w.shots)||w.images.map(img=>({id:id(),picked:true,version:0,versions:[{img,origin:'示例'}],recipe:combinations(s)[0]})),index||0);
-    CS.navigate('img-studio');
+    CS.navigate('img-studio','generate');
     if(missing) toast('配方不完整，缺失参考已留空');
   }
   function save() {
@@ -462,7 +514,7 @@
     if(!items.length) return toast('尚未选片');
     openDialog({title:'保存选片',body:`<div class="is-form">
       <div class="is-row">可用 ${items.length} 张 · 已通过 ${approved.length} / ${total}</div>
-      ${CS.hub.byId(batch.workId)?'<label><input id="swFork" type="checkbox"> 另存副本</label>':''}<label class="is-field">作品名称<input class="input" id="swTitle" value="${esc(CS.hub.byId(batch.workId)?.title||(batch.draft.wire?batch.draft.title:s.title))}"></label>
+      ${CS.hub.byId(batch.workId)?'<label><input id="swFork" type="checkbox"> 另存副本</label>':''}<label class="is-field">作品名称<input class="input" id="swTitle" value="${esc((batch.draft.wire?CS.hub.byId(batch.workId)?.title||batch.draft.title:s.title))}"></label>
       <label class="is-field">作品分类<input class="input" id="swCat" value="${items[0].recipe.input.snow?'人像摄影/汉服':'图像创作'}"></label>
       <label class="is-field">特征标签<input class="input" id="swTags" value="${esc([...new Set([items[0].recipe.input.stylePreset,...items[0].recipe.refs.map(r=>short(r.name))].filter(Boolean))].join('，'))}"></label>
       ${field('swStatus','作品状态',['草稿','定稿'],'草稿')}<div id="swScope"></div></div>`,
@@ -482,10 +534,16 @@
           const final=status.value==='定稿';
           if(final&&(!approved.length||approved.length<total&&!scope.querySelector('input')?.checked))return;
           const w=archive(value('Title'),final?approved:items,value('Status'),value('Cat')||'未分类',value('Tags').split(/[,，]/).map(t=>t.trim()).filter(Boolean));
-          CS.hub.storeWork(w,batch,body.querySelector('#swFork')?.checked);persist();
+          const fork=body.querySelector('#swFork')?.checked;
+          if(fork)batch.workspaceId=id();
+          CS.hub.storeWork(w,batch,fork);
           closeDialog();
-          Object.assign(im,{worksTab:'all',worksCat:'all',worksModel:'all',worksTag:'all',worksPage:1,worksQuery:''});
-          CS.navigate('img-works');
+          if(!quick&&!batch.draft.wire&&!batch.draft.series){
+            s.title=w.title;batch.draft.title=w.title;batch.updated=Date.now();
+            if(!batch.created)batch.created=Date.now();
+            persist();
+          }
+          CS.render();
           toast(`已保存 · ${w.count} 张`);
         };
       }});
@@ -525,7 +583,7 @@
       for(const [i,row] of rows.entries()){
         if(!button.isConnected||!document.querySelector('#dialogBackdrop.open'))return;
         button.textContent=`${i+1} / ${rows.length}`;
-        const response=row.text!==undefined?new Response(row.text):await fetch(row.src);
+        const response=row.text!==undefined?new Response(row.text):await fetch(row.crop?await CS.portrait.encode(row.src,row.crop):row.src);
         if(!response.ok) throw Error();
         const bytes=new Uint8Array(await response.arrayBuffer());
         const name=encoder.encode(row.file||`${pad(i)}-${row.title.slice(0,70).replace(/[\\/<>?:"*|]/g,'-')}.${extension(row.src)}`);
@@ -569,7 +627,7 @@
           if(!rows.some(r=>r.bindings))return bundle(rows,all);
           const files=rows.map((row,i)=>({...row,file:`${pad(i)}-${row.title.slice(0,70).replace(/[\\/<>?:"*|]/g,'-')}.${extension(row.src)}`}));
           const shots=files.map(({file,workId,revision,shotId,bindings})=>({file,workId,revision,shotId,bindings}));
-          return bundle([...files,{file:'manifest.json',text:JSON.stringify({version:1,shots},null,2)}],all);
+          return bundle([...files,{file:'manifest.json',text:JSON.stringify({version:1,album:rows[0]?.album,shots},null,2)}],all);
         };
       }});
   }
@@ -642,16 +700,33 @@
       quick={batch,active,run};batch=run;active=run.active;
     }
   }
+  let saveTimer;
+  function scheduleSave(){
+    clearTimeout(saveTimer);
+    saveTimer=setTimeout(persist,300);
+  }
   function persist() {
     if(opening||stale)return;
     try {
       if(quick)quick.run.active=active;
       const kept=quick?.batch||batch;
+      const inDraft=s.draftId && s.draftId!==kept.draft.draftId;
+      if(!inDraft && !quick && kept.workId && !kept.created && state.route==='img-studio' && ['generate','review'].includes(state.desk))kept.created=Date.now();
+      if(inDraft){
+        const drafts=im.quickDrafts??={};
+        const previous=drafts[s.draftId];
+        if(!previous||JSON.stringify(previous.draft)!==JSON.stringify(s))drafts[s.draftId]={id:s.draftId,draft:copy(s),updated:Date.now()};
+      }else if(kept.created){
+        kept.active=quick?.active??active;
+        kept.edit=copy(s);
+        kept.trialState=trial&&trial.batch===kept.id&&trial.signature===signature()
+          ? {anchor:trial.anchor,failed:trial.failed,frozen:trial.frozen}:null;
+      }
       if(kept.created){
         im.quickRuns??={};im.quickRuns[kept.id]=kept;
       }
       const originals=new Map();
-      const json=JSON.stringify({image:im,quickId:kept.created?kept.id:null,items:kept.items,draft:kept.draft,active:quick?.active??active,approval:kept.approval,trial:trial&&trial.batch===kept.id&&trial.signature===signature()?{anchor:trial.anchor,failed:trial.failed,frozen:trial.frozen}:null},(key,value)=>{
+      const json=JSON.stringify({image:im,quickId:kept.created?kept.id:null,workId:kept.workId,items:kept.items,draft:kept.draft,active:quick?.active??active,approval:kept.approval},(key,value)=>{
         if(value===im.refs.pose||value===im.refs.costume)return value.filter(x=>!x.atlasSeed);
         if(typeof value!=='string'||!value.startsWith('data:image/'))return value;
         if(!originals.has(value))originals.set(value,originals.size);
@@ -726,6 +801,15 @@
     delete image.wireBoards;
   }
 
+  function resumeTrial(saved){
+    trial=null;
+    if(!saved || emptyDraft())return;
+    const plans=combinations();
+    if(!plans[saved.anchor]||!batch.items.some(item=>item.recipe.order===saved.anchor))return;
+    trial={...saved,batch:batch.id,plans,signature:signature(),items:[]};
+    if(trial.frozen)trial.plans=CS.desks.withBaseline(plans,trial.frozen);
+    batch.items.forEach(item=>trial.items[item.recipe.order]=item);
+  }
   async function restore() {
     try{
       let data=JSON.parse(localStorage.getItem(sharedKey)||sessionStorage.getItem(sessionKey));
@@ -742,6 +826,7 @@
       }
       const cached=data.json?JSON.parse(data.json,(k,v)=>Number.isInteger(v?.localImage)?data.files[v.localImage]:v):data;
       mergeLegacyImageData(cached.image,cached.project);
+      for(const key of Object.keys(s))delete s[key];
       Object.assign(s,cached.image.studio);
       Object.assign(im,cached.image,{studio:s});continuity.addSamples();continuity.setup(s);
       // Earlier demo sessions stored the red variant without a per-version recipe.
@@ -753,14 +838,17 @@
       for(const w of im.works)for(const version of [w,...(w.releases||[])])version.shots?.forEach(restoreRed);
       cached.items?.forEach(restoreRed);
       for(const run of Object.values(im.quickRuns||{}))run.items?.forEach(restoreRed);
-      if(cached.items?.length)newBatch(cached.draft,copy(cached.items),cached.active);
-      if(cached.quickId&&im.quickRuns?.[cached.quickId])batch=im.quickRuns[cached.quickId];
+      const savedRun=im.quickRuns?.[cached.quickId];
+      if(savedRun){
+        batch=savedRun;
+        active=cached.active??batch.active??0;
+        takes.length=0;
+        takes.push(...Object.values(im.quickRuns).sort((a,b)=>b.created-a.created));
+      }else if(cached.items?.length)newBatch(cached.draft,copy(cached.items),cached.active);
       batch.approval=cached.approval;
-      if(cached.trial){
-        trial={...cached.trial,batch:batch.id,plans:combinations(),signature:signature(),items:[]};
-        if(trial.frozen)trial.plans=CS.desks.withBaseline(trial.plans,trial.frozen);
-        batch.items.forEach(item=>trial.items[item.recipe.order]=item);
-      }
+      batch.workId??=cached.workId;
+      resumeTrial(batch.trialState||cached.trial);
+      if(!emptyDraft())previewIndex=current()?.recipe.order??active;
     }catch{toast('上次会话未恢复');}
     finally{opening=false;}
   }
@@ -788,6 +876,17 @@
   addSnow();
   CS.restoreImage=restore;
   CS.imageTools.plan=combinations;
+  function blankDraft(title){return {...plan.defaults(),draftId:id(),model:s.model||'Gemini 2.5 Image',resolution:s.resolution||'2K',scenes:[{name:'画面 01',type:'人物',base:'',look:'',pose:'auto',note:''}],supplements:[],refViews:{},poseView:'',poseVariant:'',costumeView:null,expression:'自然重绘',stylePreset:'自由发挥',refOrder:{},task:'one',trialIndex:0,styleId:null,locks:{},title:title||'未命名作品',prompt:'',mainId:null,charId:null,identity:null,poseIds:[],costumeIds:[],ratio:'3:4',mainRole:'场景'};}
+  CS.imageTools.blankDraft=blankDraft;
+  CS.imageTools.blank=title=>actions.fresh(title);
+  CS.imageTools.openDraft=openDraft;
+  CS.imageTools.pickAdvanced=pick;
+  CS.imageTools.prepareMaterial=()=>{
+    if(!batch.created && s.scenes?.some(row=>row.snow) && !changed()){
+      restoreSettings(blankDraft('未命名作品'));
+      previewIndex=null;
+    }
+  };
   window.addEventListener('pagehide',persist);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)persist();});
   CS.imageTools.bulk=bulk;
@@ -796,35 +895,30 @@
 
   function pick(key) {
     if(!unlocked(key)) return;
-    const multi=Array.isArray(s[keys[key]]);
-    let ids=list(key), view=s.poseView, variant=s.poseVariant, imported=[];
+    if(key==='pose'||key==='costume')return CS.reference.choose(key);
+    if(key==='char')return CS.castLibrary.choose({title:'选择角色卡',onSelect:c=>{change({charId:c.id,identity:null,lockedPerson:null,locks:{...s.locks,char:true}})}});
+    let ids=list(key), imported=[];
     openDialog({title:`选择${labels[key]}`,wide:true,body:'',foot:`<button class="btn btn-ghost" id="removeSlot">移除参考</button>${cancel}<button id="spDone" class="btn btn-primary">应用</button>`,
       onMount(body,foot) {
         const apply=foot.querySelector('#spDone');
         function draw() {
           apply.textContent=`应用 (${ids.length})`;
           body.innerHTML=`<div class="is-pickhead"><button class="btn btn-primary" id="mkCreate">制作素材</button><label class="btn btn-secondary">${CS.ICONS.upload} 本地图片<input type="file" accept="image/png,image/jpeg,image/webp" hidden></label>
-            ${key==='pose'?field('isView','视角',['斜前','正面','侧面','背面','仰视','俯视'],view)+field('isVariant','通道',['白模','骨架','参考图','深度','素体白模'],variant):''}
-            <span class="muted">${multi?'可多选':'单选'}</span></div>
+            <span class="muted">单选</span></div>
             <div class="is-picker">${[...imported,...catalog(key)].map(r=>`<button data-pick-id="${esc(r.id)}" aria-pressed="${ids.includes(r.id)}">
             <img src="${esc(photo(r))}" alt="">${ids.includes(r.id)?`<b>${ids.indexOf(r.id)+1}</b>`:''}<span>${esc(r.name)}</span></button>`).join('')}</div>`;
           body.querySelector('#mkCreate').onclick=()=>lab.open(key);
           body.querySelectorAll('[data-pick-id]').forEach(b=>b.onclick=()=>{
             const val=b.dataset.pickId;
-            ids=!multi?[val]:ids.includes(val)?ids.filter(v=>v!==val):ids.concat(val);
+            ids=[val];
             draw();
           });
-          if(key==='pose'){
-            body.querySelector('#isView').onchange=e=>view=e.target.value;
-            body.querySelector('#isVariant').onchange=e=>variant=e.target.value;
-          }
           body.querySelector('input').onchange=async e=>{
             const file=e.target.files[0]; if(!file) return;
             try {
               const thumb=await readPhoto(file);
-              const item={id:id(),name:file.name,thumb,prompt:'',type:'本地图片',mood:'自定义',style:'自定义',category:'现代穿搭',color:'自定义',garment:'单品',body:'全身',action:'自定义',views:[view],variants:['参考图']};
-              if(key==='char')Object.assign(item,{avatar:thumb,fixedTraits:[],palette:[],groups:copy(im.characters[0].groups),sampleImages:[thumb],stripNativeOutfit:true,subtitle:'本地人像'});
-              imported.push(item); ids=multi?ids.concat(item.id):[item.id]; draw();
+              const item={id:id(),name:file.name,thumb,prompt:'',type:'本地图片',mood:'自定义'};
+              imported.push(item); ids=[item.id]; draw();
             } catch {toast('图片无法读取，请重新选择');}
           };
         }
@@ -832,10 +926,7 @@
         foot.querySelector('#removeSlot').onclick=()=>{ids=[];draw();};
         apply.onclick=()=>{
           catalog(key).unshift(...imported.filter(r=>ids.includes(r.id)));
-          const patch={[keys[key]]:multi?ids:ids[0]||null};
-          if(key==='pose')Object.assign(patch,{poseVariant:variant,poseView:view});
-          if(key==='main')patch.mainRole='场景';
-          if(key==='char')patch.identity=null;
+          const patch={mainId:ids[0]||null,mainRole:'场景'};
           closeDialog();change(patch);
         };
       }});
@@ -873,15 +964,25 @@
         f.querySelector('#isCopy').onclick=()=>copyText(chosen.text);
       }});
   }
-  function openQuick(run,i=0){
-    batch=run;active=i;trial=null;resetView();Object.assign(s,copy(run.draft));
-    CS.navigate('img-studio','review');
+  function openQuick(run,i=run.active||0){
+    persist();
+    if(run===batch&&!emptyDraft()&&active===i){
+      CS.navigate('img-studio','generate');
+      return;
+    }
+    batch=run;
+    batch.updated=Date.now();
+    active=Math.max(0,Math.min(i,run.items.length-1));
+    restoreSettings(run.edit||run.draft);
+    resumeTrial(run.trialState);
+    previewIndex=current().recipe.order??active;
+    CS.navigate('img-studio','generate');
   }
   function history() {
-    openDialog({title:'生成记录',body:takes.map((r,i)=>`<button class="is-history" data-hist-idx="${i}"><img src="${frame(r.items[0]).img}" alt=""><span>${esc(r.draft.title)} · ${r.items.length} 张<small>${esc(r.draft.model)} · ${r.draft.ratio} · ${esc(r.draft.resolution)}</small></span>${r===batch?'当前':'恢复'}</button>`).join(''),
+    openDialog({title:'生成记录',body:takes.map((r,i)=>`<button class="is-history" data-hist-idx="${i}"><img src="${frame(r.items[0]).img}" alt=""><span>${esc(r.draft.title)} · ${r.items.length} 张<small>${esc(r.draft.model)} · ${r.draft.ratio} · ${esc(r.draft.resolution)}</small></span>${!emptyDraft()&&r===batch?'当前':'恢复'}</button>`).join(''),
       onMount(b){
         b.querySelectorAll('[data-hist-idx]').forEach(el=>el.onclick=()=>{
-          batch=takes[Number(el.dataset.histIdx)];active=0;resetView();closeDialog();change(copy(batch.draft));
+          closeDialog();openQuick(takes[Number(el.dataset.histIdx)]);
         });
       }});
   }
@@ -905,31 +1006,46 @@
   const icon=k=>CS.ICONS[k]||`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[k]}"/></svg>`;
   const button=(key, title, symbol, text='',disabled=false)=>`<button class="is-tool" data-act="${key}" title="${title}" aria-label="${title}" ${disabled?'disabled':''}>${symbol?icon(symbol):''}${text}</button>`;
   function changed() {
-    const fields=['lockedPerson','refOrder','task','scenes','variants','styleMix','styleId','mainId','mainRole','charId','costumeIds','poseIds','poseView','poseVariant','prompt','stylePreset','expression','ratio','resolution','model','identity'];
+    const fields=['supplements','costumeView','refViews','lockedPerson','refOrder','task','scenes','variants','styleMix','styleId','mainId','mainRole','charId','costumeIds','poseIds','poseView','poseVariant','prompt','stylePreset','expression','ratio','resolution','model','identity'];
     return fields.some(k=>JSON.stringify(s[k])!==JSON.stringify(batch.draft[k]));
+  }
+  const previewFor = plans=>Math.min(previewIndex??(!emptyDraft()?current()?.recipe.order:null)??s.trialIndex??0,plans.length-1);
+  function refCards(recipes){
+    const current=recipes[previewFor(recipes)];
+    return ['char','costume','pose'].map(k=>{
+      const example=current?.refs.find(x=>x.key===k);
+      const first=k==='char'?continuity.person(s):selected(k)[0];
+      const entry=example;
+      const chosen=entry,locked=s.locks[k];
+      const title=({char:'角色卡',costume:'服装穿搭',pose:'姿势白模'})[k];
+      const desc=entry?.name||'自由发挥';
+      return `<div class="ref-slot" data-active="${!!chosen}">
+        <div><span>${title}</span>${chosen||first?button('lock-'+k,(locked?'解锁':'锁定')+labels[k],locked?'lock':'unlock')+`<button data-remove="${k}" title="移除${title}" ${locked?'disabled':''}>×</button>`:''}</div>
+        <button class="ref-pick" data-slot="${k}" data-studio-node-id="img:${batch.id}:slot-${k}" title="${esc(desc)}">
+        ${chosen?`<img ${k==='char'?CS.portrait.style(entry||{}):''} src="${esc(entry?.img||photo(first))}" alt="">`:icon('plus')}<b>${esc(desc)}</b></button>
+        ${k!=='char'&&chosen?`<button class="ref-replace" data-similar="${k}" ${locked?'disabled':''}>同类替换</button>`:k==='char'&&first&&entry?'<button class="ref-replace" data-act="anchors">查看肖像</button>':`<button class="ref-replace" data-slot="${k}">选择${labels[k]}</button>`}
+      </div>`;
+    }).join('');
   }
   function editor() {
     const recipes=combinations(),style=im.styles.find(t=>t.id===s.styleId);
     return `<section class="is-settings">
       <div class="is-head"><input id="isTitle" value="${esc(s.title)}" aria-label="作品名称" maxlength="60">${button('rename','重命名','pen')}<span class="is-space"></span>${button('undo','撤销配方','undo','',!before.length)}${button('redo','重做配方','redo','',!after.length)}${button('fresh','新建自由创作','plus','新建')}</div>
       <div class="pl-switch">${lab.tabs('task',Object.entries(plan.modes),s.task)}${s.task==='matrix'?`<button class="is-tool" data-act="trySet">双色试衣</button>`:''}${button('plan','编辑出图计划','tune','计划')}</div><div class="is-scroll">
-      <section><div class="is-row"><h3>参考素材</h3>${find('char',s.charId)?.anchors?'<button data-act="anchors" class="pl-anchor">双图基准 ↗</button>':''}<span class="is-space"></span><button class="btn btn-xs btn-secondary" data-act="lab">＋ 制作素材</button>${button('clear','清空未锁定素材','','清空')}</div>
-      <div class="is-slots">${Object.keys(keys).map(k=>{
-        const items=selected(k), first=k==='char'&&items.length?continuity.person(s):items[0];
-        return `<div class="is-slot"><button data-slot="${k}" data-studio-node-id="img:${batch.id}:slot-${k}" title="${esc(items.map(r=>r.name).join('、')||'添加'+labels[k])}">
-        ${first?`<img src="${esc(photo(first))}" alt="${esc(first.name)}">`:icon('plus')}
-        ${items.length>1?`<em>+${items.length-1}</em>`:''}
-        </button><div>${labels[k]}${button('lock-'+k,(s.locks[k]?'解锁':'锁定')+labels[k],s.locks[k]?'lock':'unlock')}</div></div>`;
-      }).join('')}</div>
-      <button class="pl-tone" data-act="style"><span>风格参考</span><b>${esc(style?.name||'添加风格')}</b>${style?lab.paletteHTML(style.swatches):''}${icon('next')}</button></section>
+      <section><div class="is-row"><h3>参考图组合</h3><span class="is-space"></span>${button('clear','清空未锁定素材','','清空')}</div>
+      <div class="ref-slots">${refCards(recipes)}</div>
+      <div class="ref-context">${['main','style'].map(k=>{
+        const x=k==='main'?find(k,s.mainId):style;
+        return `<div><button ${k==='main'?'data-slot="main"':'data-style-slot'}><small>${labels[k]}</small><b>${esc(x?.name||'自由发挥')}</b></button>${k==='main'&&x?button('lock-main','锁定场景',s.locks.main?'lock':'unlock'):''}${x?`<button title="移除${labels[k]}" data-remove="${k}" ${s.locks[k]?'disabled':''}>×</button>`:''}</div>`;
+      }).join('')}</div>${CS.reference.extra()}</section>
       <section><div class="is-row"><h3>画面描述</h3><span class="is-space"></span>${button('suggest','润色建议','spark','润色建议')}${button('copy','复制完整配方','copy')}</div>
       <textarea id="stPrompt" class="textarea" placeholder="描写动作、光线与构图…" aria-label="画面描述">${esc(s.prompt)}</textarea>
       </section>
-      <section class="pl-params"><div class="is-row"><h3>生成设置</h3><span class="is-space"></span>${button('models','模型设置','tune','模型设置')}</div>
+      <section class="pl-params"><div class="is-row"><h3>生成设置</h3><span class="is-space"></span></div>
       <div class="is-models">
        ${field('stModel','模型',[...new Set(['Gemini 2.5 Image','GPT Image 1','Flux.1 Pro','ComfyUI',s.model])],s.model)}
        ${field('stRes','分辨率',['1K','2K','4K'],s.resolution)}
-       ${field('stStyle','风格',['写实电影','写实人像','国风工笔','商业棚拍','二次元厚涂'],s.stylePreset)}
+       ${field('stStyle','风格',['自由发挥','写实电影','写实人像','国风工笔','商业棚拍','二次元厚涂'],s.stylePreset)}
        ${field('stExpr','表情',['自然重绘','微笑','冷峻克制','保持原图'],s.expression)}
       </div>
       <div class="is-ratios"><small>画幅</small>${buttons('ratio',['2:3','3:4','1:1','9:16','16:9'].map(r=>[r,`<i style="aspect-ratio:${r.replace(':','/')}"></i>${r}`]),s.ratio)}</div></section></div>
@@ -938,7 +1054,7 @@
   }
 
 
-  const thumb=(o,i)=>`<div class="is-thumb ${frame(o).pending?'cc-pending':''} ${i===active?'active':''}"><button data-index="${i}" data-studio-node-id="img:${batch.id}:shot-${o.id}" aria-label="第 ${i+1} 张" title="${esc(o.recipe.refs.map(r=>r.name).join(' · '))}"><img src="${frame(o).img}" alt=""><span>${pad(i)}</span></button>
+  const thumb=(o,i)=>`<div class="is-thumb ${frame(o).pending?'cc-pending':''} ${i===active?'active':''}"><button data-index="${i}" data-studio-node-id="img:${batch.id}:shot-${o.id}" aria-label="第 ${i+1} 张" title="${esc(o.recipe.refs.map(r=>r.name).join(' · '))}"><img src="${frame(o).img}" alt=""><span>${pad(o.recipe.order??i)}</span>${frame(o).review?.result&&frame(o).review.result!=='待审'?`<i class="ws-mark" data-state="${esc(frame(o).review.result)}">${esc(frame(o).review.result)}</i>`:''}</button>
     <button data-pick="${i}" ${frame(o).pending?'disabled':''} aria-pressed="${o.picked}" title="${o.picked?'取消保留':'保留'}">${o.picked?icon('check'):''}</button></div>`;
   function reference() {
     const o=current();
@@ -953,10 +1069,10 @@
     const source=compareWith===null&&o.version===0&&o.versions.length>1?'v2':compareWith!==null?'选片 '+pad(compareWith):o.version>0?'v'+(frame(o).parent+1):items.length>1?'选片 '+pad((active+Math.ceil(items.length/2))%items.length):'参考图';
     return `<section class="is-review">
       <div class="is-bar"><div class="is-mode">${buttons('mode',[['single',icon('single')+'单张'],['grid',icon('grid')+'套图'],['compare',icon('compare')+'对比']],mode)}</div>
-        <span class="is-space"></span>${button('backfill','组图审片','','审片')}${button('history','生成记录','timer','记录')}${button('download','下载当前原图','download','下载',f.pending)}${button('case','存为参考组','','存为参考组')}
-        <button class="btn btn-primary" id="stSaveWork" data-act="save">${icon('save')}保存选片${keep?` (${keep})`:''}</button></div>
+        <span class="is-space"></span>${button('history','生成记录','timer','记录')}${button('download','下载当前原图','download','下载',f.pending)}
+        <button class="btn btn-primary" id="stSaveWork" data-act="save">${icon('save')}保存${keep?` (${keep})`:''}</button></div>
       <div class="is-table"><div class="is-center">
-        <div class="is-tray"><b>${pad(items.length===1&&readyTrial()?trial.anchor:active)} <small>/ ${pad((readyTrial()?trial.plans.length:items.length)-1)}</small></b><span class="is-sub">${unique<items.length?`<strong class="cc-warn">${items.length} 项 · ${unique} 张不同 · 待回传</strong>`:""}${esc(r.name||'选片')} · ${esc(f.origin||'样片')}</span><span class="is-space"></span>
+        <div class="is-tray"><b>${pad(items.length===1&&readyTrial()?trial.anchor:active)} <small>/ ${pad((readyTrial()?trial.plans.length:items.length)-1)}</small></b><span class="is-sub">${unique<items.length?`<strong class="cc-warn">${items.length} 项 · ${unique} 张不同 · 待回传</strong>`:""}${esc(r.name||'选片')} · ${esc(f.sourceUrl&&f.origin==='原帖照片'?'图库参考':f.origin||'样片')}</span><span class="is-space"></span>
         ${mode==='compare'&&items.length>1?`<select id="isCompare" aria-label="对照图"><option value="">自动对照</option>${items.map((item,i)=>i===active?'':`<option value="${i}" ${i===compareWith?'selected':''}>选片 ${pad(i)}</option>`).join('')}</select>`:''}
         ${mode!=='grid'?button('minus','缩小','minus','',zoom<=1)+button('fit','重置视图','',Math.round(zoom*100)+'%')+button('plus','放大','plus','',zoom>=4):''}${button('focus',focus?'退出专注':'专注模式','expand')}</div>
         ${mode==='grid'?`<div class="is-grid">${items.map(thumb).join('')}</div>`:`<div class="is-viewport">
@@ -972,7 +1088,7 @@
           <select id="isVersion" title="查看版本" aria-label="查看版本">${o.versions.map((v,i)=>`<option ${i===o.version?'selected':''}>v${i+1}</option>`).join('')}</select>
           ${button('repair','只修这一张','pen','定向修订',f.pending)}${button('reroll','另拍一版','refresh','另拍',f.pending)}${button('details','查看本张配方','tune','配方')}${f.pending?button('backfill','回传镜头','upload','去回传'):button('keep',o.picked?'取消保留':'保留','check',o.picked?'已保留':'保留')}
         </div></div>
-        <div class="is-info"><span>${esc(f.origin||'本地演示')}</span><span>${r.input.ratio}</span>${f.sourceUrl?'<a href="https://x.com/yueliangji62497/status/2133128333559042518" target="_blank" rel="noreferrer">X 原帖 ↗</a>':''}<button data-act="board">联系表 ↓</button><span class="is-space"></span><span id="isState">${changed()?'配方已改 · 保留上批':'本地演示'}</span></div>
+        <div class="is-info"><span>${esc(f.origin==='原帖照片'?'图库参考':f.origin||'本地演示')}</span><span>${r.input.ratio}</span><button data-act="board">联系表 ↓</button><button data-act="case">存为参考组</button><span class="is-space"></span><span id="isState">${changed()?'配方已改 · 保留上批':'本地演示'}</span></div>
       </div>
       ${mode==='grid'?'':`<aside class="is-film"><div class="is-film-head">选片 <small>${items.length}</small></div><div class="is-strip">${items.map(thumb).join('')}</div>
       ${button('all',keep===items.length?'取消全选':'全选','',keep===items.length?'取消全选':'全选')}</aside>`}</div>
@@ -989,9 +1105,9 @@
   }
   function select(i) {
     active=(i+batch.items.length)%batch.items.length;
+    previewIndex=current().recipe.order??active;
     resetView(mode==='grid'?'single':mode);
-    CS.render();
-    document.querySelector('.is-strip .active')?.scrollIntoView({block:'nearest'});
+    persist();CS.render();
   }
   function setZoom(delta) {
     zoom=Math.max(1,Math.min(4,zoom+delta));
@@ -1012,26 +1128,32 @@
     }catch{toast('请使用本地预览地址');}
   }
   const actions={
-    fresh(){change({...plan.defaults(),refOrder:{},task:'one',trialIndex:0,styleId:null,locks:{},title:'未命名作品',prompt:'',mainId:null,charId:null,identity:null,poseIds:[],costumeIds:[],ratio:'3:4',mainRole:'场景'});document.querySelector('#stPrompt').focus();},
+    fresh(title){
+      persist();
+      restoreSettings(blankDraft(title));
+      trial=null;
+      persist();CS.render();
+      document.querySelector('#stPrompt')?.focus({preventScroll:true});
+    },
     anchors(){
       const person=continuity.person(s);
-      openDialog({title:'人脸基准 · '+person.name,wide:true,body:`<div class="pl-anchors">${(person.approvedRefs?.map(v=>v.img)||person.anchors||[person.avatar]).map((src,i)=>`<figure><img src="${src}" alt=""><figcaption>${esc(person.approvedRefs?.[i]?.label||('原帖 '+(i+1))) }</figcaption></figure>`).join('')}</div>`,foot:'<button class="btn btn-secondary" id="plCast">查看角色卡</button><button class="btn btn-primary" data-close-dialog>完成</button>',onMount(b,f){f.querySelector('#plCast').onclick=()=>{closeDialog();im.activeCharId=person.id;CS.desks.nav('character');};}});
+      openDialog({title:'人脸基准 · '+person.name,wide:true,body:`<div class="pl-anchors">${continuity.identityRefs(person).map((x,i)=>`<figure><img ${CS.portrait.style(x)} src="${esc(x.img)}" alt=""><figcaption>${i?'辅助图':'身份主图'}</figcaption></figure>`).join('')}</div>`,foot:'<button class="btn btn-secondary" id="plCast">查看角色卡</button><button class="btn btn-primary" data-close-dialog>完成</button>',onMount(b,f){f.querySelector('#plCast').onclick=()=>{closeDialog();im.activeCharId=person.id;CS.desks.nav('character');};}});
     },
     rename(){const el=document.querySelector('#isTitle');el.focus();el.select();},
     undo:()=>rewind(before,after), redo:()=>rewind(after,before),
-    clear(){const patch={};for(const k in keys) if(!s.locks[k]) patch[keys[k]]=Array.isArray(s[keys[k]])?[]:null;if(!s.locks.char)patch.identity=null;change(patch);},
+    clear(){const patch={supplements:[],styleId:null,refOrder:{}};for(const k in keys) if(!s.locks[k]) patch[keys[k]]=Array.isArray(s[keys[k]])?[]:null;if(!s.locks.char)patch.identity=null;change(patch);},
     shuffle(){const patch={};for(const k in keys) if(!s.locks[k]) {
       if(k==='char')patch.identity=null;
       if(k==='main')patch.mainRole='场景';
-      const pool=catalog(k), v=pool[Math.floor(Math.random()*pool.length)].id;
+      const pool=catalog(k).filter(v=>!v.photoOnly&&!v.transient), v=pool[Math.floor(Math.random()*pool.length)].id;
       patch[keys[k]]=Array.isArray(s[keys[k]])?[v]:v;
     }change(patch);},
-    inspect:()=>inspect(combinations(),reviewIndex()), details:()=>inspect(batch.items.map(item=>frame(item).recipe||item.recipe),active),
+    inspect:()=>inspect(combinations(),previewFor(combinations())), details:()=>inspect(batch.items.map(item=>frame(item).recipe||item.recipe),active),
     suggest:suggestions,copy:()=>copyText(CS.composeImagePrompt().text),
     models(){state.settings.tab='models';CS.navigate('settings');},
     delta(){const delta=CS.delivery.delta(batch,combinations());if(delta)CS.delivery.changesDialog(delta);else shoot();},
     backfill:()=>CS.desks.nav('review'),trySet:continuity.matrixTest,preflight:()=>CS.desks.checkDialog(),generate:shoot,finish,repair,plan:plan.configure,style:styleDialog,lab:()=>lab.open('char'),
-    package:()=>jobPack(!trial&&!changed()&&batch.items.length===combinations().length?batch.items.map(o=>frame(o).recipe||o.recipe):combinations()),
+    package:()=>jobPack(combinations()),
     async board(){
       const images=continuity.audit(batch.items.filter(o=>o.picked)).valid.map(o=>frame(o).img);
       if(!images.length)return toast('尚未选片');
@@ -1040,36 +1162,63 @@
     focus(){focus=!focus;CS.render();},
     plus:()=>setZoom(.25), minus:()=>setZoom(-.25),fit:()=>setZoom(-4),
     prev:()=>select(active-1),next:()=>select(active+1),
-    all(){const value=!batch.items.every(item=>item.picked);batch.items.forEach(o=>o.picked=value);CS.render();},
-    keep(){current().picked=!current().picked;CS.render();},
+    all(){const value=!batch.items.every(item=>item.picked);batch.items.forEach(o=>o.picked=value);persist();CS.render();},
+    keep(){current().picked=!current().picked;persist();CS.render();},
     case(){const items=continuity.audit(batch.items.filter(o=>o.picked)).valid; if(!items.length) return toast('尚未选片');makeCase(archive(s.title,items,'草稿','人像摄影',[items[0].recipe.input.stylePreset]));},
     save,history,reroll:roll,
     download:()=>download(frame(current()).img,`${s.title}-${pad(active)}-v${current().version+1}`)
   };
   CS.views['img-studio']=function(stage) {
-    const offset=stage.querySelector('.is-scroll')?.scrollTop||0;
-    const filmScroll=stage.querySelector('.is-strip')?.scrollTop||0;
+    const scrollKeys=['.is-scroll','.is-strip','.is-grid','.ref-text','.ws-pool','.ws-tags','.ref-film'];
+    const positions=scrollKeys.map(selector=>{
+      const node=stage.querySelector(selector);return [selector,node?.scrollTop||0,node?.scrollLeft||0];
+    });
+    const empty=emptyDraft(), plans=combinations(), index=previewFor(plans);
     stage.className='stage no-scroll';
-    stage.innerHTML=`<div class="is-studio page-canvas ${focus?'is-focus':''}">${editor()+viewer()}</div>`;
+    stage.innerHTML=`<div class="is-studio page-canvas ${focus?'is-focus':''}">${editor()}${empty?CS.quickDesk.emptyStage(plans[index]):viewer()}<aside class="ws-side"></aside></div>`;
     const root=stage.firstElementChild;
     const get=q=>root.querySelector(q);
-    get('.is-scroll').scrollTop=offset;
-    if(get('.is-strip')) get('.is-strip').scrollTop=filmScroll;
-    selectNode(get('.is-photo')||get('.is-thumb.active [data-index]'));
+    CS.quickDesk.mount(root,plans,index,empty);
+    if(get('#refFrame'))get('#refFrame').onchange=e=>{
+      previewIndex=+e.target.value;
+      const linked=empty?-1:batch.items.findIndex(o=>o.recipe.order===previewIndex);
+      if(linked!==-1)select(linked);else CS.render();
+    };
+    if(get('[data-copy-recipe]'))get('[data-copy-recipe]').onclick=()=>copyText(combinations()[index]?.text||'');
+    CS.reference.bind(root);
+    if(get('[data-add-photo]'))get('[data-add-photo]').onclick=()=>get('[data-add-ref]').click();
+    for(const [key,top,left] of positions){
+      const el=get(key);if(el){el.scrollTop=top;el.scrollLeft=left;}
+    }
+    const strip=get('.is-strip'), selectedThumb=strip?.querySelector('.active');
+    if(selectedThumb){
+      const cell=selectedThumb.getBoundingClientRect(),track=strip.getBoundingClientRect();
+      if(cell.left<track.left)strip.scrollLeft+=cell.left-track.left;
+      else if(cell.right>track.right)strip.scrollLeft+=cell.right-track.right;
+    }
+    if(empty)state.selection=null;else selectNode(get('.is-photo')||get('.is-thumb.active [data-index]'));
     root.inert=running;
     root.onclick=e=>{
       selectNode(e.target);
       const b=e.target.closest('button');
       if(!b) return;
       const d=b.dataset;
+      if(d.similar)return CS.reference.choose(d.similar,true);
+      if(d.remove){
+        const k=d.remove;
+        if(!unlocked(k))return;
+        if(k==='style')return change({styleId:null});
+        if(k==='pose'||k==='costume')return CS.reference.apply(k,[]);
+        return change({[keys[k]]:null,...(k==='char'?{identity:null,lockedPerson:null}:{})});
+      }
       if(d.task)change({task:d.task,trialIndex:d.task==='series'?Math.min(1,s.scenes.length-1):0});
-      if(d.slot==='char'&&s.locks.char&&s.lockedPerson)actions.anchors();else if(d.slot)pick(d.slot);
+      if(d.slot || d.styleSlot!=null)return CS.quickDesk.toggle(d.slot||'style');
       if(d.act?.startsWith('lock-')) {const k=d.act.slice(5);change({locks:{...s.locks,[k]:!s.locks[k]}});}
       else if(d.act) actions[d.act]();
       if(d.mode){resetView(d.mode);CS.render();}
       if(d.ratio) change({ratio:d.ratio});
       if(d.index!=null) select(Number(d.index));
-      if(d.pick!=null){const o=batch.items[Number(d.pick)];o.picked=!o.picked;CS.render();}
+      if(d.pick!=null){const o=batch.items[Number(d.pick)];o.picked=!o.picked;persist();CS.render();}
     };
     for(const [selector,key] of Object.entries({stModel:'model',stRes:'resolution',stStyle:'stylePreset',stExpr:'expression'})){
       get('#'+selector).onchange=e=>change({[key]:e.target.value});
@@ -1081,12 +1230,18 @@
       el.oninput=()=>{
         if(!recorded){remember();recorded=true;get('[data-act="undo"]').disabled=false;get('[data-act="redo"]').disabled=true;}
         s[key]=el.value;
-        if(get('[data-act="finish"]')||batch.approval)get('.is-create').outerHTML=instructions(combinations());
-        get('#isState').textContent=changed()?'配方已改 · 仍显示上批样片':'样片预览';
+        if(key==='prompt'){
+          const next=combinations()[index];
+          const text=get('.ref-text');
+          const pos=text.scrollTop;text.textContent=next.text;text.scrollTop=pos;
+        }
+        scheduleSave();
+        if(key==='prompt')get('.is-create').outerHTML=instructions(combinations());
+        if(get('#isState'))get('#isState').textContent=changed()?'配方已改 · 仍显示上批样片':'样片预览';
       };
       if (key==='title') el.onblur=()=>{s.title=el.value.trim()||'未命名作品';el.value=s.title;};
     }
-    get('#isVersion').onchange=e=>{current().version=e.target.selectedIndex;CS.render();};
+    if(get('#isVersion'))get('#isVersion').onchange=e=>{current().version=e.target.selectedIndex;persist();CS.render();};
     if(get('#isCompare'))get('#isCompare').onchange=e=>{compareWith=e.target.value===''?null:Number(e.target.value);CS.render();};
     if(get('#isWipe'))get('#isWipe').oninput=e=>{split=Number(e.target.value);get('.is-image').style.setProperty('--split',split+'%');};
     const board=get('.is-image');
@@ -1107,11 +1262,12 @@
   };
   CS.imageSession={openQuick,syncReview,get batch(){return batch;}, get active(){return active;},get trial(){return readyTrial()?trial:null;},
     get busy(){return running;}, get history(){return takes;},
-    choose(index){active=index;resetView();},current,frame,recipe,combinations,id,change,persist,select,archive,validate,
+    choose(index){active=index;previewIndex=current()?.recipe.order??active;resetView();},current,frame,recipe,combinations,id,change,persist,select,archive,validate,
     checkTrial:readyTrial,reviewIndex,shoot,finish,jobPack,repair,addVersion,produce,actions,inspect,space,save,makeCase,toVideo,downloadOptions,bundle,
     showBatch(draft,items,idx=0){newBatch(draft,items,idx);},resetView};
   document.addEventListener('keydown',e=>{
-    if((state.desk&&state.desk!=='generate')||running||state.route!=='img-studio'||state.activeEditor||document.querySelector('.backdrop.open')||e.target.closest('input,select,textarea')||e.metaKey||e.ctrlKey) return;
+    if(e.key==='Escape'&&CS.quickDesk.panel&&state.route==='img-studio'&&state.desk==='generate'&&!document.querySelector('.backdrop.open')){CS.quickDesk.reset();CS.render();return;}
+    if(emptyDraft()||(state.desk&&state.desk!=='generate')||running||state.route!=='img-studio'||state.activeEditor||document.querySelector('.backdrop.open')||e.target.closest('input,select,textarea')||e.metaKey||e.ctrlKey) return;
     if(e.key==='ArrowRight') actions.next();
     if(e.key==='ArrowLeft') actions.prev();
     if(e.key==='Escape'&&focus) actions.focus();

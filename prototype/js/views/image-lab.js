@@ -27,7 +27,7 @@
   }
   const paletteHTML=p=>`<span class="mk-palette">${p.map(v=>`<i style="background:${v}"></i>`).join('')}</span>`;
   const tagsHTML=key=>Object.entries(names).filter(([k])=>k!=='char'&&k!=='pose'&&k!=='costume').map(([k,v])=>`<button data-kind="${k}" aria-pressed="${k===key}">${v}</button>`).join('');
-  function open(key='char',source='create',seed=null){
+  function open(key='char',source='create',seed=null,onImport=null){
     if(key==='char'){shell.closeDialog();return CS.characters.start(source==='upload'?'import':seed?'works':'posts',seed?{img:seed,name:'作品参考',origin:'作品'}:null)}
     if(key==='pose'){
       shell.closeDialog();
@@ -37,15 +37,15 @@
     init();
     const tools=CS.imageTools;
     let index=0,yaw=26,lift=0,pass=0,view=0,shade='',note='',title='',files=[],sheet='',cols=2,rows=2,cutBox=null;
-    let kind=key,method=source, tone,job=0;
-    const preferred=()=>s.charId==='snow'?({char:4,costume:3,main:4}[kind]||0):0;
+    let kind=key,method=source, tone,job=0,outfitStyle='';
+    const preferred=()=>kind==='costume'?3:s.charId==='snow'?({char:4,main:4}[kind]||0):0;
     index=preferred();
     const defaults=()=>kinds[kind][index];
     const allWorks=()=>im.works.flatMap(w=>w.images.map((img,i)=>({img,name:w.title+' · '+(i+1),workId:w.id})));
     const refFor=(img,i)=>({img,role:types[kind][i]||types[kind][0]});
-    const prevent=()=>kind!=='style'&&!(kind==='costume'&&CS.series.returnTitle)&&s.locks[kind];
+    const prevent=()=>kind!=='style'&&!(kind==='costume'&&(CS.series.returnTitle||onImport))&&s.locks[kind];
     if(seed){files=(Array.isArray(seed)?seed:[seed]).map((entry,i)=>typeof entry==='string'?refFor(entry,i):{...entry,role:entry.role==='场景'?'构图':entry.role});}
-    openDialog({title:key==='costume'?'服装款式':'制作素材',wide:true,body:'',foot:' ',onMount(b,f){
+    openDialog({title:key==='costume'?(source==='create'?'生成穿搭':'导入穿搭'):'制作素材',wide:true,body:'',foot:' ',onMount(b,f){
       const get=q=>b.querySelector(q),on=(q,fn)=>{const el=get(q);if(el)el.onclick=fn;};
       const alive=()=>b.firstElementChild===root&&document.querySelector('#dialogBackdrop.open');
       let root;
@@ -56,7 +56,7 @@
       function createFiles() {
         if(kind==='pose'){
           files=['白模','骨架','深度'].map((role,i)=>({role,img:E.figure(defaults(),yaw,lift,role)}));view=pass;
-        } else if(kind==='costume'&&index===3)files=['snow-ref3','snow-ref4','snow-shot1'].map((k,i)=>({img:E.path(k),role:i?'细节':'正面'}));
+        } else if(kind==='costume'&&index===3)files=['robe0','robe1','robe2','snow-ref4'].map((k,i)=>({img:E.path(k),role:['正面','侧面','背面','细节'][i]}));
         else if(kind==='costume')files=types.costume.map((_,i)=>refFor(E.path('wear'+(4*index+i)),i));
         else if(kind==='main')files=[refFor(['assets/atelier/shot5.jpg',E.path('series5'),E.path('series7'),CS.IMG.light,E.path('snow-ref5')][index],0)];
         else {const t=styleSeed(index);files=t.files;tone=t.swatches;}
@@ -98,7 +98,7 @@
         const m=method, ready=files.length, current=files[view];
         const preview=sheet&&m==='sheet'&&!ready?sheet:current?.img;
         b.innerHTML=`<div class="mk-root">${kind==='costume'?'':`<div class="mk-kinds">${tagsHTML(kind)}</div>`}<div class="mk-body"><aside>
-          ${tabs('source',[['create','生成'],['upload','导入'],['sheet','整板'],['extract','取材']],method)}
+          ${kind==='costume'?(source==='create'?'':tabs('source',[['upload','参考图'],['sheet','整板切片']],method))+CS.wardrobes.styleField(outfitStyle||(method==='create'?['户外机能','通勤','休闲','国风'][index]:'其他')):tabs('source',[['create','生成'],['upload','导入'],['sheet','整板'],['extract','取材']],method)}
           <label class="is-field">素材名<input class="input" id="mkTitle" value="${esc(title)}" placeholder="${esc(m==='create'?defaults():'未命名'+names[kind])}"></label>
           ${m==='create'?generateUI():m==='extract'?`<label class="is-field">取自作品${select('mkWork',['选择一张作品',...allWorks().map(w=>w.name)],0)}</label>${preview?mkButton('mkCrop','裁取选区'):''}`:importUI()}
           ${kind==='main'&&method==='extract'&&current?.img.includes('snow-source')?mkButton('mkEmpty','推演空景'):''}
@@ -116,10 +116,11 @@
           <span class="is-space"></span>${m!=='create'?mkButton('mkRemove','移除','ghost'):''}</div>`:''}
           </main></div></div>`;
         root=b.firstElementChild;
-        f.innerHTML=`<small class="mk-hint">${kind==='pose'&&m==='create'?`正交投影 · ${yaw}° · 3 通道`:kind==='costume'?'同一款式 · 多视图':''}</small><span class="is-space"></span><button class="btn btn-secondary" data-close-dialog>取消</button>${mkButton('mkSave',kind==='costume'?'保存服装':'存入库')}${mkButton('mkUse',kind==='costume'&&CS.series.returnTitle?'保存并带回':'存入并用','primary')}`;
+        f.innerHTML=`<small class="mk-hint">${kind==='pose'&&m==='create'?`正交投影 · ${yaw}° · 3 通道`:kind==='costume'?'同一款式 · 多视图':''}</small><span class="is-space"></span><button class="btn btn-secondary" data-close-dialog>取消</button>${mkButton('mkSave',kind==='costume'?'保存服装':'存入库')}${mkButton('mkUse',kind==='costume'&&(CS.series.returnTitle||onImport)?'保存并带回':'存入并用','primary')}`;
         if(prevent())f.querySelector('.mk-hint').textContent+=' · '+names[kind]+'已锁定';
         f.querySelector('#mkUse').disabled=!ready||prevent();f.querySelector('#mkSave').disabled=!ready;
         f.querySelector('#mkSave').onclick=()=>save(false);f.querySelector('#mkUse').onclick=()=>save(true);
+        if(get('#outfitStyle'))get('#outfitStyle').onchange=e=>outfitStyle=e.target.value;
         get('#mkTitle').oninput=e=>{title=e.target.value;get('.mk-top b').textContent=title;};
         get('#mkNote').oninput=e=>note=e.target.value;
         b.querySelectorAll('[data-kind]').forEach(el=>el.onclick=()=>{kind=el.dataset.kind;method='create';reset();createFiles();draw();});
@@ -209,14 +210,17 @@
         }else{
           const type=kind==='main'?'portrait':kind;
           const item=kind==='pose'?{...base,body:'全身',action:method==='create'?defaults():'自定义',views:[method==='create'?yaw+'°':'原机位'],variants:[...new Set(files.map(v=>v.role))],rig:method==='create'?{yaw,lift,action:defaults()}:null}:
-            kind==='costume'?{...base,style:'自定义',category:'现代穿搭',garment:name,color:shade||'原色',tint:shade}:{...base,type:'外景环境',mood:'自定义'};
+            kind==='costume'?{...base,style:get('#outfitStyle').value,category:get('#outfitStyle').value,garment:name,color:shade||'原色',tint:shade}:{...base,type:'外景环境',mood:'自定义'};
           im.refs[type].unshift(item);im.refsTab=type;im.refsCat=im.refsTag='all';im.refsQuery='';im.refsPage=1;
         }
         closeDialog();
+        if(kind==='costume'&&onImport){
+          tools.persist();onImport(base.id,view,use);return;
+        }
         if(use){
           if(kind==='costume'&&CS.series.returnTitle)return CS.series.bring(kind,base.id,{costumeView:{id:base.id,index:view}});
           if(kind==='style') tools.change({styleId:base.id,styleMix:45});
-          else tools.setSlot(kind,base.id,false,kind==='pose'?{poseVariant:files[view].role,poseView:method==='create'?yaw+'°':'原机位'}:{});
+          else if(kind==='costume')return CS.materialUse(kind,base.id,{costumeView:{id:base.id,index:view}});else tools.setSlot(kind,base.id,false,kind==='pose'?{poseVariant:files[view].role,poseView:method==='create'?yaw+'°':'原机位'}:{});
           state.desk='generate';CS.navigate('img-studio');
         }else if(kind==='costume')CS.wardrobes.saved(name);else{tools.persist();CS.render();toast(name+' 已入库');}
       }

@@ -1,0 +1,328 @@
+.outfit-styles,
+.ref-start,
+.ref-slot > div,
+.ref-extra,
+.ref-extra > div,
+.ref-context,
+.ref-context > div,
+.ref-context button,
+.ref-body header,
+.ref-film {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.outfit-styles {
+  max-width: 48%;
+  overflow: auto;
+  scrollbar-width: thin;
+  flex-shrink: 1;
+}
+.outfit-styles button {
+  flex: none;
+}
+.at-browser[data-at-kind='wear'] .at-grid .at-photo > img:first-child {
+  object-fit: contain;
+}
+.at-browser[data-at-kind='wear'] .at-photo {
+  background: var(--bg-subtle);
+}
+.at-browser[data-at-kind='wear'] .at-toolbar input {
+  width: clamp(168px, 15vw, 310px);
+  min-width: 125px;
+}
+.ref-start {
+  padding: 24px;
+}
+.ref-slots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: 8px;
+}
+.ref-slot {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-app);
+  padding: 7px 9px 3px;
+  min-width: 0;
+}
+.ref-slot > div {
+  gap: 2px;
+  font-size: 12px;
+  color: var(--ink-2);
+  min-height: 20px;
+}
+.ref-slot > div span {
+  margin-right: auto;
+  white-space: nowrap;
+}
+.ref-slot .is-tool,
+.ref-context .is-tool,
+.ref-slot [data-remove],
+.ref-context [data-remove] {
+  padding: 0 3px;
+  height: 20px;
+  color: var(--ink-3);
+}
+.ref-slot .is-tool svg,
+.ref-context .is-tool svg {
+  width: 13px;
+  height: 13px;
+}
+.ref-slot .ref-pick {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 7px;
+  min-height: 60px;
+  flex: 1;
+}
+.ref-pick b,
+.ref-context b {
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  font-weight: 500;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.ref-pick img,
+.ref-pick > svg {
+  width: 38%;
+  height: 52px;
+  border-radius: 5px;
+  object-fit: cover;
+  flex: none;
+  object-view-box: var(--portrait-inset, none);
+}
+.ref-pick:not([data-slot='char']) img {
+  object-fit: contain;
+  background: var(--bg-subtle);
+}
+.ref-slot .ref-pick > svg {
+  color: var(--ink-3);
+  height: 36px;
+  width: 30px;
+  padding: 6px;
+  border: 1px dashed var(--border-strong);
+}
+.ref-slot[data-active='false'] b {
+  color: var(--ink-3);
+}
+.ref-slot .ref-replace {
+  height: 26px;
+  border-top: 1px solid var(--border);
+  color: var(--accent);
+  font-size: 12px;
+}
+.ref-slot button:hover,
+.ref-context button:hover {
+  color: var(--accent);
+}
+.ref-context {
+  margin-top: 9px;
+}
+.ref-context > div {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 7px;
+  background: var(--bg-subtle);
+  border-radius: 7px;
+}
+.ref-context button:first-child {
+  flex: 1;
+  min-width: 0;
+  height: 22px;
+}
+.ref-context small {
+  flex: none;
+}
+.ref-context b {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  display: block;
+}
+.ref-extra {
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.ref-extra > div {
+  gap: 3px;
+  background: var(--bg-subtle);
+  border-radius: 6px;
+  padding: 3px 6px;
+  font-size: 12px;
+}
+.ref-extra img {
+  width: 28px;
+  height: 26px;
+  border-radius: 4px;
+  object-fit: cover;
+}
+.ref-extra select {
+  color: var(--ink-1);
+  font-size: 12px;
+  background: var(--bg-subtle);
+  border: 0;
+}
+.ref-extra > button {
+  height: 30px;
+  padding: 0 10px;
+  border: 1px dashed var(--border-strong);
+  color: var(--ink-2);
+  font-size: 12px;
+  border-radius: 6px;
+}
+.ref-compiled {
+  overflow: auto;
+  min-height: 0;
+  flex: 1;
+  background: var(--bg-app);
+}
+.ref-body {
+  padding: clamp(20px, 2.1vw, 44px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.ref-body header {
+  font-size: 16px;
+  min-height: 34px;
+}
+.ref-body header select {
+  width: fit-content;
+  max-width: 50%;
+}
+.ref-film {
+  align-items: stretch;
+  gap: 10px;
+  margin: 0 0 10px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.ref-film figure {
+  min-width: 105px;
+  flex: 1;
+  max-width: clamp(180px, 14vw, 340px);
+  margin: 0;
+  position: relative;
+}
+.ref-film img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3/3.8;
+  height: auto;
+  max-height: 28vh;
+  object-fit: contain;
+  object-view-box: var(--portrait-inset, none);
+  background: var(--bg-subtle);
+  border-radius: 10px;
+}
+.ref-film figcaption {
+  padding: 8px 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.ref-film > span {
+  padding: 32px 24px;
+  font-size: 13px;
+  color: var(--ink-3);
+  background: var(--bg-subtle);
+  border-radius: 10px;
+}
+.ref-text,
+.sg-live {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  border-radius: 12px;
+  padding: 18px 22px;
+  color: var(--ink-1);
+  font-size: clamp(14px, 0.82vw, 17px);
+  line-height: 1.95;
+}
+.sg-live {
+  font-size: 12px;
+  line-height: 1.7;
+  padding: 10px 12px;
+  max-height: 250px;
+  overflow: auto;
+}
+.sg .sg-bind [data-sg^='clearPart:'] {
+  padding: 0 3px;
+  color: var(--ink-3);
+  font-size: 16px;
+  flex: none;
+}
+.is-studio:not(.is-focus) {
+  grid-template-columns: clamp(446px, 30vw, 576px) minmax(0, 1fr);
+}
+.is-studio .is-scroll section {
+  padding-block: clamp(9px, 1.2vh, 20px);
+}
+@media (max-height: 960px) {
+  .is-studio #stPrompt {
+    height: 78px;
+  }
+  .ref-slot .ref-pick {
+    min-height: 52px;
+  }
+  .ref-pick img {
+    height: 46px;
+  }
+}
+
+.outfit-styles {
+  gap: 4px;
+}
+.at-browser .outfit-styles button {
+  height: 32px;
+  border-radius: 7px;
+  padding-inline: 10px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.at-browser .outfit-styles button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.at-browser .outfit-styles button:hover {
+  color: var(--accent);
+}
+.ref-text {
+  padding: 16px 20px;
+  line-height: 1.88;
+}
+.ref-film figure img {
+  background: var(--bg-subtle);
+}
+.is-studio .ref-slot[data-active='false'] .ref-pick > svg {
+  width: 22px;
+}
+@media (min-width: 1750px) {
+  .ref-pick b,
+  .ref-context b,
+  .ref-slot > div {
+    font-size: 13px;
+  }
+  .ref-pick img {
+    height: 66px;
+  }
+  .ref-slot {
+    padding: 10px;
+    gap: 5px;
+  }
+  .ref-replace {
+    margin-top: 4px;
+  }
+}

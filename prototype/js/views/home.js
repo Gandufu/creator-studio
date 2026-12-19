@@ -7,7 +7,7 @@ window.CS.views['home'] = function (stage) {
   var ic = window.CS.ICONS;
 
   var quickEntries = [
-    { id: 'img-studio', icon: 'image', title: '图像合成', sub: '32格角色 + 白模换装与成组套图', action: function () { window.CS.navigate('img-studio','recent'); } },
+    { id: 'img-studio', icon: 'image', title: 'AI创作台', sub: '照片创作与生成记录', action: function () { window.CS.navigate('img-studio','recent'); } },
     { id: 'vid-works', icon: 'video', title: '视频创作', sub: '分镜多 Take 择优 + 多轨时间轴', action: function () { window.CS.navigate('vid-works'); } },
     { id: 'ppt-works', icon: 'ppt', title: 'PPT 演示', sub: '真实母版约束 + 原生 PPTX 导出', action: function () { window.CS.navigate('ppt-works'); } },
     { id: 'ui-works', icon: 'ui', title: 'UI 风格', sub: 'Design System 规范包 + 页面生成', action: function () { window.CS.navigate('ui-works'); } },

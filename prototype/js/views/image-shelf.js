@@ -102,8 +102,7 @@
     const featured = ['snow', 'snow-dress', 'snow-red-robe', 'snow-side', 'snow-down', 'snow-stand', 'snow-light'];
     for (const r of rows.values()) {
       r.name =
-        { snow: '雪落窗前 · 青衣', 'snow-dress': '青瓷 · 轻纱披帛', 'snow-red-robe': '绛红 · 轻纱披帛' }[r.asset] ||
-        r.name;
+        { snow: '雪宁', 'snow-dress': '青瓷 · 轻纱披帛', 'snow-red-robe': '绛红 · 轻纱披帛' }[r.asset] || r.name;
       if (r.kind === 'style') {
         const files = bank[r.ids[0]].style?.files;
         if (files) {
@@ -245,16 +244,22 @@
         .map(([k, v]) => `<option value="${k}">${v}</option>`)
         .join('')}</select></label>
  <label class="is-field">名称<input class="input" id="packName" value="${esc(list[0].name.replace(/\.[^.]+$/, ''))}"></label>
- <label id="importStyle" class="is-field">风格分组<input id="importLook" class="input" placeholder="例如 古风 · 清雅"></label><select id="importSubject" class="select" aria-label="题材">${subjectOptions()}</select>
- <select class="select" id="packMode"><option value="together">合为一个套包 · ${list.length} 张</option><option value="single">分别入库</option></select>
+ ${CS.albums.castField()}
+ <label id="importStyle" class="is-field">风格<input id="importLook" class="input" list="importLooks" maxlength="48" placeholder="选择或新建风格"><datalist id="importLooks">${names()
+   .map((name) => `<option value="${esc(name)}"></option>`)
+   .join(
+     '',
+   )}</datalist></label><select id="importSubject" class="select" aria-label="题材">${subjectOptions()}</select>
+ <select class="select" id="packMode"><option value="together">合为一组 · ${list.length} 张</option><option value="single">分别入库</option></select>
  <div id="sfFiles">${list.map((v, i) => `<div><span>${esc(v.name)}</span><input class="input" aria-label="第 ${i + 1} 张视角" value="${['正面', '侧面', '背面'][i] || '细节 ' + (i + 1)}"></div>`).join('')}</div><small id="sfIssue"></small></div>`,
       foot: btn('cancel', '取消') + btn('import', '确认导入', true),
       onMount(body, f) {
         const q = (id) => body.querySelector('#' + id);
+        const bind = CS.albums.bindField(body);
         act(f, 'cancel', shell.closeDialog);
         const refresh = () => {
           const album = q('packKind').value === 'set';
-          q('importStyle').hidden = q('importSubject').hidden = !album;
+          body.querySelector('.ab-field').hidden = q('importStyle').hidden = q('importSubject').hidden = !album;
           q('sfFiles').hidden = album || q('packMode').value === 'single';
           if (album) return;
           const roles = {
@@ -287,33 +292,26 @@
               const style = q('importLook').value.trim(),
                 subject = q('importSubject').value;
               const albums = group ? [photos] : photos.map((img) => [img]);
-              (b.gallery ??= []).unshift(
-                ...albums.map((part, i) => ({
-                  id: 'gallery-' + A.id(),
-                  source: '本地导入',
-                  status: '草稿',
-                  rights: '待核对',
-                  author: '',
-                  title: group ? name : name + ' · ' + D.pad(i),
-                  galleryStyle: style,
-                  category: subject,
-                  model: '未注明',
-                  tags: [],
-                  cover: part[0],
-                  promptOriginal: '',
-                  promptZh: '',
-                  media: part.map((img, i) => ({ img, label: '第 ' + D.pad(i) + ' 张' })),
-                })),
-              );
-              Object.assign(CS.hub.viewState('gallery'), {
-                kind: 'all',
-                origin: '',
-                lookName: '',
-                query: '',
-                subject: '',
-                page: 0,
-                grouped: false,
-              });
+              const imports = albums.map((part, i) => ({
+                id: 'gallery-' + A.id(),
+                source: '本地导入',
+                status: '草稿',
+                rights: '待核对',
+                author: '',
+                title: group ? name : name + ' · ' + D.pad(i),
+                galleryStyle: style,
+                category: subject,
+                model: '未注明',
+                tags: [],
+                cover: part[0],
+                promptOriginal: '',
+                promptZh: '',
+                media: part.map((img, i) => ({ img, label: '第 ' + D.pad(i) + ' 张' })),
+              }));
+              imports.forEach(bind);
+              (b.gallery ??= []).unshift(...imports);
+              CS.albums.assign(posts());
+              CS.albums.resetView(imports.some(CS.albums.album));
               shell.closeDialog();
               A.persist();
               CS.render();
@@ -371,13 +369,14 @@
   const names = () => [...new Set([...posts().map(styleOf), ...im.styles.map((s) => s.name)].filter(Boolean))];
   function classify(post, done) {
     shell.openDialog({
-      title: post.id ? '整理图片' : '整组存入图库',
+      title: post.id ? (CS.albums.album(post) ? '整理组图' : '整理图片') : '整组存入图库',
       body: `<div class="is-form">
     <div class="hub-refs">${post.media
       .slice(0, 6)
       .map((x) => `<img src="${esc(x.img)}" alt="">`)
       .join('')}</div><b>${esc(post.title)} · ${post.media.length} 张</b>
-    <label class="is-field">风格分组<input class="input" id="galleryStyle" list="galleryStyles" value="${esc(styleOf(post))}" placeholder="选择或新建风格分组" maxlength="48"></label><datalist id="galleryStyles">${names()
+    ${CS.albums.album(post) ? CS.albums.castField(post) : ''}
+    <label class="is-field">风格<input class="input" id="galleryStyle" list="galleryStyles" value="${esc(styleOf(post))}" placeholder="选择或新建风格分组" maxlength="48"></label><datalist id="galleryStyles">${names()
       .map((name) => `<option value="${esc(name)}"></option>`)
       .join('')}</datalist>
     <label class="is-field">题材<select class="select" id="gallerySubject">${subjectOptions(post.category)}</select></label>
@@ -385,7 +384,9 @@
       foot: btn('cancel', '取消') + btn('store', post.id ? '保存' : '存入图库', true),
       onMount(body, foot) {
         act(foot, 'cancel', shell.closeDialog);
+        const bind = CS.albums.bindField(body);
         act(foot, 'store', () => {
+          bind(post);
           post.galleryStyle = body.querySelector('#galleryStyle').value.trim();
           post.category = body.querySelector('#gallerySubject').value;
           post.tags = body
@@ -396,12 +397,16 @@
           if (!post.id) {
             post.id = 'gallery-' + A.id();
             (W.create().gallery ??= []).unshift(post);
+            CS.albums.resetView(CS.albums.album(post));
           }
+          CS.albums.assign(posts());
           shell.closeDialog();
           A.persist();
           CS.render();
           done?.();
-          shell.toast('已保存到图库 · ' + (post.galleryStyle || post.title));
+          shell.toast(
+            '已保存到图库 · ' + (CS.albums.album(post) ? CS.albums.title(post) : post.galleryStyle || post.title),
+          );
         });
       },
     });
@@ -478,28 +483,30 @@
           c.sourceUrl,
           c.category,
           ...(c.tags || []),
-          ...c.media.flatMap((m) => [m.label, ...CS.imageLinks.labels(m.bindings)]),
+          ...c.media.flatMap((m) => [m.label, ...CS.imageLinks.labels(CS.albums.bindings(c, m))]),
         ],
         meta: [styleOf(c), c.source, c.author].filter(Boolean).join(' · ') || '参考图',
       }));
   }
 
-  function showPost(post, query = '', updated) {
+  function showPost(post, query = '', updated, initial) {
     const photos = post.media.filter((m) => m.img);
-    let current = query
-      ? Math.max(
-          0,
-          photos.findIndex((m) => CS.imageLinks.labels(m.bindings).some((x) => x.toLowerCase().includes(query))),
-        )
-      : 0;
+    let current =
+      initial ??
+      (query
+        ? Math.max(
+            0,
+            photos.findIndex((m) => CS.imageLinks.labels(m.bindings).some((x) => x.toLowerCase().includes(query))),
+          )
+        : 0);
     shell.openDialog({
-      title: post.title,
+      title: CS.albums.album(post) ? CS.albums.title(post) : post.title,
       wide: true,
       body: '',
       foot:
         btn('manage', '编辑资料') +
         btn('one', '使用本张') +
-        btn('series', post.seriesPlan ? '整组复用' : '新建组图', true),
+        btn('series', post.seriesPlan || CS.albums.album(post) ? '整组复用' : '新建组图', true),
       onMount(body, foot) {
         function draw() {
           const photo = photos[current];
@@ -508,19 +515,26 @@
             photo.promptZh ||
             photo.promptOverride ||
             (photo.inherit === false ? '' : post.promptZh || post.promptOriginal);
-          const link = /^https:\/\/(?:www\.)?(x\.com|twitter\.com)\//i.test(post.sourceUrl || '')
-            ? `<a href="${esc(post.sourceUrl)}" target="_blank" rel="noreferrer">查看原帖 ↗</a>`
-            : '';
+          const link =
+            state.route === 'img-library' &&
+            /^https:\/\/(?:www\.)?(x\.com|twitter\.com)\//i.test(post.sourceUrl || '')
+              ? `<a href="${esc(post.sourceUrl)}" target="_blank" rel="noreferrer">查看原帖 ↗</a>`
+              : '';
           body.innerHTML = `<div class="hub-detail"><div class="hub-preview">
           <div class="hub-image"><img src="${esc(photo.img)}" alt=""><em>${D.pad(current)} / ${photos.length}</em></div>
           <div class="hub-film">${photos.map((m, i) => `<button data-post-frame="${i}" aria-pressed="${i === current}"><img src="${esc(m.img)}" alt="${esc(m.label || D.pad(i))}"></button>`).join('')}</div></div>
-          <aside><small>${esc([post.source, post.author].filter(Boolean).join(' · '))}　${link}</small>
+          <aside><small>${state.route === 'img-library' ? esc([post.source, post.author].filter(Boolean).join(' · ')) : '图库'}　${link}</small>
           <h2>${esc(photo.label || post.title)}</h2><div class="img-parts"></div>${text ? (text.length > 110 ? `<div class="sf-prompt"><button aria-expanded="false">查看提示词</button><p hidden>${esc(text)}</p></div>` : `<p>${esc(text)}</p>`) : ''}
           <div class="hub-actions">${btn('organize', '分类与风格')}${post.look ? btn('reuseStyle', '沿用风格') : ''}${post.workId ? btn('original', '原作品') : ''}</div>
-          <h4>用这张图</h4><div class="hub-actions">${btn('person', '人像')}${btn('wear', '服装')}${btn('pose', '姿势')}${btn('scene', '场景')}${btn('style', '风格')}</div>
+          <h4>用这张图</h4><div class="hub-actions">${btn('person', '人像')}${btn('wear', '提取穿搭')}${btn('pose', '提取白模')}${btn('scene', '场景')}${btn('style', '风格')}</div>
           <h4>用整组 · ${photos.length} 张</h4><div class="hub-actions">${btn('look', '提取风格')}${btn('select', '多选')}</div>
           </aside></div>`;
-          CS.imageLinks.mount(body, photo, post.workId || post.source === 'AI 角色合成台' ? null : photo, updated);
+          CS.imageLinks.mount(
+            body,
+            post.albumCharacter ? { ...photo, bindings: CS.albums.bindings(post, photo) } : photo,
+            post.workId || post.source === 'AI 角色合成台' ? null : photo,
+            updated,
+          );
           const prompt = body.querySelector('.sf-prompt button');
           if (prompt)
             prompt.onclick = () => {
@@ -538,6 +552,14 @@
           );
           for (const role of Object.keys(kinds))
             act(body, role, () => CS.pick.open({ post, initial: current, role }));
+          act(body, 'wear', () => {
+            shell.closeDialog();
+            CS.startWardrobe(photo.img);
+          });
+          act(body, 'pose', () => {
+            shell.closeDialog();
+            CS.poseRig.start(null, photo.img);
+          });
           act(body, 'organize', () => classify(post));
           act(body, 'reuseStyle', () => CS.series.withStyle(post.look));
           act(body, 'original', () => {
@@ -549,7 +571,9 @@
           act(body, 'select', () => CS.pick.open({ post }));
         }
         act(foot, 'manage', () =>
-          post.workId || post.source === '本地导入' ? classify(post) : CS.openReference(post),
+          post.workId || post.source === '示例' || post.source === '本地导入'
+            ? classify(post)
+            : CS.openReference(post),
         );
         act(foot, 'one', () => CS.pick.open({ post, initial: current }));
         act(foot, 'series', () => CS.series.fromCase(post));
@@ -558,17 +582,51 @@
     });
   }
   let firstGalleryView = new URLSearchParams(location.search).get('view');
+  let firstAlbum = new URLSearchParams(location.search).get('album');
   function mount(host, b, docked = false) {
     const view = CS.hub.viewState(docked ? 'dock' : 'gallery', {
       size: docked ? 16 : 24,
       grouped: !docked && firstGalleryView === 'styles',
+      albums: !docked && !['styles', 'images'].includes(firstGalleryView),
+      albumId: !docked && firstAlbum,
     });
-    if (!docked) firstGalleryView = null;
+    if (!docked) firstGalleryView = firstAlbum = null;
+    let { albums = false, role = '' } = view;
+    const openAlbum = (post) => {
+      view.albumId = post.id;
+      view.offset = host.querySelector('.sf-list').scrollTop;
+      mount(host, b);
+    };
+    if (!docked && view.albumId) {
+      const post = posts().find((x) => x.id === view.albumId);
+      if (CS.albums.album(post)) {
+        host.ondragover = host.ondrop = null;
+        return CS.albums.inside(host, post, {
+          back: () => {
+            view.albumId = '';
+            mount(host, b);
+          },
+          edit: () => classify(post),
+          inspect: (index) =>
+            showPost(
+              post,
+              '',
+              () => {
+                CS.albums.assign(posts());
+                A.persist();
+                mount(host, b);
+              },
+              index,
+            ),
+        });
+      }
+      view.albumId = '';
+    }
     let { origin = '', subject = '', lookName = '', kind = 'all', query = '', page, grouped } = view;
     let rows = [];
     host.className = 'shelf ' + (docked ? 'sf-dock' : 'sf-page page-wide');
-    host.innerHTML = `<div class="sf-top"><div><h2>图库</h2></div><div class="sf-actions">${docked ? '<button data-sf="expand" title="展开图库">↗</button>' : btn('makeTool', '') + btn('posts', '导入帖子')}${btn('choose', '选图')}${btn('add', docked ? '导入' : I.upload + ' 导入', true)}</div></div>
- <input type="file" multiple hidden accept="image/jpeg,image/png,image/webp" id="sfUpload"><div class="sf-bar">${docked ? '' : '<div class="sf-modes"><button data-sf="images">全部图片</button><button data-sf="byStyle">按风格</button></div>'}<small class="sf-total"></small>
+    host.innerHTML = `<div class="sf-top"><div><h2>${docked ? '图库' : CS.shell.ROUTE_META['img-library'].title}</h2></div><div class="sf-actions">${docked ? '<button data-sf="expand" title="展开图库">↗</button>' : btn('makeTool', '') + btn('posts', '导入帖子')}${btn('choose', '选图')}${btn('add', docked ? '导入' : I.upload + ' 导入', true)}</div></div>
+ <input type="file" multiple hidden accept="image/jpeg,image/png,image/webp" id="sfUpload"><div class="sf-bar">${docked ? '' : '<div class="sf-modes"><button data-sf="albums">组图</button><button data-sf="images">全部图片</button><button data-sf="byStyle">按风格</button></div>'}<small class="sf-total"></small>
     ${
       docked
         ? ''
@@ -594,9 +652,12 @@
     act(host, 'makeTool', () => CS.navigate('img-studio', toolByKind[kind]));
     act(host, 'posts', () => CS.series.importPosts());
     if (!docked) {
-      for (const key of ['images', 'byStyle'])
+      for (const key of ['albums', 'images', 'byStyle'])
         act(host, key, () => {
           grouped = key === 'byStyle';
+          albums = key === 'albums';
+          kind = 'all';
+          role = '';
           lookName = q('#sfStyle').value = '';
           page = 0;
           draw();
@@ -633,6 +694,8 @@
         b,
         (k) => {
           kind = k;
+          albums = grouped = false;
+          role = '';
           if (!docked) {
             q('#sfOrigin').value = origin = '';
             q('#sfStyle').value = lookName = '';
@@ -660,14 +723,18 @@
       draw();
     };
     function draw() {
-      const bank = W.catalog(b),
-        saved = assets(b, bank).filter(
-          (row) => docked || (!isCharacter(row) && !CS.poses.isPose(row) && !CS.wardrobes.has(row)),
-        ),
+      const bank = albums ? null : W.catalog(b),
+        saved = albums
+          ? []
+          : assets(b, bank).filter(
+              (row) => docked || (!isCharacter(row) && !CS.poses.isPose(row) && !CS.wardrobes.has(row)),
+            ),
         posts = referenceGroups(),
-        all = [...saved.filter((r) => r.rank < 0), ...posts, ...saved.filter((r) => r.rank >= 0)],
+        groups = posts.filter((r) => CS.albums.album(r.post)),
+        all = albums ? groups : [...saved.filter((r) => r.rank < 0), ...posts, ...saved.filter((r) => r.rank >= 0)],
         raw = all.filter((r) => {
           r.character = docked && isCharacter(r);
+          if (docked && r.post) r.meta = [styleOf(r.post), r.imgs.length + ' 张'].filter(Boolean).join(' · ');
           r.lookName = r.post ? styleOf(r.post) : r.look?.name || '';
           r.subject =
             r.post?.category?.split('/')[0] || (['person', 'wear', 'pose'].includes(r.kind) ? '人像摄影' : '');
@@ -686,12 +753,21 @@
           );
         }),
         filters = { all: '全部', final: '成品', reference: '参考图', ...kinds };
+      CS.albums.assign(posts.map((r) => r.post));
       if (!docked)
         Object.assign(filters, { person: '人像与发型', wear: '服装穿搭', pose: '姿势参考', style: '风格配方' });
 
-      q('.sf-filters').innerHTML = Object.entries(filters)
-        .map(([k, v]) => `<button data-kindfilter="${k}" aria-pressed="${k === kind}">${v}</button>`)
-        .join('');
+      q('.sf-filters').classList.toggle('ab-roles', albums);
+      if (albums) {
+        CS.albums.roleFilters(q('.sf-filters'), raw, role, (selected) => {
+          role = selected;
+          page = 0;
+          draw();
+        });
+      } else
+        q('.sf-filters').innerHTML = Object.entries(filters)
+          .map(([k, v]) => `<button data-kindfilter="${k}" aria-pressed="${k === kind}">${v}</button>`)
+          .join('');
       host.querySelectorAll('[data-kindfilter]').forEach(
         (el) =>
           (el.onclick = () => {
@@ -700,29 +776,39 @@
             draw();
           }),
       );
+      const terms = query.split(/\s+/);
+      function matchesQuery(r) {
+        if (!query) return true;
+        const text = [
+          r.name,
+          CS.albums.album(r.post) ? CS.albums.title(r.post) : '',
+          r.lookName,
+          r.subject,
+          r.meta,
+          ...r.labels,
+          ...(r.ids || []).flatMap((id) => CS.imageLinks.labels(b.uploads[id]?.bindings)),
+        ]
+          .join(' ')
+          .toLowerCase();
+        return terms.every((term) => text.includes(term));
+      }
       let results = raw.filter(
         (r) =>
+          (!albums || CS.albums.roleMatches(r.post, role)) &&
           (kind === 'all' ||
             (kind === 'final' && r.post?.workId) ||
             kind === (r.post ? 'reference' : r.kind) ||
             (r.post && kinds[kind] && r.post.tags?.some((t) => t.includes(kinds[kind])))) &&
-          [
-            r.name,
-            r.lookName,
-            r.subject,
-            r.meta,
-            ...r.labels,
-            ...(r.ids || []).flatMap((id) => CS.imageLinks.labels(b.uploads[id]?.bindings)),
-          ]
-            .join(' ')
-            .toLowerCase()
-            .includes(query),
+          matchesQuery(r),
       );
       if (!docked) {
         const tool = q('[data-sf=makeTool]');
         tool.hidden = !toolByKind[kind];
         tool.textContent = D.names[toolByKind[kind]] || '';
-        q('[data-sf=images]').setAttribute('aria-pressed', !grouped);
+        q('[data-sf=albums]').setAttribute('aria-pressed', albums);
+        q('.sf-list').classList.toggle('ab-grid', albums);
+        q('input[type=search]').placeholder = albums ? '搜索角色、风格、组号或服装' : '搜索图片、作者或搭配';
+        q('[data-sf=images]').setAttribute('aria-pressed', !grouped && !albums);
         q('[data-sf=byStyle]').setAttribute('aria-pressed', grouped);
         q('.sf-list').classList.toggle('sf-folders', grouped);
       }
@@ -737,11 +823,17 @@
         }
         results = [...folders.values()].sort((a, b) => Number(a.name === '未分组') - Number(b.name === '未分组'));
       }
-      q('.sf-total').textContent = results.length + (grouped ? ' 个风格分组' : ' 项');
-      Object.assign(view, { origin, subject, lookName, grouped, query, kind, page });
+      q('.sf-total').textContent =
+        results.length +
+        (albums
+          ? ' 组 · ' + results.reduce((n, r) => n + r.imgs.length, 0) + ' 张'
+          : grouped
+            ? ' 个风格分组'
+            : ' 项');
+      Object.assign(view, { origin, subject, lookName, grouped, albums, role, query, kind, page });
       q('.sf-foot').innerHTML =
         '<div class="sf-pages"></div>' +
-        (docked ? '' : `<div>${btn('cases', '管理提示词')}${btn('refs', '管理分类')}</div>`);
+        (docked || albums ? '' : `<div>${btn('cases', '管理提示词')}${btn('refs', '管理分类')}</div>`);
       rows = CS.hub.paginate(
         q('.sf-pages'),
         results,
@@ -757,6 +849,7 @@
         rows
           .map((r, i) => {
             const imgs = r.imgs;
+            if (albums) return CS.albums.cover(r, i);
             if (r.folder)
               return `<button class="sf-folder" data-folder="${i}"><div class="hub-montage m${Math.min(3, imgs.length)}">${imgs
                 .slice(0, 3)
@@ -770,7 +863,7 @@
                   : r.kind === 'pose'
                     ? 'sf-rig'
                     : '';
-            return `<div class="sf-card ${label}" data-card="${i}" draggable="true" tabindex="0" role="button" title="${esc(r.name)}"><div class="sf-art"><img src="${esc(r.post?.cover || imgs[0])}" alt="" draggable="false">${imgs.length > 1 ? `<span>${imgs.length} 张</span>` : ''}${
+            return `<div class="sf-card ${label}" data-card="${i}" draggable="true" tabindex="0" role="button" title="${esc(r.name)}"><div class="sf-art">${!docked && CS.albums.album(r.post) ? CS.albums.montage(imgs) : `<img src="${esc(r.post?.cover || imgs[0])}" alt="" draggable="false">${imgs.length > 1 ? `<span>${imgs.length} 张</span>` : ''}`}${
               r.kind === 'style'
                 ? `<div class="sf-colors">${(bank[r.ids[0]].style.swatches || [])
                     .filter((x) => /^#[a-f\d]{6}$/i.test(x))
@@ -781,7 +874,7 @@
  <div class="sf-caption"><b>${esc(r.name)}</b><small>${esc(r.character ? '角色卡 · ' + r.imgs.length + ' 张身份参考' : r.meta)}</small><button title="${r.kind ? '加入画布' : '用作参考'}" data-place="${i}">＋</button></div></div>`;
           })
           .join('') ||
-        `<div class="sf-empty">${query ? '没有匹配的素材' : '暂无素材'}${btn('reset', query || kind !== 'all' || origin || lookName || subject ? '清空筛选' : '导入素材')}</div>`;
+        `<div class="sf-empty">${albums ? '没有匹配的组图' : query ? '没有匹配的素材' : '暂无素材'}${btn('reset', query || role || kind !== 'all' || origin || lookName || subject ? '清空筛选' : '导入素材')}</div>`;
       host.querySelectorAll('[data-folder]').forEach(
         (el) =>
           (el.onclick = () => {
@@ -792,10 +885,13 @@
             draw();
           }),
       );
-      q('.sf-list').scrollTop = 0;
+      for (const el of host.querySelectorAll('[data-album]'))
+        el.onclick = () => openAlbum(rows[+el.dataset.album].post);
+      q('.sf-list').scrollTop = view.offset || 0;
+      view.offset = 0;
       act(host, 'reset', () => {
-        if (query || kind !== 'all' || origin || lookName || subject) {
-          origin = lookName = subject = '';
+        if (query || role || kind !== 'all' || origin || lookName || subject) {
+          role = origin = lookName = subject = '';
           kind = 'all';
           page = 0;
           if (!docked) for (const id of ['#sfOrigin', '#sfSubject', '#sfStyle']) q(id).value = '';
@@ -807,7 +903,11 @@
         const r = rows[+el.dataset.card];
         el.onclick = (e) => {
           if (r.post)
-            return e.target.closest('[data-place]') ? CS.pick.open({ post: r.post }) : showPost(r.post, query, draw);
+            return e.target.closest('[data-place]')
+              ? CS.pick.open({ post: r.post })
+              : !docked && CS.albums.album(r.post)
+                ? openAlbum(r.post)
+                : showPost(r.post, query, draw);
           if (e.target.closest('[data-place]')) return r.kind ? send(r) : asRef(r.imgs[0], r.name);
           inspect(r, b, draw, query);
         };

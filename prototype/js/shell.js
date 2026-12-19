@@ -5,11 +5,11 @@ window.CS = window.CS || {};
     {
       id: 'image', label: '图像创作', icon: 'image', defaultRoute: 'img-studio',
       items: [
-        { route: 'img-studio', label: '创作台' },
-        { route: 'img-chars', label: '角色卡' },
-        { route: 'img-poses', label: '白模' },
-        { route: 'img-wardrobes', label: '服装' },
-        { route: 'img-library', label: '图库' }
+        { route: 'img-studio', label: 'AI创作台' },
+        { route: 'img-chars', label: '人像颜值库' },
+        { route: 'img-poses', label: '动作姿势库' },
+        { route: 'img-wardrobes', label: '服装穿搭库' },
+        { route: 'img-library', label: '成品组图库' }
       ]
     },
     {
@@ -45,16 +45,16 @@ window.CS = window.CS || {};
 
   var ROUTE_META = {
     'home': { domain: null, parent: '工作台', title: '概览' },
-    'img-library': { domain:'image', parent:'图像创作', title:'图库' },
-    'img-works': { domain: 'image', parent: '图像创作', title: '创作台' },
-    'img-studio': { domain: 'image', parent: '图像创作', title: '创作台' },
-    'img-chars': { domain: 'image', parent: '图像创作', title: '角色卡' },
-    'img-wardrobes': { domain: 'image', parent: '图像创作', title: '服装' },
+    'img-library': { domain:'image', parent:'图像创作', title:'成品组图库' },
+    'img-works': { domain: 'image', parent: '图像创作', title: 'AI创作台' },
+    'img-studio': { domain: 'image', parent: '图像创作', title: 'AI创作台' },
+    'img-chars': { domain: 'image', parent: '图像创作', title: '人像颜值库' },
+    'img-wardrobes': { domain: 'image', parent: '图像创作', title: '服装穿搭库' },
     'img-wardrobe': { domain: 'image', parent: '图像创作', title: '服装制作' },
-    'img-poses': { domain: 'image', parent: '图像创作', title: '白模' },
+    'img-poses': { domain: 'image', parent: '图像创作', title: '动作姿势库' },
     'img-pose': { domain: 'image', parent: '图像创作', title: '白模创作' },
     'img-cast': { domain: 'image', parent: '图像创作', title: '新建角色' },
-    'img-card': { domain: 'image', parent: '图像创作', title: '角色详情' },
+    'img-card': { domain: 'image', parent: '图像创作', title: '32 格角色卡' },
     'img-refs': { domain: 'image', parent: '图像创作', title: '参考图库' },
     'img-cases': { domain: 'image', parent: '图像创作', title: '图库 · 参考图与提示词' },
     'vid-works': { domain: 'video', parent: '视频创作', title: '我的影片' },

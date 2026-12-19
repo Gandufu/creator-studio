@@ -102,20 +102,44 @@
         )
           .filter(Boolean)
           .join(' · '),
+        cast: g.cast,
         open: () => CS.series.enter(g),
       };
     });
-    const quick = Object.values(im.quickRuns || {}).map((run) => ({
+    // Keep earlier takes in generation history, one cover per workspace here.
+    const latest = new Map();
+    for (const run of Object.values(im.quickRuns || {})) {
+      const key = run.workspaceId || run.id;
+      const prior = latest.get(key);
+      if (!prior || (run.updated || run.created) >= (prior.updated || prior.created)) latest.set(key, run);
+    }
+    const quick = [...latest.values()].map((run) => ({
       id: run.id,
       work: byId(run.workId),
-      time: run.created,
-      title: run.draft.title || '快捷创作',
-      type: '单图',
+      time: run.updated || run.created,
+      title: run.edit?.title || run.draft.title || '快捷创作',
+      type: run.items.length > 1 || run.trialState ? '组图' : '单图',
       images: run.items.map((o) => A.frame(o).img),
-      meta: run.items.length + ' 张',
-      open: () => A.openQuick(run, 0),
+      meta: run.trialState
+        ? '试拍 · ' + run.items.length + ' / ' + T.plan(run.edit || run.draft).length + ' 张'
+        : run.items.length + ' 张',
+      setup: run.edit || run.draft,
+      open: () => A.openQuick(run),
     }));
-    const live = [...wire, ...groups, ...quick].sort((a, b) => (b.time || 0) - (a.time || 0));
+    const drafts = Object.values(im.quickDrafts || {}).map((entry) => {
+      const plans = T.plan(entry.draft);
+      return {
+        id: entry.id,
+        title: entry.draft.title,
+        time: entry.updated,
+        type: plans.length > 1 ? '组图' : '单图',
+        images: plans[0]?.refs.map((x) => x.img) || [],
+        meta: '草稿 · ' + plans.length + ' 张',
+        setup: entry.draft,
+        open: () => T.openDraft(entry.draft),
+      };
+    });
+    const live = [...wire, ...groups, ...quick, ...drafts].sort((a, b) => (b.time || 0) - (a.time || 0));
     const linked = new Set(live.map((x) => x.work?.id).filter(Boolean));
     const saved = scopedWorks()
       .filter((w) => !linked.has(w.id))
@@ -127,43 +151,18 @@
         type: w.images.length === 1 ? '单图' : '组图',
         images: [w.cover, ...w.images.filter((img) => img !== w.cover)],
         meta: w.images.length + ' 张 · ' + w.category,
-        open: () => detail(w),
+        open: () => {
+          if (!w.shots?.length || w.draft?.wire || w.draft?.seriesPlan) return detail(w);
+          if (A.batch.workId === w.id && !im.studio.draftId) return navigate('generate');
+          T.reuse(w);
+          A.batch.workId = w.id;
+          A.persist();
+        },
       }));
     return [...live, ...saved];
   }
   function createWork() {
-    shell.openDialog({
-      title: '新建作品',
-      body: `<div class="is-form">
-      <input class="input" id="newTitle" maxlength="52" aria-label="作品名称" placeholder="作品名称">
-      <div class="work-kinds">${[
-        ['series', '组图', '逐张安排人物、服装、姿势和场景'],
-        ['style', '风格画布', '组织取色、光影和质感参考'],
-        ['wire', '连线画布', '拖放组件，组合多套搭配'],
-        ['single', '单图', '从一张画面开始试拍'],
-      ]
-        .map(([key, name, desc]) => `<button data-create="${key}"><b>${name}</b><small>${desc}</small></button>`)
-        .join('')}</div></div>`,
-      foot: tag('quick', '快捷创作') + '<button data-close-dialog class="btn btn-secondary">取消</button>',
-      onMount(body, foot) {
-        bind(foot, { quick: () => navigate('generate') });
-        body.querySelectorAll('[data-create]').forEach(
-          (el) =>
-            (el.onclick = () => {
-              const type = el.dataset.create,
-                title = body.querySelector('#newTitle').value.trim() || '新' + el.querySelector('b').textContent;
-              if (type === 'wire') {
-                const b = W.create();
-                activate(b);
-                b.title = title;
-                A.persist();
-                return navigate('wire');
-              }
-              CS.series.createWork(title, type);
-            }),
-        );
-      },
-    });
+    CS.photos.start();
   }
   function stacks() {
     const byShot = new Map();
@@ -225,7 +224,7 @@
   }
   const tabs = { recent: '我的作品', records: '生成记录', picks: '选片与定稿' };
   function heading(key) {
-    return `<div class="hub-heading"><div><h1>创作台</h1></div>
+    return `<div class="hub-heading"><div><h1>${CS.shell.ROUTE_META['img-studio'].title}</h1></div>
     <div class="hub-actions">${tag('new', '＋ 新建作品', true)}</div></div>
     <div class="hub-nav">${Object.entries(tabs)
       .map(([k, l]) => `<button data-hub="${k}" aria-current="${key === k}">${l}</button>`)
@@ -290,37 +289,16 @@
       list = history ? stacks() : recent();
     const view = viewState(key, { filter: '全部', query: '', size: history ? 24 : 12 });
     let filter = view.filter;
-    const samples = [
-      [
-        '双人试装 · 城楼与花窗',
-        '逐人换装 · 6 张',
-        ['robe1', 'night0', 'bloom0'],
-        () => CS.series.enter(CS.series.duo()),
-      ],
-      [
-        '花间纪 · 东方式人像',
-        '跨帖取色 · 6 张',
-        ['bloom1', 'book1', 'night1'],
-        () => CS.series.enter(CS.series.example()),
-      ],
-      [
-        '暗河微光',
-        '蓝绿暗调 · 2 张',
-        ['river0', 'river1'],
-        () => CS.series.fromCase(im.cases.find((x) => x.id === 'x-river')),
-      ],
-      [
-        '松枝凝雪',
-        '远近构图 · 2 张',
-        ['pine0', 'pine1'],
-        () => CS.series.fromCase(im.cases.find((x) => x.id === 'x-pine')),
-      ],
-    ];
     root.classList.add('hub-home', 'page-wide');
     root.innerHTML = `${heading(key)}
     <div class="hub-filter">${(history ? ['全部', '待审', '通过', '需修改'] : ['全部', '组图', '风格画布', '连线画布', '单图']).map((x) => `<button data-filter="${x}">${x}</button>`).join('')}<small></small></div>
     <div class="hub-scroll"><div class="hub-grid ${history ? 'hub-shots' : ''}"></div>
-    ${history ? '' : `<div class="hub-sub"><h2>从图库开始</h2><small>@yueliangji62497</small></div><div class="hub-examples">${samples.map(([title, desc, files], i) => `<button data-example="${i}"><div>${files.map((x) => pic('assets/series/' + x + '.jpg')).join('')}</div><b>${title}</b><small>${desc}</small></button>`).join('')}</div>`}</div>`;
+    </div>`;
+    const scroll = root.querySelector('.hub-scroll');
+    const resume = view.scroll || 0;
+    scroll.onscroll = () => {
+      if (scroll.isConnected) view.scroll = scroll.scrollTop;
+    };
     const pager = document.createElement('div');
     root.append(pager);
     const search = root.querySelector('input'),
@@ -391,7 +369,6 @@
       bind(grid, { go: () => navigate('recent') });
     }
     bindHeading(root);
-    root.querySelectorAll('[data-example]').forEach((el) => (el.onclick = samples[+el.dataset.example][3]));
     root.querySelectorAll('[data-filter]').forEach(
       (el) =>
         (el.onclick = () => {
@@ -405,8 +382,9 @@
       draw();
     };
     draw();
+    scroll.scrollTop = resume;
   }
-  for (const k of ['recent', 'records']) D.renderers[k] = (root) => home(root, k);
+  D.renderers.records = (root) => home(root, 'records');
 
   // Releases never point to a mutable canvas. Only an explicit Save as creates a second work.
   const revisions = (w) => w.releases || (w.status === '定稿' ? [snapshot(w)] : []);
@@ -696,6 +674,7 @@
     });
   }
   CS.hub = {
+    recent,
     viewState,
     paginate,
     heading,

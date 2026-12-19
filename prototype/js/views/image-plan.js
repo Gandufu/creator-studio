@@ -57,14 +57,14 @@
         r.style=structuredClone(style);
         r.refs.push(...C.styleRefs(style));
       }
-      r.refs=C.mergeRefs(r.refs);
+      r.refs=C.mergeRefs([...r.refs,...CS.reference.additions(d)]);
       if(draft.refOrder?.[i]){
         const order=draft.refOrder[i];
         const position=x=>{const n=order.indexOf(x.key+'|'+x.name);return n<0?order.length:n;};
         r.refs.sort((a,b)=>position(a)-position(b));
       }
       r.directive=C.directive(r);
-      r.text=[...r.refs.map((ref,n)=>`图 ${n+1} · ${ref.name}　${ref.rule}`),r.directive].filter(Boolean).join('\n');
+      r.text=CS.reference.compose(r);
       return r;
     };
     if(draft.task==='series')return scenes.map((scene,i)=>make(scene.look||looks[0],scene.pose==='auto'?poses[0]:scene.pose||null,scene,i));
@@ -84,8 +84,8 @@
             <label><input type="radio" name="master" aria-label="试拍第 ${i+1} 镜" ${d.trialIndex===i?'checked':''}> ${i+1}</label>
             <div><input class="input" aria-label="镜头名" data-col="name" value="${esc(r.name)}"><textarea class="textarea" rows="2" aria-label="镜头要求" data-col="note">${esc(r.note)}</textarea></div>
             ${option('type',sceneTypes.map(t=>[t,t]),r.type)}
-            ${r.type!=='空景'?option('look',[['','沿用首款'],...optionList(im.refs.costume)],r.look):'<span>—</span>'}
-            ${r.type==='人物'?option('pose',[['','不指定'],['auto','沿用首个'],...optionList(im.refs.pose)],r.pose):'<span>—</span>'}
+            ${r.type!=='空景'?option('look',[['','沿用首款'],...optionList(im.refs.costume.filter(x=>!x.photoOnly))],r.look):'<span>—</span>'}
+            ${r.type==='人物'?option('pose',[['','不指定'],['auto','沿用首个'],...optionList(im.refs.pose.filter(x=>!x.photoOnly))],r.pose):'<span>—</span>'}
             <div><button data-up title="上移" ${i?'':'disabled'}>↑</button><button data-remove title="移除" ${rows.length===1?'disabled':''}>×</button></div>
           </div>`).join('')+`<button class="btn btn-secondary" id="plAdd" ${rows.length>=20?'disabled':''}>＋ 加镜头</button>`:
           `${d.task==='candidates'?`<label>候选数量　${option('variants',[2,3,4].map(n=>[n,n+' 张']),d.variants)}</label>`:''}

@@ -31,14 +31,15 @@
       return jpeg(c);
     });
   }
-  async function contact(images,cols=3) {
+  async function contact(images,cols=3,labels=null) {
     const w=460,h=520;
     const c=canvas(cols*w,h*Math.ceil(images.length/cols)),g=c.getContext('2d');
     g.fillStyle='#14171c';g.fillRect(0,0,c.width,c.height);
     for(const [i,src] of images.entries()){
       const x=(i%cols)*w,y=Math.floor(i/cols)*h;
-      fit(g,await load(src),x+8,y+6,w-16,h-42);
-      g.font='17px monospace';g.fillStyle='white';g.fillText(String(i+1).padStart(2,'0'),x+12,y+h-10);
+      if(src)fit(g,await load(src),x+8,y+6,w-16,h-42);
+      else{g.fillStyle='#202633';g.fillRect(x+8,y+6,w-16,h-42)}
+      g.font='17px monospace';g.fillStyle='white';g.fillText(String(i+1).padStart(2,'0')+(labels?'  '+labels[i]:''),x+12,y+h-10);
     }
     return jpeg(c);
   }

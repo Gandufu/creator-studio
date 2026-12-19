@@ -11,7 +11,7 @@
     return b;
   }
   const defaults = {
-    person: ['face1', 'face2'],
+    person: ['face2', 'face1'],
     wear: ['green', 'robe1', 'robe2', 'red', 'robe4', 'robe5'],
     pose: ['p0', 'p1', 'p2'],
     style: ['s-snow-light'],
@@ -25,8 +25,8 @@
     function put(id, kind, name, img, meta = {}) {
       if (img) bank[id] = { id, kind, name, img, ...meta };
     }
-    put('face1', 'person', '原帖 · 垂眸', E.path('snow-source1'), { asset: 'snow', source: post });
-    put('face2', 'person', '原帖 · 侧脸', E.path('snow-source2'), { asset: 'snow', source: post });
+    put('face1', 'person', '雪宁 · 垂眸', E.path('snow-source1'), { asset: 'snow', source: post });
+    put('face2', 'person', '雪宁 · 侧脸', E.path('snow-source2'), { asset: 'snow', source: post });
     for (const [i, c] of ['青瓷', '绛红'].entries()) {
       const asset = i ? 'snow-red-robe' : 'snow-dress';
       ['正面', '侧面', '背面'].forEach((view, j) =>
@@ -43,20 +43,20 @@
         asset,
         variant: '白模',
         view: '原机位',
-        source: i === 2 ? '推演图提取' : '原帖姿态提取',
+        source: i === 2 ? '推演图提取' : '姿态提取',
       }),
     );
     for (const c of im.characters) {
-      const refs = c.approvedRefs?.length
-        ? c.approvedRefs
-        : c.id === 'snow'
-          ? []
-          : [{ img: c.avatar, label: '主图' }];
+      const refs = C.identityRefs(c);
       refs.forEach((f, i) =>
-        put('c-' + c.id + '-' + i, 'person', c.name + ' · ' + (f.label || i + 1), f.img, {
+        put('c-' + c.id + '-' + i, 'person', c.name + (i ? ' · 辅助图' : ' · 身份主图'), f.img, {
           asset: c.id,
-          source: c.sourceUrl,
-          prompt: c.fixedTraits?.join('。'),
+          source: f.sourceUrl,
+          crop: CS.portrait.region(f),
+          prompt: i
+            ? ''
+            : [...CS.actor.characteristics(c), CS.actor.setting(c).look?.text].filter(Boolean).join('。'),
+          actorSetup: CS.actor.setting(c),
         }),
       );
     }
@@ -66,6 +66,7 @@
       ['scene', im.refs.portrait],
     ]) {
       for (const x of items) {
+        if (x.photoOnly) continue;
         if (['snow-dress', 'snow-red-robe'].includes(x.id) || poses.includes(x.id)) {
           if (x.id === 'snow-dress' && x.files?.at(-1))
             put('snow-detail', 'wear', '青瓷 · 细节', x.files.at(-1).img, {
@@ -119,9 +120,9 @@
           person: i
             ? '补充同一人的轮廓与发型，以第一张身份图为准。'
             : '锁定五官比例、脸型、发际线与年龄感，不继承服装和动作。',
-          wear: '仅参考服装，保持剪裁、领口、袖型、配色与面料结构。',
+          wear: '整套穿搭按此图还原，包含配饰、剪裁、领口、袖型、配色与面料结构。以图片为准，名称仅作辅助。',
           scene: '仅参考环境、光向与空间关系，排除人物与服装。',
-          pose: '只取姿态、重心、肢体朝向与透视，不保留白模外观。',
+          pose: '只取动作、重心、四肢朝向与镜头透视。忽略白模的材质、颜色和外形。',
         }[kind];
         refs.push({
           key: roles[kind],
@@ -129,6 +130,8 @@
           referenceId: x.id,
           name: x.name,
           img: x.img,
+          crop: kind === 'person' ? CS.portrait.region(x) : undefined,
+          portraitRole: kind === 'person' ? (i ? 'auxiliary' : 'primary') : undefined,
           source: x.source || null,
           rule: rule + (x.prompt || ''),
         });
@@ -141,7 +144,8 @@
       name: groups.person[0].name,
       avatar: groups.person[0].img,
       fixedTraits: [],
-      approvedRefs: groups.person.map((x) => ({ img: x.img, label: x.name })),
+      ...groups.person[0].actorSetup,
+      approvedRefs: groups.person.map((x) => ({ img: x.img, label: x.name, crop: CS.portrait.region(x) })),
     };
     const input = {
       wire: true,
@@ -154,10 +158,10 @@
       charId: person.id,
       identity: person,
       lockedPerson: person,
-      costumeIds: [first('wear')],
-      poseIds: [first('pose')],
-      poseVariant: groups.pose[0].variant || '白模',
-      poseView: groups.pose[0].view || '参考机位',
+      costumeIds: groups.wear.length ? [first('wear')] : [],
+      poseIds: groups.pose.length ? [first('pose')] : [],
+      poseVariant: groups.pose[0]?.variant || '',
+      poseView: groups.pose[0]?.view || '',
       styleId: style?.id || null,
       styleMix: style?.grade?.mix ?? 55,
       stylePreset: '',
@@ -170,7 +174,7 @@
       style,
       order,
       type: '人物',
-      name: groups.wear[0].name.split(' · ')[0] + ' · ' + groups.pose[0].name,
+      name: [person.name, groups.wear[0]?.name, groups.pose[0]?.name].filter(Boolean).join(' · '),
       refs: C.mergeRefs(refs),
       wireInputs: shot,
     };
@@ -193,7 +197,12 @@
       a.text === b.text &&
       a.input.model === b.input.model &&
       a.refs.length === b.refs.length &&
-      a.refs.every((ref, i) => ref.img === b.refs[i].img && ref.id === b.refs[i].id) &&
+      a.refs.every(
+        (ref, i) =>
+          ref.img === b.refs[i].img &&
+          ref.id === b.refs[i].id &&
+          JSON.stringify(ref.crop) === JSON.stringify(b.refs[i].crop),
+      ) &&
       JSON.stringify([a.style?.swatches, a.style?.grade]) === JSON.stringify([b.style?.swatches, b.style?.grade])
     );
   }
@@ -208,7 +217,7 @@
     if (
       v.scene?.length ||
       r.input.prompt !== prompt ||
-      v.person.join() !== 'face1,face2' ||
+      !['face1,face2', 'face2,face1'].includes(v.person.join()) ||
       !v.wear.every((id) =>
         (v.wear[0] === 'red' ? ['red', 'robe4', 'robe5'] : ['green', 'robe1', 'robe2']).includes(id),
       ) ||
@@ -222,7 +231,7 @@
     const src = red
       ? `assets/atelier/wire-red${[4, 3, 5][i]}.png`
       : E.path(['snow-source2', 'snow-source1', 'snow-shot2'][i]);
-    const origin = red ? '局部换色' : i === 2 ? 'AI 推演' : '原帖照片';
+    const origin = red ? '局部换色' : i === 2 ? 'AI 推演' : '已有参考';
     return { img: src, origin };
   }
   async function materialize(r) {
@@ -292,13 +301,14 @@
       created: Date.now(),
       remaining: trial ? plans : null,
     });
-    b.shelfTab = 'outputs';
+    if (destination !== 'wire') b.shelfTab = 'outputs';
     A.persist();
     CS.light?.publish(items.at(-1), true);
+    if (destination === 'wire') return b.runs[m.id];
     state.desk = destination;
     CS.render();
   }
-  async function finishTrial(run) {
+  async function finishTrial(run, inline = false) {
     const anchor = run.items[0],
       v = A.frame(anchor);
     if (!run.remaining || v.pending || v.review?.result !== '通过') return;
@@ -317,14 +327,21 @@
         }
       items.push(o);
     }
-    if (A.batch !== run || A.frame(anchor) !== v || v.review?.result !== '通过' || !run.remaining) return;
+    if (
+      (inline ? b.runs[run.branch] !== run : A.batch !== run) ||
+      A.frame(anchor) !== v ||
+      v.review?.result !== '通过' ||
+      !run.remaining
+    )
+      return;
     run.approval = { order: anchor.recipe.order, img: v.img, id: anchor.id, version: anchor.version };
     run.items = items;
     run.remaining = null;
     CS.light?.publish(items.at(-1), true);
-    A.choose(anchor.recipe.order);
+    run.active = anchor.recipe.order;
+    if (!inline) A.choose(run.active);
     A.persist();
-    CS.render();
+    if (!inline) CS.render();
   }
   function reopen(w, index) {
     const b = create(),
@@ -392,6 +409,7 @@
     catalog,
     compile,
     prior,
+    same,
     sample,
     review,
     finishTrial,

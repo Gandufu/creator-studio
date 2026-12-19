@@ -5,17 +5,28 @@
   const copy=structuredClone;
   const clean=t=>String(t||'').trim().replace(/[。；]+$/,'');
   const charById=id=>im.characters.find(c=>c.id===id);
+  function originalRefs(c){
+    const source=c.anchors?.length?c.anchors:[c.avatar];
+    // The original snow post lists the wider shot before the profile.
+    const order=c.id==='snow'&&source[0]===E.path('snow-source1')?[1,0]:[0,1];
+    return order.filter(n=>source[n]).map(n=>{
+      const img=source[n];
+      const entry=Object.values(c.plateHistory||{}).flat().find(v=>v.img===img);
+      const sourceUrl=entry?.sourceUrl||((!entry||entry.origin==='原帖')?c.sourceUrl:undefined);
+      return {img,label:c.name,sourceUrl};
+    });
+  }
+  const identityRefs=c=>c.approvedRefs?.length?c.approvedRefs:originalRefs(c);
   function snapshot(id,manual=null){
     const c=charById(id);
     if(!c)return null;
     const record={id,name:c.name,avatar:c.avatar,fixedTraits:[...c.fixedTraits],stripNativeOutfit:c.stripNativeOutfit,sourceUrl:c.sourceUrl};
+    if(CS.actor){record.fixedTraits=CS.actor.characteristics(c);Object.assign(record,CS.actor.setting(c))}
     if(manual?.id===id){
       Object.assign(record,copy(manual));
-      record.approvedRefs=[{img:manual.avatar,label:manual.name}];
-    }else if(c.approvedRefs?.length)record.approvedRefs=copy(c.approvedRefs);
-    else if(c.anchors)record.anchors=[...c.anchors];
-    else if(c.slices)record.slices=Object.fromEntries([5,6,7].filter(n=>c.slices[n]).map(n=>[n,c.slices[n]]));
-    if(record.approvedRefs)record.avatar=record.approvedRefs[0].img;
+      record.approvedRefs=copy(identityRefs(manual));
+    }else record.approvedRefs=copy(identityRefs(c));
+    record.avatar=record.approvedRefs[0].img;
     return record;
   }
   function setup(draft){
@@ -24,22 +35,15 @@
     else if(fixed?.id!==draft.charId)draft.lockedPerson=snapshot(draft.charId,draft.identity);
   }
   function person(draft){
-    return draft.locks?.char&&draft.lockedPerson?.id===draft.charId?draft.lockedPerson:snapshot(draft.charId,draft.identity);
+    const value=draft.locks?.char&&draft.lockedPerson?.id===draft.charId?draft.lockedPerson:snapshot(draft.charId,draft.identity);
+    if(value?.id==='snow'&&value.name==='雪落窗前 · 青衣')return {...value,name:charById('snow')?.name||'雪宁'};
+    return value;
   }
   function refs(c,pose,costume){
     if(!c)return [];
-    const rule=['保留脸型、五官比例、发际线与年龄感',...c.fixedTraits.map(clean),costume&&c.stripNativeOutfit?'不继承身份图中的服装':''].filter(Boolean).join('。')+'。';
-    let picks;
-    if(c.approvedRefs)picks=c.approvedRefs;
-    else if(c.anchors){
-      const order=pose==='snow-down'?[0,1]:[1,0];
-      picks=order.filter(n=>c.anchors[n]).map(n=>({img:c.anchors[n],label:'原帖 '+(n+1)}));
-    }else{
-      const n=pose==='ref-p2'||pose==='ref-climb'?6:pose==='ref-p1'?7:5;
-      picks=[{img:c.slices?.[5]||c.avatar,label:c.name}];
-      if(c.slices?.[n]&&picks[0].img!==c.slices[n])picks.push({img:c.slices[n],label:n===6?'侧面':'斜侧'});
-    }
-    return picks.slice(0,2).map((v,i)=>({key:'char',id:c.id,img:v.img,name:`${i?'身份辅助':'身份基准'} · ${v.label}`,rule:i?'只补充角度、轮廓与发型。身份以主参考为准。':rule,source:v.sourceUrl||c.sourceUrl}));
+    const rule=['锁定脸型、五官间距、发际线、发色与年龄感，保持自然肤质',...c.fixedTraits.map(clean).map(x=>x.replace('仅用原帖两图确认脸型与五官，','')),c.look?.text,c.stripNativeOutfit?'肖像仅作身份参考，忽略原有穿搭、姿态和背景':''].filter(Boolean).join('。')+'。';
+    const picks=identityRefs(c);
+    return picks.slice(0,2).map((v,i)=>({key:'char',id:c.id,img:v.img,crop:CS.portrait.region(v),portraitRole:i?'auxiliary':'primary',name:c.name,rule:i?'只补充角度、轮廓与发型。身份以主参考为准。':rule,source:v.sourceUrl}));
   }
   const baseGrade=()=>({mix:0,light:0,contrast:0,texture:0});
   function gradeOf(style,mix){
@@ -57,12 +61,12 @@
   function directive(r){
     const d=r.input;
     return [d.prompt,r.textVariant,r.style?`${clean(r.style.name)}。${clean(r.style.prompt)}。只借用指定视觉特征，不继承人物和商品。`:'',
-      [d.stylePreset,d.charId?d.expression:'',d.ratio,d.resolution].filter(Boolean).join(' · '),r.correction].filter(Boolean).join('\n');
+      [d.stylePreset==='自由发挥'?'':d.stylePreset,d.charId?d.expression:'',d.ratio,d.resolution].filter(Boolean).join(' · '),r.correction].filter(Boolean).join('\n');
   }
   function mergeRefs(refs){
     const result=[];
     for(const item of refs){
-      const prior=result.find(x=>x.img===item.img);
+      const prior=result.find(x=>x.img===item.img&&JSON.stringify(x.crop||null)===JSON.stringify(item.crop||null));
       if(!prior){result.push({...item,roles:[item.key],parts:[item]});continue;}
       prior.parts.push(item);prior.roles.push(item.key);
       if(item.key==='char')Object.assign(prior,item);
@@ -209,6 +213,6 @@
   }
 
 
-  CS.continuity={applyLook,protectProps,snapshot,setup,person,refs,styleRefs,gradeOf,baseGrade,settings,styleSame,directive,mergeRefs,replace,addSamples,matrixTest,canTry,renderLook,audit};
+  CS.continuity={identityRefs,originalRefs,applyLook,protectProps,snapshot,setup,person,refs,styleRefs,gradeOf,baseGrade,settings,styleSame,directive,mergeRefs,replace,addSamples,matrixTest,canTry,renderLook,audit};
 
 })();

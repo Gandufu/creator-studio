@@ -1,0 +1,324 @@
+/* Gallery contact sheets */
+.ab-grid.sf-list {
+  grid-template-columns: repeat(auto-fill, minmax(clamp(304px, 19.5vw, 414px), 1fr));
+  gap: 26px 22px;
+}
+#stage .shelf .ab-grid .ab-cover,
+#stage .shelf .ab-photos .ab-photo {
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: 0;
+  text-align: left;
+  min-width: 0;
+  color: var(--ink-1);
+  background: none;
+}
+.ab-mosaic {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  aspect-ratio: 1.3;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--bg-subtle);
+}
+.ab-mosaic > div {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  gap: 2px;
+}
+.ab-mosaic > div > img {
+  min-width: 0;
+  flex: 1 0 0;
+  width: 0;
+  height: 100%;
+  object-position: 50% 31%;
+  object-fit: cover;
+}
+.ab-mosaic > span,
+.ab-image > span {
+  position: absolute;
+  right: 9px;
+  bottom: 9px;
+  top: auto;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--bg-dark-panel) 72%, transparent);
+  backdrop-filter: blur(10px);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--ink-inv);
+  padding: 1px 7px;
+}
+.sf-art .ab-mosaic,
+.pick-grid .ab-mosaic {
+  height: 100%;
+  width: 100%;
+  aspect-ratio: auto;
+  gap: 1px;
+  border-radius: inherit;
+}
+.pick-grid .ab-mosaic > span {
+  display: none;
+}
+.ab-cover:is(:hover, :focus-visible) .ab-mosaic,
+.ab-photo:is(:hover, :focus-visible) .ab-image {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.ab-cover:hover b,
+.ab-photo:hover b {
+  color: var(--accent);
+}
+.ab-name,
+.ab-sub,
+.ab-photo-note,
+.ab-title,
+.ab-about,
+.ab-line,
+.ab-choices,
+.ab-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ab-name,
+.ab-sub,
+.ab-photo-note,
+.ab-line {
+  justify-content: space-between;
+}
+.ab-name {
+  margin: 12px 1px 0;
+  font-size: 16px;
+  line-height: 1.4;
+}
+.ab-title strong,
+.ab-name strong {
+  font-size: 0.88em;
+  font-weight: 500;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.03em;
+}
+.ab-title strong {
+  margin-left: 6px;
+}
+.ab-sub {
+  margin: 5px 1px 0;
+  color: var(--ink-3);
+  line-height: 18px;
+  font-size: 13px;
+}
+.ab-name b,
+.ab-sub > span,
+.ab-photo-note b,
+.ab-photo-note small,
+.ab-title h2,
+.ab-about > span {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.ab-sub small,
+.ab-title,
+.ab-about {
+  min-width: 0;
+}
+.ab-roles span {
+  font-size: 12px;
+  opacity: 0.74;
+}
+.ab-choices {
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 132px;
+  overflow: auto;
+}
+.ab-field {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.ab-field[hidden],
+.shelf .sf-foot[hidden] {
+  display: none;
+}
+.ab-field,
+.ab-read {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+#stage .shelf .sf-filters.ab-roles button,
+.ab-choices button,
+#stage .shelf .ab-about button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  line-height: 1.1;
+  font-size: 13px;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 8px;
+  color: var(--ink-2);
+  flex-shrink: 0;
+}
+.ab-choices button {
+  background: var(--bg-subtle);
+}
+.ab-choices button:hover,
+.ab-choices button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent-border);
+}
+.ab-choices img,
+.ab-roles img,
+.ab-about img {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 31%;
+  margin-left: -4px;
+}
+.sf-page .sf-search input.input {
+  width: 100%;
+}
+.sf-page .sf-search {
+  flex: 0 1 295px;
+}
+.sf-page .sf-bar select {
+  max-width: clamp(120px, 11vw, 212px);
+}
+.sf-page .sf-bar .sf-total {
+  white-space: nowrap;
+  font-size: 13px;
+  margin-left: 4px;
+}
+#stage .shelf .ab-title button {
+  font-size: 15px;
+  background: var(--bg-subtle);
+  color: var(--ink-2);
+  margin-right: 5px;
+}
+.ab-line {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.ab-about {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+.ab-about a {
+  color: var(--accent);
+}
+#stage .shelf .ab-about button {
+  background: var(--bg-subtle);
+}
+.ab-photos {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px 16px;
+  align-content: start;
+  padding: 3px 6px 15px 3px;
+}
+.ab-image {
+  display: block;
+  position: relative;
+  aspect-ratio: 4/5;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+}
+.ab-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 35%;
+  display: block;
+}
+.ab-image > span {
+  left: 10px;
+  top: 10px;
+  bottom: auto;
+  right: auto;
+}
+.ab-photo-note {
+  font-size: 14px;
+  line-height: 1.4;
+  margin: 10px 1px 0;
+}
+.ab-photo-note b {
+  font-weight: 500;
+}
+.ab-photo-note small {
+  text-align: right;
+}
+
+.ab-select {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+#stage .ab-select [data-ab-scale] {
+  height: 28px;
+  border: 1px solid var(--border);
+  color: var(--ink-2);
+}
+.ab-photos.ab-fit {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: min(100%, calc((100vh - 293px) * 1.6 + 58px));
+  align-self: center;
+  align-content: center;
+  overflow: visible;
+  flex: 1;
+  min-height: 0;
+}
+.ab-photos.ab-fit .ab-photo-note small {
+  font-size: 12px;
+}
+#stage .shelf .ab-photos .ab-photo {
+  align-self: start;
+}
+
+.ab-choices img,
+.ab-roles img,
+.ab-about img {
+  object-view-box: var(--portrait-inset, none);
+}
+.ab-photos.ab-short {
+  grid-template-columns: repeat(var(--ab-columns), minmax(0, 1fr));
+  max-width: calc((100vh - 286px) * 0.72 * var(--ab-columns));
+  width: 100%;
+  align-self: center;
+}
+.ab-photos.ab-short .ab-image {
+  aspect-ratio: 3/4;
+}
+.ab-roles.sf-filters {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  flex-shrink: 0;
+}
+.ab-select,
+.ab-looks.sf-filters {
+  min-width: 0;
+  max-width: 100%;
+}
+.ab-looks.sf-filters {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.ab-looks.sf-filters button {
+  flex: none;
+}

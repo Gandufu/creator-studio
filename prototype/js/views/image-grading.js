@@ -4,48 +4,41 @@
   const {desks:D,state,imageSession:A,esc,imageEngine:E,imageTools:T,imageLab:lab,shell,optics}=CS,im=state.image,s=im.studio;
   const {segment,side,btn,field,input,choices,line,events,file,nav,renderers,src,split}=D;
   const draw=()=>CS.render();
-  const closet={src:src('source2'),side:0,color:'#56797c',mask:null,mode:'garment',width:5,opacity:72,erase:false,wear:0};
-  const cuts=['正面','侧面','背面','细节'];
-  function collection(n){
-    return cuts.map((role,i)=>({role,img:i===3?src('ref4'):E.path('robe'+(n*3+i)),inferred:true}));
-  }
+  const closet={src:null,style:'其他',color:'#56797c',mask:null,mode:'mask',width:5,opacity:72,erase:false};
   function setStatus(root,message){
     const el=root.querySelector('#dsProgress');if(el)el.textContent=message;
   }
   const top=(name,tail)=>`<h2>${name}</h2><span class="is-space"></span>${tail}`;
-  CS.startWardrobe=()=>{
-    Object.assign(closet,{src:src('source2'),side:0,color:'#56797c',mask:null,prev:null,mode:'garment',wear:0,name:'',erase:false});
+  CS.startWardrobe=(photo)=>{
+    Object.assign(closet,{src:photo||null,style:'其他',color:'#56797c',mask:null,prev:null,mode:'mask',name:'',erase:false,auto:!!photo});
     CS.navigate('img-wardrobe');
   };
   CS.views['img-wardrobe']=stage=>{
     stage.className='stage no-scroll';stage.innerHTML='<div class="dt-work" data-view="wardrobe"></div>';
-    const root=stage.firstChild;
-    const sources=CS.characters.posts().flatMap(p=>p.media.map(m=>({img:m.img,title:p.title,link:p.sourceUrl})));
-    const w=closet;
-    const files=collection(w.wear);
-    const current=files[w.side];
-    const image=w.mode==='garment'?current.img:w.src;
-    split(root,top('服装制作',file('导入照片')+btn('use',CS.series.returnTitle?'保存并带回':'存入并用')+btn('save','保存服装',true)),
-      segment('照片取材',`<img class="dt-src" src="${esc(w.src)}" alt="">`+
-      `<div class="dt-row">${btn('mask','提取服装',true)}${btn('clear','清除蒙版')}</div><p id="dsProgress">${w.mask?'衣物区域已提取，可继续修边。':''}</p>`)+
-      segment('同款多视图',[0,1].map(i=>side(collection(i)[0].img,i?'绛红 · 披帛':'青瓷 · 披帛','立体推演 · 3 视角',i===w.wear&&w.mode==='garment',`data-wear="${i}"`)).join(''))+
-      segment('X 原帖',CS.characters.sourceWall(w.src)),
-      `<div class="dt-stagebar">${lab.tabs('wearmode',[['garment','款式'],['mask','修蒙版'],['piece','透明底'],['try','试色']],w.mode)}<span class="is-space"></span>${btn('download','下载本图')}</div>
-      <div class="dt-fabric ${w.mode==='piece'?'alpha':''}"><div><img src="${esc(image)}" id="dsFabric" alt=""><canvas id="dsPaint"></canvas></div></div>
-      ${w.mode==='garment'?`<div class="dt-films">${files.map((v,i)=>`<button data-angle="${i}" aria-pressed="${w.side===i&&w.mode==='garment'}"><img src="${v.img}" alt="">${v.role}</button>`).join('')}</div>`:'<div class="dt-row dt-cameras">'+btn('original','查看原图')+'</div>'}`,
-      segment('配色试样',`<div class="dt-fcolors">${['#56797c','#7f2938','#454765','#d5bd97','#355043'].map((v,i)=>`<button data-color="${v}" title="${['青瓷','绛红','黛蓝','浅金','松绿'][i]}" style="background:${v}" aria-pressed="${w.color===v}"></button>`).join('')}<input aria-label="自定色" type="color" id="dsColor" value="${w.color}"></div>`+
-      input('dsOpacity','染色强度',w.opacity,0,100,'%')+btn('try','原片试色',true))+
-      segment('修边',lab.tabs('paint',[['add','增加'],['remove','擦除']],w.erase?'remove':'add')+input('dsWidth','笔刷',w.width,1,24,'%')+`<div class="dt-row">${btn('undo','撤销',false,!w.prev)}${btn('isolate','保留主体',false,!w.mask)}${btn('piece','提取预览')}</div>`)+
-      segment('存档',field('款式名',`<input id="dsName" class="input" value="${esc(w.name||'雪落窗前 · 披帛')}">`)+line('来源',w.mode==='garment'?'AI 推演':'本地处理')+line('当前配色',['mask','piece'].includes(w.mode)?'原色':w.color.toUpperCase())),'dt-posed');
+    const root=stage.firstChild,w=closet;
+    if(!w.src){
+      root.innerHTML=`<div class="ref-start">${btn('choose','选择照片',true)}${btn('generate','生成穿搭')}${btn('import','导入穿搭')}</div>`;
+      events(root,{choose:()=>CS.pick.photo('提取穿搭',img=>CS.startWardrobe(img)),generate:()=>lab.open('costume','create'),import:()=>lab.open('costume','upload')});
+      return;
+    }
+    split(root,top('提取穿搭',btn('use',CS.series.returnTitle?'保存并带回':'存入并用')+btn('save','保存穿搭',true)),
+      segment('穿搭照片',`<img class="dt-src" src="${esc(w.src)}" alt=""><div class="dt-row">${btn('choose','更换照片')}${btn('mask','重新提取')}</div><p class="dt-hint" id="dsProgress"></p>`)+
+      segment('衣物选区',lab.tabs('paint',[['add','增加'],['remove','擦除']],w.erase?'remove':'add')+input('dsWidth','笔刷',w.width,1,24,'%')+`<div class="dt-row">${btn('undo','撤销',false,!w.prev)}${btn('isolate','保留主体',false,!w.mask)}${btn('clear','清空')}</div>`),
+      `<div class="dt-stagebar">${lab.tabs('wearmode',[['piece','服装参考图'],['mask','调整选区'],['try','试色']],w.mode)}<span class="is-space"></span>${btn('download','下载本图')}</div>
+      <div class="dt-fabric ${w.mode==='piece'?'alpha':''}"><div><img src="${esc(w.src)}" id="dsFabric" alt=""><canvas id="dsPaint"></canvas></div></div>`,
+      segment('穿搭信息',field('名称',`<input id="dsName" class="input" placeholder="为这套穿搭命名" value="${esc(w.name||'')}">`)+CS.wardrobes.styleField(w.style))+
+      segment('配色试样',`<div class="dt-fcolors">${['#56797c','#7f2938','#454765','#d5bd97','#355043'].map((v,i)=>`<button data-color="${v}" title="${['青瓷','绛红','黛蓝','浅金','松绿'][i]}" style="background:${v}" aria-pressed="${w.color===v}"></button>`).join('')}<input type="color" id="dsColor" value="${w.color}"></div>`+
+      input('dsOpacity','染色强度',w.opacity,0,100,'%')+btn('try','原片试色',true)),'dt-posed');
     const q=k=>root.querySelector('#'+k),img=q('dsFabric'),mask=q('dsPaint');
     let ticket=0,task=null;
+    q('outfitStyle').onchange=e=>w.style=e.target.value;
     function ensureMask(){
       if(!w.mask)w.mask=E.canvas(img.naturalWidth,img.naturalHeight);
       return w.mask;
     }
     async function preview(){
       const t=++ticket;
-      if(w.mode==='garment')return;
+
       const original=await E.load(w.src);
       if(!root.isConnected||t!==ticket)return;
       const area=w.mask;
@@ -86,21 +79,17 @@
       try{
         const layer=await optics.segment(source);
         if(!root.isConnected||w.src!==source)return;
-        if(!layer)return setStatus(root,'未找到衣物，可手动绘制蒙版。');
+        if(!layer)return setStatus(root,'未找到衣物，可手动绘制选区。');
         w.mask=layer;w.prev=null;w.mode=next;draw();
       }catch{setStatus(root,'分割不可用，可手动绘制蒙版。');}
     }
-    const choose=(source,title='新款式')=>{Object.assign(w,{src:source,name:title,mask:null,prev:null,mode:'mask'});draw();};
-    q('dsFile').onchange=async e=>{try{choose(await T.readPhoto(e.target.files[0]));}catch{shell.toast('图片读取失败');}};
+    if(w.auto){w.auto=false;extract('piece');}
     q('dsPaint').hidden=w.mode!=='mask';
     q('dsName').oninput=e=>w.name=e.target.value;
     q('dsWidth').oninput=e=>w.width=+e.target.value;
     q('dsOpacity').oninput=e=>{w.opacity=+e.target.value;if(w.mode==='try')refresh();};
     q('dsColor').onchange=e=>{w.color=e.target.value;change('try');};
     root.querySelectorAll('[data-color]').forEach(el=>el.onclick=()=>{w.color=el.dataset.color;change('try');});
-    root.querySelectorAll('[data-sourcepic]').forEach(el=>el.onclick=()=>{const v=sources[+el.dataset.sourcepic];choose(v.img,v.title+' · 服装');});
-    root.querySelectorAll('[data-wear]').forEach(el=>el.onclick=()=>{w.wear=+el.dataset.wear;w.name=(w.wear?'绛红':'青瓷')+' · 披帛';w.color=w.wear?'#7f2938':'#56797c';change('garment');});
-    root.querySelectorAll('[data-angle]').forEach(el=>el.onclick=()=>{w.side=+el.dataset.angle;change('garment');});
     root.querySelectorAll('[data-wearmode]').forEach(el=>el.onclick=()=>change(el.dataset.wearmode));
     root.querySelectorAll('[data-paint]').forEach(el=>el.onclick=()=>{w.erase=el.dataset.paint==='remove';change('mask');});
     mask.onpointerdown=e=>{
@@ -160,26 +149,21 @@
     }
     async function save(apply){
       await task;
-      const fromPhoto=w.mode!=='garment';
-      if(fromPhoto&&!w.mask)return shell.toast('请先提取或绘制服装区域');
-      const id=T.id(),name=w.name||'雪落窗前 · 披帛';
-      let thumb=files[0].img;
-      if(fromPhoto){
+      if(!w.mask)return shell.toast('请先提取或绘制服装区域');
+      const id=T.id(),name=w.name?.trim()||'穿搭 '+(im.refs.costume.filter(v=>v.source==='衣物分割').length+1);
         const c=E.canvas(w.mask.width,w.mask.height),g=c.getContext('2d');
         g.drawImage(await E.load(w.mode==='try'?img.src:w.src),0,0);g.globalCompositeOperation='destination-in';g.drawImage(w.mask,0,0);
-        thumb=cropCutout(c);
+        const thumb=cropCutout(c);
         if(!thumb)return shell.toast('服装区域为空');
-        files.splice(0,files.length,{img:thumb,role:'已提取'});
-      }
-      im.refs.costume.unshift({id,name,files,thumb,style:fromPhoto?'':'国风',category:fromPhoto?'未分类':'中国历代·宋',garment:fromPhoto?'服装':'披帛',color:fromPhoto&&w.mode!=='try'?'原色':w.color,source:fromPhoto?'衣物分割':'推演',sourceUrl:fromPhoto?sources.find(x=>x.img===w.src)?.link:null,rights:'待核对',prompt:fromPhoto?'保持原款剪裁、图案与材质。':`保持交领、披帛与绒边，主色 ${w.color}。`,tryOn:w.mode==='try'?img.src:null,sourceImage:fromPhoto?w.src:null,robe:w.mode==='garment'?w.wear:null});
+      im.refs.costume.unshift({id,name,files:[{img:thumb,role:'衣物轮廓'}],thumb,style:w.style,category:w.style,garment:'穿搭',color:w.mode!=='try'?'原色':w.color,source:'衣物分割',rights:'待核对',prompt:'保持原款剪裁、图案与材质。'});
       if(apply)CS.materialUse('costume',id);else CS.wardrobes.saved(name);
     }
     events(root,{isolate,
-      original:()=>shell.openDialog({title:'来源照片',wide:true,body:`<img class="is-full" alt="" src="${esc(w.src)}">`}),
+      choose:()=>CS.pick.photo('提取穿搭',img=>CS.startWardrobe(img)),
       mask:()=>extract('mask'),piece:()=>change('piece'),try:()=>change('try'),save:()=>save(false),use:()=>save(true),
       undo(){if(w.prev){w.mask.getContext('2d').putImageData(w.prev,0,0);w.prev=null;change('mask');}},
       clear(){w.mask=null;w.prev=null;change('mask');},
-      async download(){await task;T.download(w.mode==='mask'&&w.mask?w.mask.toDataURL():img.src,(w.name||'服装')+'-'+({piece:'透明底',mask:'蒙版',try:'试色',garment:current.role})[w.mode]);}
+      async download(){await task;T.download(w.mode==='mask'&&w.mask?w.mask.toDataURL():img.src,(w.name||'服装')+'-'+({piece:'透明底',mask:'蒙版',try:'试色',})[w.mode]);}
     });
   };
   const C=CS.continuity;

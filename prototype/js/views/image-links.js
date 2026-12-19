@@ -9,7 +9,7 @@
   ];
   const catalog = (key) => (key === 'character' ? im.characters : im.refs[key]);
   const lookup = (key, id) => id && catalog(key).find((v) => v.id === id && !v.transient);
-  const thumb = (v) => v?.avatar || v?.thumb;
+  const thumb = (v) => (v?.avatar ? CS.continuity.identityRefs(v)[0].img : v?.thumb);
   function resolve(a, bank) {
     const row = { slot: a.slot, position: a.position };
     for (const [key, , ref] of fields) {
@@ -82,7 +82,9 @@
     function editor() {
       const row = draft[active];
       const items =
-        field === 'pose' ? CS.poses.list().filter((p) => !p.preset) : catalog(field).filter((v) => !v.transient);
+        field === 'pose'
+          ? CS.poses.list().filter((p) => !p.preset)
+          : catalog(field).filter((v) => !v.transient && !v.photoOnly);
       host.innerHTML = `<header><b>关联档案</b><button data-cancel>取消</button><button data-save>保存</button></header>
  <div class="pm-chips">${draft.map((r, i) => `<button data-actor="${i}" aria-pressed="${active === i}">角色 ${r.slot}</button>`).join('')}${draft.length < 4 ? '<button data-add>＋ 人物</button>' : ''}</div>
  <div class="pm-chips">${fields.map(([k, t]) => `<button data-part="${k}" aria-pressed="${field === k}">${t}${row[k + 'Id'] ? ' ✓' : ''}</button>`).join('')}<button data-unset>清空</button></div>

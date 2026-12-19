@@ -66,7 +66,7 @@
       '松枝凝雪',
       '2133128142856573279',
       '雪中三联',
-      '保留原帖横幅三联构图，白衣、落雪与松枝',
+      '保留横幅三联构图，白衣、落雪与松枝',
       '枕雪',
       '俯拍闭眼侧脸，雪地柔光，白衣黑发',
     ],
@@ -101,6 +101,11 @@
         m.bindings ??= [CS.imageLinks.resolve({ slot: 'A', identity: 'snow', pose: pose.id, wear: 'snow-dress' })];
     });
     for (const c of [...cases].reverse()) if (!im.cases.some((x) => x.id === c.id)) im.cases.unshift(copy(c));
+    CS.characters.seedCharacters();
+    im.characters.forEach((c) => {
+      CS.characters.prepare(c);
+      CS.actor.migrate(c);
+    });
   }
   function library() {
     const b = W.create(),
@@ -136,6 +141,7 @@
       note,
       group,
       asset: entity,
+      crop: x.crop,
       revision,
       angle: angle || x.view,
       channel: channel || x.variant,
@@ -200,11 +206,12 @@
   function wardrobeStudy() {
     const bank = library(),
       g = group('长安 · 两人四景');
-    const card = (id, ref) => {
-      const c = im.characters.find((x) => x.id === id);
-      return c ? cardIdentity(c) : asset(bank[ref]);
+    const card = (id) => {
+      const character = im.characters.find((x) => x.id === id);
+      return character ? cardIdentity(character) : null;
     };
     g.example = 'atlas';
+    g.sampleVersion = 2;
     g.style = {
       ...freshStyle(),
       name: '暗河 · 青蓝',
@@ -212,8 +219,8 @@
     };
     g.styleLocked = true;
     g.cast = {
-      A: { person: card('snow', 'x-bloom-0'), wear: { ...asset(bank.green), views: [asset(bank.robe2)] } },
-      B: { person: card('char-qingyao', 'x-book-1'), wear: asset(bank.red) },
+      A: { person: card('snow'), wear: { ...asset(bank.green), views: [asset(bank.robe2)] } },
+      B: { person: card('cast-book'), wear: asset(bank.red) },
     };
     g.defaultActors = ['A', 'B'];
     g.locks = { A: { person: true, wear: true }, B: { person: true, pose: true } };
@@ -236,7 +243,11 @@
       const params = new URLSearchParams(location.search);
       const sample = params.get('sample');
       if (params.get('work') === 'series' && ['duo', 'atlas'].includes(sample)) {
-        const g = ws.groups.find((group) => group.example === sample) || (sample === 'duo' ? duo() : wardrobeStudy());
+        const existing = ws.groups.find(
+          (group) => group.example === sample && (sample !== 'atlas' || group.sampleVersion === 2),
+        );
+        const g = existing || (sample === 'duo' ? duo() : wardrobeStudy());
+        if (!existing && ws.groups.some((group) => group.title === g.title)) g.title += ' · 图库版';
         if (sample === 'atlas') {
           panel = 'group';
           left = 'assets';
@@ -252,6 +263,13 @@
   const chosen = (row) => row?.out && A.frame(row.out);
   const locked = (g, r, k, t) => !!(g.locks?.[k]?.[t] || r?.locks?.[k]?.[t]);
   const castFor = (g, r, k) => ({ ...g.cast[k], ...r.changes[k] });
+  function sameIdentity(a, b) {
+    if (!a || !b) return false;
+    const id = a.cardId || a.asset;
+    if (id && id === (b.cardId || b.asset)) return true;
+    const images = new Set([a, ...(a.views || [])].map((v) => v.img).filter(Boolean));
+    return [b, ...(b.views || [])].some((v) => images.has(v.img));
+  }
   const styleFor = (g, r) => (r.style === undefined ? g.style : r.style);
   const gradeFor = (s) => C.gradeOf(s, s?.grade?.mix);
   const expressions = {
@@ -318,8 +336,18 @@
       actors = [];
     function add(x, key, rule) {
       if (!x) return;
-      for (const v of [x, ...(x.views || [])])
-        refs.push({ key, id: v.id, name: v.name, img: v.img, source: v.source, rule });
+      for (const [i, v] of [x, ...(x.views || [])].entries()) {
+        const detail = key === 'char' ? (i ? '辅助图只补充轮廓和发际线，以主图为准。' : '身份主图。') : '';
+        refs.push({
+          key,
+          id: v.id,
+          name: v.name,
+          img: v.img,
+          source: v.source,
+          rule: rule + detail,
+          ...(key === 'char' ? { crop: v.crop, portraitRole: i ? 'auxiliary' : 'primary' } : {}),
+        });
+      }
     }
     r.actors.forEach((k, i) => {
       const { person, wear, pose, expression } = castFor(g, r, k);
@@ -336,6 +364,9 @@
         identity: person?.id,
         characterCard: person?.cardId,
         fixedTraits: person?.traits,
+        identityProfile: person?.identityProfile,
+        physical: person?.physical,
+        look: person?.look,
         wear: wear?.id,
         pose: pose?.id,
         expression,
@@ -344,27 +375,25 @@
         person,
         'char',
         label +
-          '，锁定五官、脸型和发际线。' +
+          '，整组沿用同一人的脸型、五官比例、发际线和年龄感。不得借用构图、服装、其他角色的人脸。' +
           (person?.stripNativeOutfit === false ? '' : '忽略参考图衣着。') +
-          (person?.traits || []).join('。'),
+          (person?.look?.text ? '本次造型为' + person.look.text + '。' : '') +
+          (person?.traits || []).map((x) => x.replace(/[。]+$/, '') + '。').join(''),
       );
       add(
         wear,
         'costume',
         label +
-          '，只取服装的剪裁、颜色、纹样。忽略穿搭参考中的人脸和背景。' +
+          '，以图中整套穿搭为准，保留剪裁、面料、配色、叠穿关系与配饰。忽略图中的人脸和背景。' +
           (wear?.views?.length ? '多视图为同一套服装，合并结构与细节。' : ''),
       );
-      add(pose, 'pose', label + '，只取此人的动作、重心、镜头角度与朝向，忽略人台外观。');
+      add(pose, 'pose', label + '，只取此人的动作、重心、镜头角度与朝向，忽略白模的外观和材质。');
     });
-    add(r.base, 'main', '取构图和景别，人物以独立绑定为准。');
+    add(r.base, 'main', '取构图、景别和空间层次。人物以独立绑定为准，忽略画面中原有的穿搭和姿势。');
     add(r.scene, 'main', '只取环境和背景，替换原场景。');
     if (style) refs.push(...C.styleRefs(style));
-    // Put the pose first unless the user explicitly retains the source expression.
-    const rank = (v) =>
-      v.key === 'pose' && !actors.some((x) => x.expression === '保持原图')
-        ? 0
-        : { main: 1, char: 2, costume: 3, pose: 4, style: 5 }[v.key];
+    // Keep the character, outfit and pose in the same order across creation modes.
+    const rank = (v) => ({ char: 0, costume: 1, pose: 2, main: 3, style: 4 })[v.key];
     refs.sort((a, b) => rank(a) - rank(b));
     const prompt = [
       g.prompt,
@@ -421,8 +450,11 @@
       link.locks = ['person', 'wear', 'pose', 'expression'].filter((t) => locked(g, r, actor.slot, t));
       if (g.styleLocked) link.locks.push('style');
       if (g.sceneLocked) link.locks.push('scene');
+      if (person?.look) link.lookId = person.look.id;
+      if (person?.physical?.rig) link.bodyRigId = person.physical.rig;
       link.poseView = pose?.angle;
       link.poseChannel = pose?.channel;
+      link.characterRefs = person ? [person, ...(person.views || [])].map((v) => v.id) : [];
       link.costumeRefs = wear ? [wear, ...(wear.views || [])].map((v) => v.id) : [];
       return link;
     });
@@ -445,7 +477,8 @@
     for (const r of rows) {
       const people = r.actors.map((k) => castFor(g, r, k).person);
       if (people.some((p) => !p)) return r.title + ' 缺少身份参考';
-      if (new Set(people.map((p) => p.img)).size < people.length) return r.title + ' 有重复身份';
+      if (people.some((p, i) => people.slice(0, i).some((other) => sameIdentity(p, other))))
+        return r.title + ' 有重复身份';
       if (!r.base && !r.scene && !r.note && !g.prompt && !people.length) return '补充画面要求或参考图';
     }
   }
@@ -485,7 +518,16 @@
       const size = Math.floor((484 - gap * (parts.length - 1)) / parts.length);
       for (const [j, x] of parts.entries()) {
         const left = 764 + j * (size + gap);
-        await photo(x.img, left, y + 50, size, height - 32, j === 0);
+        if (j === 0 && x.crop) {
+          const primary = await CS.portrait.encode(x.img, x.crop);
+          const extra = x.views?.[0];
+          if (extra) {
+            const side = await CS.portrait.encode(extra.img, extra.crop);
+            const half = Math.floor((height - 42) / 2);
+            await photo(primary, left, y + 50, size, half, false);
+            await photo(side, left, y + 60 + half, size, half, false);
+          } else await photo(primary, left, y + 50, size, height - 32, false);
+        } else await photo(x.img, left, y + 50, size, height - 32, j === 0);
         text(x.name, left, y + unit - 18, 19, size, '#bdc6d9');
       }
     }
@@ -572,7 +614,15 @@
   function cardIdentity(character) {
     const c = C.snapshot(character.id);
     const pics = C.refs(c, null, null);
-    const signature = JSON.stringify([c.id, c.fixedTraits, c.stripNativeOutfit, pics.map((p) => p.img)]);
+    const signature = JSON.stringify([
+      c.id,
+      c.fixedTraits,
+      c.stripNativeOutfit,
+      pics.map((p) => [p.img, p.crop]),
+      c.identityProfile,
+      c.physical,
+      c.look,
+    ]);
     let hash = 2166136261;
     for (let i = 0; i < signature.length; i++) hash = Math.imul(hash ^ signature.charCodeAt(i), 16777619);
     const id = 'card-' + c.id + '-' + (hash >>> 0).toString(36);
@@ -581,13 +631,56 @@
       cardId: c.id,
       stripNativeOutfit: c.stripNativeOutfit,
       traits: c.fixedTraits,
+      identityProfile: c.identityProfile,
+      physical: c.physical,
+      look: c.look,
       name: c.name,
       img: pics[0].img,
-      source: pics[0].source || c.sourceUrl,
-      views: pics
-        .slice(1)
-        .map((p, i) => ({ id: id + '-' + (i + 1), img: p.img, name: c.name + ' · ' + p.name, source: p.source })),
+      crop: pics[0].crop,
+      source: pics[0].source,
+      views: pics.slice(1).map((p, i) => ({
+        id: id + '-' + (i + 1),
+        img: p.img,
+        crop: p.crop,
+        name: c.name + ' · ' + p.name,
+        source: p.source,
+      })),
     };
+  }
+  function promoteSharedParts(g) {
+    for (const [key, actor] of Object.entries(g.cast)) {
+      const rows = g.rows.filter((row) => row.actors.includes(key));
+      for (const field of ['wear', 'pose']) {
+        const first = rows[0]?.changes[key]?.[field];
+        if (
+          first &&
+          rows.every((row) => JSON.stringify(assetKey(row.changes[key]?.[field])) === JSON.stringify(assetKey(first)))
+        ) {
+          actor[field] = first;
+          for (const row of rows) delete row.changes[key][field];
+        }
+      }
+    }
+  }
+  function applyParts(target, row, bank) {
+    for (const [key, kind] of [
+      ['costume', 'wear'],
+      ['pose', 'pose'],
+    ]) {
+      const id = row[key + 'Id'];
+      if (!id) continue;
+      const choices = Object.values(bank).filter((v) => v.kind === kind && v.asset === id && !v.snapshotOf);
+      const exact = bank[row[key + 'Ref']];
+      const match =
+        exact?.kind === kind && exact.asset === id
+          ? exact
+          : choices[row[key + 'Index']] ||
+            choices.find((x) => kind === 'pose' && row.poseView && x.name.endsWith(row.poseView)) ||
+            choices[0];
+      if (!match) return false;
+      target[kind] = asset(match);
+    }
+    return true;
   }
   function fromBindings(rows, cast) {
     const bank = W.catalog(W.create());
@@ -605,23 +698,7 @@
       if (!character) return toast('原角色卡已移除');
       const person = cardIdentity(character);
       const target = (g.cast[row.slot] = { person });
-      for (const [key, kind] of [
-        ['costume', 'wear'],
-        ['pose', 'pose'],
-      ]) {
-        const id = row[key + 'Id'];
-        if (!id) continue;
-        const choices = Object.values(bank).filter((v) => v.kind === kind && v.asset === id && !v.snapshotOf);
-        const exact = bank[row[key + 'Ref']];
-        const match =
-          exact?.kind === kind && exact.asset === id
-            ? exact
-            : choices[row[key + 'Index']] ||
-              choices.find((x) => kind === 'pose' && row.poseView && x.name.endsWith(row.poseView)) ||
-              choices[0];
-        if (!match) return toast('关联档案已移除');
-        target[kind] = asset(match);
-      }
+      if (!applyParts(target, row, bank)) return toast('关联档案已移除');
     }
     g.defaultActors = rows.map((r) => r.slot);
     g.title =
@@ -631,9 +708,13 @@
     g.rows.push({ ...shot(null, [...g.defaultActors]), starter: true });
     enter(g);
   }
+  function freshActor(person) {
+    return { person };
+  }
   function fromCharacter(character) {
     const g = group(character.name + ' · 新组图');
-    g.cast.A = { person: cardIdentity(character) };
+    g.cast.A = freshActor(cardIdentity(character));
+    g.locks = { A: { person: true } };
     g.rows.push({ ...shot(null, ['A']), starter: true });
     g.defaultActors = ['A'];
     enter(g);
@@ -684,16 +765,54 @@
         if (old === plan.cover) g.cover = fresh.id;
         return fresh;
       });
+      if (c.albumCharacter) {
+        const card = im.characters.find((v) => v.id === c.albumCharacter.id);
+        if (!card) return toast('原角色卡已移除');
+        const slot = Object.keys(g.cast)[0] || 'A';
+        (g.cast[slot] ??= {}).person = cardIdentity(card);
+        ((g.locks ??= {})[slot] ??= {}).person = true;
+        g.defaultActors = [slot];
+        for (const row of g.rows) if (!row.noPeople && !row.actors.length) row.actors.push(slot);
+      }
       return enter(g);
     }
     const g = group(c.title),
       bank = library();
-    g.rows = c.media
-      .map((_, i) => bank[c.id + '-' + i])
-      .filter(Boolean)
-      .map((x) => shot(x));
+    // A gallery group without a saved plan still has a cast and per-frame wardrobe.
+    const slots = new Map();
+    for (const [i, photo] of c.media.entries()) {
+      const base = bank[c.id + '-' + i];
+      if (!base) continue;
+      const r = shot(base);
+      g.rows.push(r);
+      for (const link of CS.albums.bindings(c, photo)) {
+        if (!link.characterId) continue;
+        const snapshot = photo.cast?.[link.slot];
+        let k = slots.get(link.characterId);
+        if (!k) {
+          k = [...'ABCD'].find((x) => !g.cast[x]);
+          if (!k) return toast('每组最多四位角色');
+          slots.set(link.characterId, k);
+          const character = im.characters.find((v) => v.id === link.characterId);
+          if (!snapshot?.person && !character) return toast('原角色卡已移除');
+          g.cast[k] = { person: snapshot?.person ? copy(snapshot.person) : cardIdentity(character) };
+          (g.locks ??= {})[k] = { person: true };
+        }
+        r.actors.push(k);
+        const changes = (r.changes[k] = {});
+        if (snapshot?.person) {
+          for (const part of ['wear', 'pose', 'expression']) if (snapshot[part]) changes[part] = copy(snapshot[part]);
+        } else if (!applyParts(changes, link, bank)) return toast('关联档案已移除');
+      }
+    }
     if (!g.rows.length) return shell.toast('没有可用图片');
+    if (slots.size) g.defaultActors = [...slots.values()];
+    promoteSharedParts(g);
     if (c.look) g.style = copy(c.look);
+    else if (CS.shelf.styleOf(c) && g.rows.length > 1) {
+      g.style.name = CS.shelf.styleOf(c);
+      g.style.files = g.rows.slice(0, 3).map((r, i) => file(r.base, ['取色', '光影', '质感'][i]));
+    }
     // A complete per-image prompt replaces the source caption. Common direction is editable separately.
     const common = c.promptZh || c.promptOriginal || '';
     if (common && g.rows.every((r) => r.note === common)) {
@@ -745,19 +864,7 @@
       }
       g.rows.push(row);
     }
-    for (const [key, actor] of Object.entries(g.cast)) {
-      const rows = g.rows.filter((row) => row.actors.includes(key));
-      for (const field of ['wear', 'pose']) {
-        const first = rows[0]?.changes[key]?.[field];
-        if (
-          first &&
-          rows.every((row) => JSON.stringify(assetKey(row.changes[key]?.[field])) === JSON.stringify(assetKey(first)))
-        ) {
-          actor[field] = first;
-          for (const row of rows) delete row.changes[key][field];
-        }
-      }
-    }
+    promoteSharedParts(g);
     g.styleLocked = !!locks.style;
     g.sceneLocked = !!locks.scene;
     enter(g);
@@ -791,7 +898,7 @@
     g.rows = ['x-robe-0', 'x-robe-1', 'x-night-0', 'x-night-1'].map((k) => shot(bank[k]));
     g.active = g.cover = g.rows[1].id;
     g.rows.forEach((r, i) => {
-      record(g, r, r.base.img, '原帖示例', i < 2 ? 1 : 2);
+      record(g, r, r.base.img, '图库示例', i < 2 ? 1 : 2);
       chosen(r).review = { result: '通过' };
     });
     for (const n of [2, 4]) {
@@ -805,7 +912,7 @@
           ['战国袍', '夜窗海棠', '示例'],
         );
       w.cover = rows[1].base.img;
-      w.model = '原帖示例';
+      w.model = '图库示例';
       const { workId, ...plan } = g;
       w.draft = { title: g.title, seriesPlan: copy({ ...plan, rows: rows.map(({ out, ...r }) => r) }) };
       CS.hub.storeWork(w, g);
@@ -925,7 +1032,20 @@
     toast = shell.toast;
   const btn = (act, text, cls = '', disabled = false, title = '') =>
     `<button data-sg="${esc(act)}" class="${cls}" ${disabled ? 'disabled' : ''} ${title ? 'title="' + esc(title) + '"' : ''}>${text}</button>`;
-  const image = (x, cls = '') => (x?.img ? `<img draggable="false" alt="" class="${cls}" src="${esc(x.img)}">` : '');
+  const image = (x, cls = '') =>
+    x?.img
+      ? `<img ${x.crop !== undefined ? CS.portrait.style(x) : ''} draggable="false" alt="" class="${cls}" src="${esc(x.img)}">`
+      : '';
+  function identityPanel(person) {
+    const pictures = [person, ...(person.views || [])];
+    return `<div class="sg-check-identity">${pictures
+      .map(
+        (x, i) => `<figure>${image(x)}
+      <figcaption>${i ? '辅助图' : '身份主图'}</figcaption>
+      </figure>`,
+      )
+      .join('')}</div>`;
+  }
   const options = (list, value) =>
     list.map(([k, l]) => `<option value="${esc(k)}"${k === value ? ' selected' : ''}>${esc(l)}</option>`).join('');
   const menu = (field, list, value) =>
@@ -960,13 +1080,16 @@
     function rail() {
       if (left === 'cards')
         return (
-          toolsFor('person', '角色') +
+          `<div class="sg-asset-tools">${btn('browseCards', '分类选角', 'link')}${btn('createAsset:person', '＋ 新建', 'link')}${btn('importAsset:person', '导入', 'link')}</div>` +
           im.characters
             .map((c, i) => {
               const person = cardIdentity(c);
-              return `<section>${line(esc(person.name), btn('bindCard:' + i, '绑定', 'link'))}
-        <div class="sg-pics">${[person, ...person.views].map((x) => `<button draggable="true" data-card-index="${i}" data-sg="bindCard:${i}">${image(x)}</button>`).join('')}</div>
-        <small>${person.views.length + 1} 张身份参考 · ${esc((person.traits || []).slice(0, 2).join('、'))}</small></section>`;
+              const assigned = Object.keys(g.cast).filter((k) => g.cast[k].person?.id === person.id);
+              const inspect = assigned.find((k) => g.locks?.[k]?.person);
+              const action = inspect ? 'inspectCast:' + inspect + ':group' : 'bindCard:' + i;
+              return `<section>${line(esc(person.name), btn(action, inspect ? '查看' : '绑定', 'link'))}
+        <div class="sg-pics">${[person, ...person.views].map((x, j) => `<button draggable="true" data-card-index="${i}" data-sg="${action}">${image(x)}<span>${j ? '辅助图' : '身份主图'}</span></button>`).join('')}</div>
+        <small>${assigned.length ? '整组 · 角色 ' + esc(assigned.join('、')) : esc(c.baseAccepted ? '定妆已确认' : '定妆待确认')}</small></section>`;
             })
             .join('')
         );
@@ -975,7 +1098,6 @@
         return (
           '<div class="sg-import">' +
           btn('picker', '统一选图', 'link') +
-          btn('posts', '＋ X 组图', 'link') +
           '</div>' +
           CS.shelf
             .posts()
@@ -988,7 +1110,7 @@
           .filter(Boolean)
           .map(media)
           .join('')}</div>
-        <div class="sg-info">${c.seriesDemo ? `<a href="${c.sourceUrl}" target="_blank" rel="noreferrer">X 原帖 ↗</a>` : esc(c.source || '案例')}${btn('tone:' + c.id, '取风格', 'link')}</div></section>`,
+        <div class="sg-info">${c.media.length} 张${btn('tone:' + c.id, '取风格', 'link')}</div></section>`,
             )
             .join('')
         );
@@ -1018,7 +1140,7 @@
       const i = g.rows.indexOf(r),
         v = chosen(r),
         label = status(g, r);
-      const planning = !v || changed(g, r);
+      const planning = !v;
       const composition = r.base || r.scene || (r.preview && { img: r.preview });
       const portraits =
         planning &&
@@ -1100,10 +1222,12 @@
           ? x.name + (x.views?.length && t === 'wear' ? ' +' + x.views.length : '')
           : variants.length
             ? '逐张设置 · ' + variants.length + ' 张'
-            : '选择' + label;
-        return `<div class="sg-bind" data-drop="bind:${k}:${t}">${image(preview)}<small>${label}</small>
+            : t === 'person'
+              ? '选择' + label
+              : '自由发挥';
+        return `<div class="sg-bind" data-drop="bind:${k}:${t}">${t === 'person' && x ? btn('inspectCast:' + k, image(x), 'sg-identity', false, '核对身份参考') : image(preview)}<small>${label}</small>
         <button class="sg-visual" data-sg="visual:${k}:${t}" ${frozen(k, t) ? 'disabled' : ''} title="${esc(variants.length ? variants.map((v) => v.name).join('、') : description)}">${esc(description)}</button>
-        ${x && t !== 'person' && !frozen(k, t) ? btn('similar:' + k + ':' + t, '同类', 'link', false, '同类替换') : ''}${lockBtn(k, t)}
+        ${x && t !== 'person' && !frozen(k, t) ? btn('similar:' + k + ':' + t, '同类', 'link', false, '同类替换') : ''}${x && t !== 'person' && !frozen(k, t) ? btn('clearPart:' + k + ':' + t, '×', 'link', false, '移除' + label) : ''}${lockBtn(k, t)}
         ${custom && !frozen(k, t) ? btn('inherit:' + k + ':' + t, '↶', 'link', false, '恢复整组设定') : ''}</div>`;
       };
       const list = shared ? keys : r.actors;
@@ -1173,7 +1297,8 @@
             g.ratio,
           ),
         )}
-        ${area('prompt', g.prompt, '共用提示词')}${bindings(null, true)}</section>`;
+        ${area('prompt', g.prompt, '共用提示词')}${bindings(null, true)}
+        ${r ? `${line('画面 ' + pad(g.rows.indexOf(r)) + ' · 提示词', btn('copyPrompt', '复制', 'link'))}<div class="sg-live" data-live-prompt>${esc(compile(g, r).text)}</div>` : ''}</section>`;
       if (screen === 'review')
         return `<section>${line('第 ' + pad(g.rows.indexOf(r)) + ' 张', btn('focus', '放大查看', 'link', !v))}
         <h3>${esc(r.title)}</h3><small>${v ? esc(v.origin) + ' · 批次 ' + v.round : '暂无成图'}　${status(g, r)}</small>
@@ -1198,6 +1323,7 @@
         ${line(btn('copy:' + r.id, '同风格续作', 'link'), btn('packOne', '本张任务', 'link'))}</section>`;
       const scenes = Object.values(bank).filter((x) => !x.transient && (x.kind === 'scene' || x.kind === 'photo'));
       return `<section>${line(picks.size ? '批量 · ' + picks.size + ' 张' : '画面 ' + pad(g.rows.indexOf(r)), btn('recipe', '看配方', 'link'))}
+        ${v && !changed(g, r) ? `<div class="sg-chips ws-inline-grade">${['通过', '局修', '重做', '待审'].map((result) => btn('mark:' + result, result, status(g, r) === result ? 'on' : '')).join('')}</div>` : ''}
         ${input('title', r.title, '画面名称')}
         ${changed(g, r) ? '<div class="sg-delta">' + esc(differences(r).join('、')) + ' 有变动' + (reusable(g, r) >= 0 ? ' · 可恢复 v' + (reusable(g, r) + 1) : '') + '</div>' : ''}
         ${v?.review?.note ? line('审片意见', btn('adopt', '加入要求', 'link')) + '<p>' + esc(v.review.note) + '</p>' : ''}
@@ -1206,6 +1332,7 @@
         <div class="sg-bind" data-drop="scene">${image(r.scene || r.base)}${menu('scene', [['', '沿用画面'], ...scenes.map((x) => [x.id, x.name])], r.scene?.id || '')}</div>
         ${line('本张风格')}${menu('localStyle', [['default', '沿用整组'], ['none', '清除风格'], ...im.styles.map((s) => [s.id, s.name]), ...(r.style && !im.styles.some((s) => s.id === r.style.id) ? [[r.style.id, r.style.name + ' · 已固定']] : [])], r.style === undefined ? 'default' : r.style?.id || 'none')}
         ${bindings(r, false)}
+        ${line('本张提示词', btn('copyPrompt', '复制', 'link'))}<div class="sg-live" data-live-prompt>${esc(compile(g, r).text)}</div>
         ${line(btn('copy:' + r.id, '同风格续作'), btn('delete', '移出组图', 'link'))}
         </section>`;
     }
@@ -1487,7 +1614,7 @@
         r.note = x.note || '';
       } else if (['person', 'pose', 'wear'].includes(x.kind)) {
         if (!k && x.kind === 'person') {
-          const key = Object.keys(g.cast).find((k) => g.cast[k].person?.img === x.img) || addActor(x);
+          const key = Object.keys(g.cast).find((k) => sameIdentity(g.cast[k].person, x)) || addActor(x);
           if (key) {
             r.actors = [key];
             r.noPeople = false;
@@ -1509,8 +1636,10 @@
     }
     function bind(k, t, x) {
       if (frozen(k, t)) return toast('已锁定，先解锁再替换');
-      if (panel === 'group') g.cast[k][t] = asset(x);
-      else
+      if (panel === 'group') {
+        g.cast[k][t] = asset(x);
+        if (t === 'person' && x?.cardId) ((g.locks ??= {})[k] ??= {}).person = true;
+      } else
         for (const row of affected())
           if (row.actors.includes(k) && !locked(g, row, k, t)) (row.changes[k] ??= {})[t] = asset(x);
     }
@@ -1664,7 +1793,12 @@
           } else if (rejected) {
             action = '待修改';
             reason = v.review.note || '先明确修订要求';
-          } else if (v && !changed(g, r) && ['原帖示例', '原图'].includes(v.origin) && status(g, r) === '通过') {
+          } else if (
+            v &&
+            !changed(g, r) &&
+            ['图库示例', '原帖示例', '原图'].includes(v.origin) &&
+            status(g, r) === '通过'
+          ) {
             action = '已选用';
             reason = '保留现有原图';
           } else if (v && !changed(g, r) && v.origin.includes('回传')) {
@@ -1684,10 +1818,35 @@
         }
         return `<button data-locate="${r.id}">${image(r.base || r.scene || v)}<b>${index}　${esc(r.title)}</b><span>${esc(reason)}</span><em>${action}</em></button>`;
       });
+      const portraitLines = Object.keys(g.cast)
+        .map((k) => {
+          const participating = rows.filter((r) => r.actors.includes(k));
+          if (!participating.length) return '';
+          const first = g.cast[k].person || castFor(g, participating[0], k).person;
+          if (!first) return '';
+          const deviating = participating.filter((r) => {
+            const who = castFor(g, r, k).person;
+            if (!who || who.id !== first.id) return true;
+            const a = [who, ...(who.views || [])],
+              b = [first, ...(first.views || [])];
+            return (
+              a.length !== b.length ||
+              a.some((v, i) => v.img !== b[i].img || JSON.stringify(v.crop) !== JSON.stringify(b[i].crop))
+            );
+          });
+          return `<div class="sg-portrait-line">${image(first)}<b>${esc(k + ' · ' + first.name)}</b>${
+            deviating.length
+              ? deviating
+                  .map((r) => `<button data-locate="${r.id}">第 ${pad(g.rows.indexOf(r))} 张肖像不同</button>`)
+                  .join('')
+              : `<span>${participating.length > 1 ? participating.length + ' 张共用同一主肖像' : '1 张使用主肖像'}${first.views?.length ? '与辅助图' : ''}</span>`
+          }</div>`;
+        })
+        .join('');
       popup({
         title: '派发检查 · ' + rows.length + ' 张',
         wide: true,
-        body: `<div class="sg-check"><p>新增任务 ${tasks.length}　·　可复用 ${restore.length}　·　相同配方 ${duplicates.length}</p>${info.join('')}</div>`,
+        body: `${portraitLines}<div class="sg-check"><p>新增任务 ${tasks.length}　·　可复用 ${restore.length}　·　相同配方 ${duplicates.length}</p>${info.join('')}</div>`,
         foot: `<button class="btn btn-secondary" data-close-dialog>关闭</button>
           <button id="sgFull" class="btn btn-secondary">完整包</button>
           <button id="sgDelta" class="btn btn-primary" ${tasks.length ? '' : 'disabled'}>打包 ${tasks.length} 张</button>`,
@@ -1696,6 +1855,7 @@
             (button) =>
               (button.onclick = () => {
                 shell.closeDialog();
+                panel = 'shot';
                 picks.clear();
                 filter = '全部';
                 screen = 'edit';
@@ -1776,8 +1936,7 @@
       if (!rows.length || busy) return;
       if (!trial && g.trial?.some((k) => g.rows.some((r) => r.id === k && status(g, r) !== '通过'))) {
         const row = g.rows.find((r) => g.trial.includes(r.id) && status(g, r) !== '通过');
-        screen = 'review';
-        filter = '全部';
+        if (filter !== '全部' && filter !== status(g, row)) filter = '全部';
         active(row);
         return toast(changed(g, row) ? '试拍配方已更改，请重试本张' : '先核对试拍画面');
       }
@@ -1785,10 +1944,8 @@
       const todo = rows.filter((r) => !reuse.some((x) => x.r === r));
       if (!todo.length) {
         for (const { r, index } of reuse) if (changed(g, r)) r.out.version = index;
-        screen = 'review';
-        filter = '全部';
         picks.clear();
-        active(rows[0]);
+        update();
         return toast('沿用 ' + reuse.length + ' 张已有版本');
       }
       const jobs = todo.map((r) => ({
@@ -1831,10 +1988,8 @@
         g.round++;
         jobs.forEach((j) => record(g, j.r, j.img, j.origin, g.round, j.recipe, j.key));
         g.trial = trial ? [...new Set([...(g.trial || []), ...rows.map((r) => r.id)])] : null;
-        screen = 'review';
-        filter = '全部';
         picks.clear();
-        active(rows[0]);
+        update();
         toast('第 ' + g.round + ' 批 · 新增 ' + jobs.length + ' 张样片');
       } catch (err) {
         toast('参考图读取失败，请检查素材');
@@ -2142,6 +2297,28 @@
               place(x);
             },
           });
+        case 'browseCards':
+          return CS.castLibrary.choose({ onSelect: (card) => action('bindCard:' + im.characters.indexOf(card)) });
+        case 'inspectCast': {
+          const person = (panel === 'group' || t === 'group' ? g.cast[a] : castFor(g, r, a)).person;
+          if (!person) return;
+          return popup({
+            title: '角色 ' + a + ' · ' + person.name,
+            body: identityPanel(person),
+            foot: '<button class="btn btn-secondary" id="showUncropped">看全图</button><button class="btn btn-primary" data-close-dialog>完成</button>',
+            onMount(body, foot) {
+              const toggle = foot.querySelector('#showUncropped');
+              const panel = body.querySelector('.sg-check-identity');
+              toggle.hidden = ![...panel.querySelectorAll('img')].some((img) =>
+                getComputedStyle(img).getPropertyValue('object-view-box').startsWith('inset'),
+              );
+              toggle.onclick = () => {
+                toggle.textContent = panel.classList.toggle('uncropped') ? '看脸部' : '看全图';
+              };
+            },
+          });
+        }
+        case 'singlePortrait':
         case 'similar':
         case 'visual': {
           const selectedInput = (panel === 'group' ? g.cast[a] : castFor(g, r, a))[t];
@@ -2183,7 +2360,29 @@
               },
             });
           }
-          const cards = t === 'person' ? im.characters.map(cardIdentity) : [];
+          const conflict = (value) =>
+            value &&
+            (panel === 'group' ? g.rows : affected()).some(
+              (row) =>
+                row.actors.includes(a) &&
+                row.actors.some((other) => other !== a && sameIdentity(castFor(g, row, other).person, value)),
+            );
+          if (t === 'person' && k !== 'singlePortrait')
+            return CS.castLibrary.choose({
+              title: '角色 ' + a + ' · 选择角色卡',
+              current: selectedInput?.cardId,
+              blocked: (c) => (conflict(cardIdentity(c)) ? '其他角色已用' : ''),
+              clear() {
+                bind(a, t, null);
+                update();
+              },
+              other: '单张人像',
+              onOther: () => action('singlePortrait:' + a + ':person'),
+              onSelect(c) {
+                bind(a, t, cardIdentity(c));
+                update();
+              },
+            });
           const refs = Object.values(bank).filter(
             (y) =>
               !y.snapshotOf &&
@@ -2191,7 +2390,7 @@
               (y.kind === t || (t === 'person' && y.kind === 'photo')) &&
               !(t === 'person' && im.characters.some((character) => character.id === y.asset)),
           );
-          const candidates = [...cards, ...refs.sort((a, b) => Number(!!b.custom) - Number(!!a.custom))];
+          const candidates = refs.sort((a, b) => Number(!!b.custom) - Number(!!a.custom));
           popup({
             title: '角色 ' + a + ' · ' + { person: '选择身份', pose: '选择姿势', wear: '选择服装' }[t],
             wide: true,
@@ -2199,16 +2398,7 @@
             foot: '<button data-close-dialog class="btn btn-secondary">取消</button><button class="btn btn-secondary" id="clearBind">清空</button>',
             onMount(body, foot) {
               const choose = (value) => {
-                if (
-                  t === 'person' &&
-                  value &&
-                  (panel === 'group' ? g.rows : affected()).some(
-                    (row) =>
-                      row.actors.includes(a) &&
-                      row.actors.some((other) => other !== a && castFor(g, row, other).person?.img === value.img),
-                  )
-                )
-                  return toast('同一张脸已绑定其他角色');
+                if (t === 'person' && conflict(value)) return toast('角色卡或参考图已用于其他角色');
                 bind(a, t, value);
                 shell.closeDialog();
                 update();
@@ -2230,14 +2420,16 @@
         case 'importAsset': {
           const upload = k === 'importAsset';
           if (a === 'person') return CS.characters.start(upload ? 'import' : 'posts');
-          if (a === 'pose') {
-            if (!upload) return CS.poseRig.start();
-            CS.navigate('img-poses');
-            return CS.poses.upload();
-          }
-          if (!upload) return CS.startWardrobe();
-          CS.navigate('img-wardrobes');
-          return CS.imageLab.open('costume', 'upload');
+          const receiveAsset = (id, index, use = true) => {
+            Object.assign(bank, library());
+            draw();
+            if (!use) return toast('已存入服装穿搭库');
+            const files = Object.values(bank).filter((x) => x.asset === id && x.kind === a && !x.snapshotOf);
+            if (!Object.keys(g.cast).length) return toast('已入库，绑定人物后可选用');
+            place(files[index] || files[0]);
+          };
+          if (a === 'pose') return upload ? CS.poses.upload(receiveAsset) : CS.poseRig.start();
+          return CS.imageLab.open('costume', upload ? 'upload' : 'create', null, receiveAsset);
         }
         case 'bindCard': {
           const person = cardIdentity(im.characters[+a]);
@@ -2247,21 +2439,45 @@
           const rows = activeRows.filter((row) => !row.noPeople);
           const options = keys.map((key) => [key, '角色 ' + key + ' · ' + (g.cast[key].person?.name || '未指定')]);
           if (next) options.push([next, '新增角色 ' + next]);
+          const targetsFor = (key) =>
+            rows.filter(
+              (row) =>
+                !locked(g, row, key, 'person') && (!g.cast[key] || !row.actors.length || row.actors.includes(key)),
+            );
+          const blocked = (key) => {
+            if (g.locks?.[key]?.person) return '身份已锁定';
+            const targets = targetsFor(key);
+            if (rows.length && !targets.length) return '没有可替换的画面';
+            const conflict = targets.some((row) =>
+              row.actors.some((other) => other !== key && sameIdentity(castFor(g, row, other).person, person)),
+            );
+            if (
+              conflict ||
+              (!rows.length && keys.some((other) => other !== key && sameIdentity(g.cast[other].person, person)))
+            )
+              return '该身份已绑定';
+          };
           const preferred =
-            keys.find((k) => g.cast[k].person?.cardId === person.cardId && !g.locks?.[k]?.person) ||
-            keys.find((k) => !g.cast[k].person) ||
-            next;
+            keys.find((k) => sameIdentity(g.cast[k].person, person) && !blocked(k)) ||
+            keys.find((k) => !g.cast[k].person && !blocked(k)) ||
+            (next && !blocked(next) ? next : null);
           if (!rows.length && g.rows.length) return toast('所选画面均为无人场景');
           popup({
             title: '绑定角色卡 · ' + person.name,
-            body: `<div class="is-form"><div class="hub-refs">${[person, ...person.views].map(image).join('')}</div>
+            body: `<div class="is-form">${identityPanel(person)}
             <p>${esc(person.traits.join('、'))}</p>
             <div class="pm-chips" id="cardSlot">${options.map(([key, name]) => `<button data-slot-key="${key}" aria-pressed="${key === preferred}">${esc(name)}</button>`).join('')}</div>
             <p>${rows.length ? (picks.size ? '已选' : '整组') + ' ' + rows.length + ' 张' : '用于后续画面'}</p></div>`,
             foot: '<button data-close-dialog class="btn btn-secondary">取消</button><button class="btn btn-primary" id="bindIdentity">锁定身份</button>',
             onMount(body, foot) {
               const buttons = body.querySelectorAll('[data-slot-key]');
-              for (const el of buttons) if (g.locks?.[el.dataset.slotKey]?.person) el.disabled = true;
+              for (const el of buttons) {
+                const reason = blocked(el.dataset.slotKey);
+                if (reason) {
+                  el.disabled = true;
+                  el.title = reason;
+                }
+              }
               const confirm = foot.querySelector('#bindIdentity');
               function refreshLabel() {
                 const key = body.querySelector('[data-slot-key][aria-pressed=true]')?.dataset.slotKey;
@@ -2279,24 +2495,16 @@
               foot.querySelector('#bindIdentity').onclick = () => {
                 const key = body.querySelector('[data-slot-key][aria-pressed=true]').dataset.slotKey,
                   fresh = !g.cast[key];
-                if (locked(g, null, key, 'person')) return toast('该身份已锁定');
-                const targets = rows
-                  .filter((row) => !locked(g, row, key, 'person'))
-                  .filter((row) => fresh || !row.actors.length || row.actors.includes(key));
-                if (rows.length && !targets.length) return toast('选中的画面没有该角色');
-                if (
-                  targets.some((row) =>
-                    row.actors.some((other) => other !== key && castFor(g, row, other).person?.img === person.img),
-                  )
-                )
-                  return toast('同一张脸已绑定其他角色');
-                if (fresh) g.cast[key] = {};
+                if (blocked(key)) return toast(blocked(key));
+                const targets = targetsFor(key);
+                if (fresh) g.cast[key] = freshActor(person);
                 if (!picks.size || fresh) g.cast[key].person = person;
                 for (const row of targets) {
                   if (!row.actors.includes(key)) row.actors.push(key);
                   if (picks.size && !fresh) (row.changes[key] ??= {}).person = person;
                   else if (row.changes[key]) delete row.changes[key].person;
                 }
+                if (!picks.size || fresh) ((g.locks ??= {})[key] ??= {}).person = true;
                 if (!picks.size)
                   g.defaultActors = Object.keys(g.cast).filter((k) => k === key || g.defaultActors?.includes(k));
                 shell.closeDialog();
@@ -2393,7 +2601,7 @@
                 return;
               }
               if (kind === 'person') {
-                const unique = photos.filter((x) => !Object.values(g.cast).some((v) => v.person?.img === x.img));
+                const unique = photos.filter((x) => !Object.values(g.cast).some((v) => sameIdentity(v.person, x)));
                 if (unique.length + Object.keys(g.cast).length > 4) {
                   toast('最多四位角色');
                   return false;
@@ -2532,6 +2740,9 @@
         case 'removeBase':
           affected().forEach((x) => (x.base = null));
           break;
+        case 'clearPart':
+          if (['wear', 'pose'].includes(t)) bind(a, t, null);
+          break;
         case 'inherit':
           affected().forEach((x) => {
             if (locked(g, x, a, t)) return;
@@ -2543,6 +2754,8 @@
           if (note && !r.note.includes(note)) r.note = [r.note, note].filter(Boolean).join('\n');
           break;
         }
+        case 'copyPrompt':
+          return T.copyText(compile(g, r).text);
         case 'recipe':
           return A.inspect([(screen === 'review' && chosen(r)?.recipe) || compile(g, r)]);
         case 'preflight':
@@ -2587,7 +2800,7 @@
       if (btn) action(btn.dataset.sg);
     };
     root.ondblclick = (e) => {
-      if (e.target.closest('.sg-card') && selected(g)?.out) board(g);
+      if (!e.target.closest('button') && e.target.closest('.sg-card') && selected(g)?.out) board(g);
     };
     root.onkeydown = (e) => {
       if (e.target.matches('input,textarea,select')) return;
@@ -2604,6 +2817,8 @@
     root.oninput = (e) => {
       const a = e.target;
       if (a.matches('input:not([type]),textarea') && a.dataset.field) change(a.dataset.field, a.value);
+      if (['note', 'prompt'].includes(a.dataset.field) && q('[data-live-prompt]'))
+        q('[data-live-prompt]').textContent = compile(g, selected(g)).text;
       if (a.dataset.field === 'strength') q('output').textContent = a.value + '%';
     };
     root.onchange = async (e) => {
@@ -2672,10 +2887,10 @@
             (panel === 'group' ? g.rows : affected()).some(
               (row) =>
                 row.actors.includes(k) &&
-                row.actors.some((other) => other !== k && castFor(g, row, other).person?.img === person.img),
+                row.actors.some((other) => other !== k && sameIdentity(castFor(g, row, other).person, person)),
             )
           )
-            return toast('同一张脸已绑定其他角色');
+            return toast('角色卡或参考图已用于其他角色');
           bind(k, t, person);
           return update();
         }
@@ -2906,6 +3121,8 @@
               media: photos.map((x, i) => ({ img: x.img, label: '图 ' + pad(i) })),
             })),
           );
+          CS.albums.assign(CS.shelf.posts());
+          if (state.route === 'img-library') CS.albums.resetView(fresh.every((r) => r.photos.length > 1));
           if (state.route === 'img-cases') {
             im.casesPage = 1;
             im.casesSource = im.casesStatus = 'all';
@@ -2921,6 +3138,9 @@
   }
   CS.series = {
     group,
+    shot,
+    compile,
+    asset,
     createWork,
     fromCharacter,
     fromBindings,

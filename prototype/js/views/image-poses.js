@@ -18,8 +18,7 @@
         ...x,
         thumb: img,
         files: [{ img, role: '白模', view: '原机位' }],
-        origin: i === 2 ? '推演提取' : '原帖提取',
-        photo: x.thumb,
+        origin: '白模',
       };
     });
   }
@@ -29,7 +28,7 @@
       im.refs.pose.some(
         (p) => p.id === row.asset && (p.poseAsset || p.files?.some((f) => channels.includes(f.role))),
       ));
-  function store(item) {
+  function store(item, stay = false) {
     const i = im.refs.pose.findIndex((p) => p.id === item.id);
     if (i !== -1) {
       const prev = im.refs.pose[i];
@@ -42,7 +41,8 @@
     im.refs.pose.unshift(item);
     Object.assign(CS.hub.viewState('poses'), { filters: {}, page: 0, query: '', filter: '全部' });
     shell.closeDialog();
-    CS.navigate('img-poses');
+    if (stay) T.persist();
+    else CS.navigate('img-poses');
     shell.toast('已保存白模 · ' + item.name);
   }
   function inspect(item, initial = 0) {
@@ -68,7 +68,7 @@
         function draw() {
           const f = item.files[index];
           body.innerHTML = `<div class="pm-detail"><img src="${esc(f.img)}" alt=""><aside><h3>${esc(item.name)}</h3><p>${esc(f.view || '原机位')} · ${esc(f.role)}</p><div class="pm-files">${item.files.map((v, i) => `<button data-pm-file="${i}" aria-pressed="${index === i}"><img src="${esc(v.img)}" alt=""><small>${esc(v.view || '原机位')} · ${esc(v.role)}</small></button>`).join('')}</div>
-            ${item.atlasSeed ? '<button id="pmEdit" class="btn btn-secondary">调整动作</button>' : ''}${item.photo ? `<h4>来源照片</h4><img class="pm-source" src="${esc(item.photo)}" alt=""><button class="btn btn-secondary" id="pmTrace">从照片创作</button>` : ''}</aside></div>`;
+            ${item.atlasSeed ? '<button id="pmEdit" class="btn btn-secondary">调整动作</button>' : ''}</aside></div>`;
           body.querySelectorAll('[data-pm-file]').forEach(
             (el) =>
               (el.onclick = () => {
@@ -80,10 +80,8 @@
           if (edit)
             edit.onclick = () => {
               const [, yaw, pitch] = CS.atlas.cameras.find((c) => c[0] === f.view);
-              CS.poseRig.start({ ...item, yaw, pitch, pass: f.role }, item.photo);
+              CS.poseRig.start({ ...item, yaw, pitch, pass: f.role });
             };
-          const trace = body.querySelector('#pmTrace');
-          if (trace) trace.onclick = () => CS.poseRig.start(null, item.photo);
           foot.querySelector('#pmDownload').onclick = () =>
             T.download(f.img, [item.name, f.view, f.role].filter(Boolean).join('-'));
           foot.querySelector('#pmUse').onclick = () => {
@@ -95,7 +93,8 @@
       },
     });
   }
-  function upload() {
+  function upload(onImport) {
+    const local = typeof onImport === 'function';
     const files = [];
     let index = 0;
     shell.openDialog({
@@ -110,7 +109,7 @@
         const q = (s) => body.querySelector(s),
           save = foot.querySelector('#pmSave'),
           name = q('#pmTitle');
-        if (CS.series.returnTitle) save.textContent = '导入并带回';
+        if (local || CS.series.returnTitle) save.textContent = '导入并带回';
         function draw() {
           const file = files[index];
           save.disabled = !file;
@@ -185,19 +184,23 @@
           if (new Set(files.map((v) => v.view + v.role)).size !== files.length)
             return shell.toast('同一机位的通道重复');
           const id = T.id();
-          store({
-            id,
-            poseAsset: true,
-            origin: '本地导入',
-            name: name.value.trim(),
-            body: '全身',
-            action: '导入',
-            files,
-            views: [...new Set(files.map((v) => v.view))],
-            variants: [...new Set(files.map((v) => v.role))],
-            thumb: (files.find((v) => v.role === '白模') || files[0]).img,
-            prompt: '仅沿用姿势和机位。',
-          });
+          store(
+            {
+              id,
+              poseAsset: true,
+              origin: '本地导入',
+              name: name.value.trim(),
+              body: '全身',
+              action: '导入',
+              files,
+              views: [...new Set(files.map((v) => v.view))],
+              variants: [...new Set(files.map((v) => v.role))],
+              thumb: (files.find((v) => v.role === '白模') || files[0]).img,
+              prompt: '仅沿用姿势和机位。',
+            },
+            local,
+          );
+          if (local) return onImport(id, index);
           if (CS.series.returnTitle)
             CS.series.bring('pose', id, { poseView: files[index].view, poseVariant: files[index].role });
         };

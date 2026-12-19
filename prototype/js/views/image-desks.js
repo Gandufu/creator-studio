@@ -29,8 +29,7 @@
   const scenes='每镜独立';
   const kinds={char:'身份',main:'场景',style:'风格',pose:'姿势',costume:'服装',baseline:'试拍'};
   function compile(r){
-    const prefix=r.refs.map((v,i)=>`图 ${i+1} · ${v.name}　${v.rule}`);
-    r.text=[...prefix,r.directive||r.input.prompt].join('\n');
+    r.text=CS.reference.compose(r);
     return r;
   }
   function withBaseline(plans,frozen){

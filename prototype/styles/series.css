@@ -917,3 +917,55 @@
 .sg .sg-matrix .sg-photo .sg-person img + img {
   display: none;
 }
+
+.sg .sg-bind .sg-identity {
+  padding: 0;
+  border: 0;
+  height: auto;
+  flex: none;
+  background: none;
+  cursor: zoom-in;
+}
+.sg-identity img {
+  display: block;
+}
+.sg-check-identity {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+}
+.sg-check-identity figure {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 310px;
+  margin: 0;
+}
+.sg-check-identity img {
+  display: block;
+  width: 100%;
+  height: min(40vh, 340px);
+  object-fit: contain;
+  background: var(--bg-canvas);
+  border-radius: 8px;
+}
+.sg-check-identity figcaption {
+  margin-top: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+}
+.sg-check-identity a {
+  color: var(--accent);
+}
+
+/* Face framing for the four demo photographs. The source files stay intact. */
+img[src$='/snow-source1.jpg'] { --portrait-inset: inset(38% 40% 39% 28%); }
+img[src$='/snow-source2.jpg'] { --portrait-inset: inset(21% 13% 53% 47%); }
+img[src$='/book1.jpg'] { --portrait-inset: inset(32% 24% 38% 31%); }
+img[src$='/book0.jpg'] { --portrait-inset: inset(22% 11% 47% 42%); }
+:is(.sg-people, .sg-identity, .sg-check-identity:not(.uncropped), .sg-pics [data-card-index],
+    .dt-references, .dt-four, .dt-plates, .rc-list:has(.rc-origin) .rc-photo) img,
+.sg-person img:first-of-type {
+  object-view-box: var(--portrait-inset, none);
+}

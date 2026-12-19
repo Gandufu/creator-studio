@@ -293,44 +293,6 @@
 .cast-sheet input {
   width: 100%;
 }
-[data-view='character'] .dt-body > section {
-  display: flex;
-  flex-direction: column;
-}
-[data-view='character'] .dt-plates {
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  grid-template-rows: repeat(4, minmax(0, 1fr));
-  gap: 11px 9px;
-  flex: 1;
-  min-height: 0;
-}
-[data-view='character'] .dt-plates button {
-  display: grid;
-  min-height: 0;
-  grid-template-rows: minmax(0, 1fr) 18px;
-  gap: 4px;
-}
-[data-view='character'] .dt-four {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-}
-[data-view='character'] .dt-four :is(img, i) {
-  height: clamp(96px, 14vh, 192px);
-  aspect-ratio: auto;
-}
-[data-view='character'] .dt-plates :is(img, i) {
-  min-height: 0;
-  height: 100%;
-  margin: 0;
-  aspect-ratio: auto;
-}
-[data-view='character'] .dt-plates button span {
-  white-space: nowrap;
-}
-[data-view='character'] .origin-url {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
 .pm-list .rc-photo {
   aspect-ratio: 1.18;
   background: #e4e5e8;
@@ -715,4 +677,128 @@
 .sg .sg-assets .sg-kind button {
   height: 28px;
   padding: 0 7px;
+}
+
+/* Shared character catalog and casting dialog */
+.rc-library.rc-list.page-wide {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px clamp(20px, 2vw, 42px) 12px;
+}
+.rc-browser .at-facets section {
+  padding: 13px 0;
+}
+.rc-browser .at-facets h4 small {
+  color: var(--ink-3);
+  font-weight: 400;
+  margin-left: 8px;
+}
+.rc-browser [data-rc-key] small {
+  margin-left: 6px;
+  opacity: 0.8;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.rc-browser .at-facets section button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.rc-browser .at-facets [data-rc-key='groups'] {
+  font-size: 13px;
+  padding: 6px 10px;
+}
+.rc-browser .at-right {
+  padding-top: 16px;
+  gap: 16px;
+}
+.rc-library .rc-browser .rc-grid,
+.rc-browser.at-dialog .rc-grid {
+  grid-template-columns: repeat(auto-fill, minmax(clamp(190px, 14.4vw, 320px), 1fr));
+  gap: 24px 16px;
+}
+.rc-browser .rc-main {
+  cursor: pointer;
+  text-align: left;
+  padding: 0;
+}
+.rc-browser .rc-photo {
+  aspect-ratio: 1.06;
+}
+.rc-browser .rc-photo img.rc-extra {
+  position: absolute;
+  right: 9px;
+  bottom: 9px;
+  height: 31%;
+  width: 26%;
+  box-shadow: 0 2px 8px #0005;
+  border: 2px solid var(--bg-surface);
+  border-radius: 7px;
+}
+.rc-browser .rc-tags,
+.rc-browser .rc-meta {
+  font-size: 12px;
+  line-height: 1.6;
+}
+.rc-browser .rc-tags {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-2);
+}
+.rc-browser .rc-main strong {
+  margin: 10px 0 4px;
+  color: var(--ink-1);
+  font-size: 15px;
+}
+.rc-browser .rc-meta {
+  margin-top: 3px;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.rc-browser .rc-bottom {
+  margin-top: 9px;
+  padding-top: 9px;
+}
+.rc-browser .rc-bottom button {
+  color: var(--accent);
+}
+.rc-browser .rc-bottom [data-open-board] {
+  color: var(--ink-2);
+}
+.rc-browser .rc-item[data-active='true'] .rc-photo {
+  outline: 2px solid var(--accent);
+}
+.rc-browser .rc-item:has(button:disabled) {
+  opacity: 0.48;
+}
+.rc-browser .rc-item button:disabled {
+  cursor: not-allowed;
+}
+.rc-browser .rc-main:hover,
+.rc-browser .rc-main:focus-visible {
+  background: none;
+}
+.rc-browser .hub-empty {
+  grid-column: 1 / -1;
+}
+.rc-browser .rc-pager {
+  padding: 0;
+}
+.rc-browser .rc-photo img {
+  object-view-box: var(--portrait-inset, none);
+}
+.rc-browser .rc-name {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  justify-content: space-between;
+  min-width: 0;
+}
+.rc-browser .rc-name small {
+  font-size: 11px;
+  color: var(--ink-3);
+  flex: none;
+  font-variant-numeric: tabular-nums;
 }
