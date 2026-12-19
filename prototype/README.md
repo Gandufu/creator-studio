@@ -1,6 +1,6 @@
 # Creator Studio 交互原型
 
-在仓库根目录运行 `python3 -m http.server 4409 --bind 127.0.0.1 --directory prototype`。草稿、导入图与评论保存在当前浏览器，使用同一地址恢复。示例链接会载入示例搭配。正式开发以[首期需求](../specs/00-overview/01-product-vision.md)为准。
+在仓库根目录运行 `python3 -m http.server 4409 --bind 127.0.0.1 --directory prototype`。草稿、导入图与评论保存在当前浏览器，使用同一地址恢复。示例链接会载入示例搭配。[MCP 与设置](http://localhost:4409/?route=settings&theme=dark)展示接入和存储配置。正式版首期必须打通外部 AI 调用和 Google Drive 自动存储，详见[首期需求](../specs/00-overview/01-product-vision.md)。
 
 ## AI创作台
 

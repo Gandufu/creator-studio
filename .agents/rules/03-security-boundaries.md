@@ -8,7 +8,7 @@
      - 素材使用范围与版权状态升级（`待核对` → `自有` / `已获许可`）；
      - 案例或作品公开入馆（`draft` → `published`）；
      - 外部自媒体平台发布；
-     - 签发/撤销 MCP 令牌、开启「新产物自动同步」或断开 Google Drive 连接。
+     - 签发/撤销 MCP 令牌、变更 Google Drive 授权、自动保存或目标目录，或断开连接。
 3. **凭据与令牌保护（本机与云服务器统一加密）**：
    - MCP 令牌仅在创建完成弹窗中展示一次（默认掩码），数据库仅存 SHA-256 哈希，不得输出到日志、聊天记录或代码仓。
    - Google OAuth Client Secret、Refresh Token 与所有云模型 API Key 统一经 `AES-256-GCM`（环境变量 `APP_ENCRYPTION_KEY`）加密后落 PostgreSQL，表单留空即保留原值，绝不明文落库或写入导出包。

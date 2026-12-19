@@ -9,6 +9,9 @@ DECLARE
     output_id uuid; material uuid:=gen_random_uuid(); rev uuid:=gen_random_uuid();
     face uuid:=gen_random_uuid(); job uuid:=gen_random_uuid(); album uuid:=gen_random_uuid();
     first_item uuid:=gen_random_uuid(); k integer; n integer;
+    tok uuid:=gen_random_uuid(); call_key uuid:=gen_random_uuid(); proposal uuid:=gen_random_uuid();
+    paid_run uuid:=gen_random_uuid(); attempt uuid:=gen_random_uuid();
+    conn uuid:=gen_random_uuid(); mapping uuid:=gen_random_uuid();
 BEGIN
     INSERT INTO users(id,email,password_hash) VALUES (u,'test@example.invalid','stub');
     INSERT INTO workspaces(id,name) VALUES (w,'A'),(other_w,'B');
@@ -152,7 +155,7 @@ BEGIN
         RAISE EXCEPTION 'accepted 5 of 6';
     EXCEPTION WHEN check_violation THEN NULL; END;
     BEGIN
-        UPDATE image_assets SET origin='mock' WHERE workspace_id=w
+        UPDATE image_assets SET origin='mock',cloud_policy='test' WHERE workspace_id=w
           AND id=(SELECT output_asset_id FROM shot_versions WHERE workspace_id=w AND id=candidate);
         SET CONSTRAINTS ALL IMMEDIATE;
         RAISE EXCEPTION 'accepted mock output';
@@ -181,6 +184,122 @@ BEGIN
     INSERT INTO imported_bindings(workspace_id,item_id,actor_slot,kind,revision_id) VALUES (w,first_item,1,'person',rev);
     SET CONSTRAINTS ALL IMMEDIATE;
     IF (SELECT count(*) FROM gallery_items WHERE workspace_id=w)<>7 THEN RAISE EXCEPTION 'expected 6 + 1'; END IF;
+    -- MCP 付费提案与自动执行共用图像运行表，模式互斥。
+    INSERT INTO mcp_tokens(workspace_id,id,owner_id,label,prefix,token_hash,scopes,currency,daily_limit_minor,daily_call_limit,expires_at)
+      VALUES (w,tok,u,'test','stub',decode(repeat('01',32),'hex'),ARRAY['read','propose','paid_exec'],'CNY',100,2,now()+interval '2 days');
+    BEGIN
+        INSERT INTO mcp_tokens(workspace_id,id,owner_id,label,prefix,token_hash,scopes,currency,expires_at)
+          VALUES (w,gen_random_uuid(),u,'bad','stub',decode(repeat('02',32),'hex'),ARRAY['paid_exec'],'CNY',now()+interval '2 days');
+        RAISE EXCEPTION 'paid access without limits';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    INSERT INTO active_canvas_selections(workspace_id,user_id,node_id,task_id,selection,expires_at)
+      VALUES (w,u,'image:example:pose-A',t,'{}',now()+interval '5 minutes');
+    INSERT INTO mcp_calls(workspace_id,id,token_id,tool,idempotency_ref,request_hash,task_id,status)
+      VALUES (w,call_key,tok,'image_generate','approve',repeat('3',64),t,'succeeded');
+    BEGIN
+        INSERT INTO mcp_calls(workspace_id,id,token_id,tool,idempotency_ref,request_hash,task_id,status)
+          VALUES (w,gen_random_uuid(),tok,'image_generate','approve',repeat('3',64),t,'received');
+        RAISE EXCEPTION 'duplicate MCP write';
+    EXCEPTION WHEN unique_violation THEN NULL; END;
+    INSERT INTO mcp_proposals(workspace_id,id,task_id,call_id,plan_hash,payload,limit_minor,currency,expires_at)
+      VALUES (w,proposal,t,call_key,repeat('3',64),'{}',100,'CNY',now()+interval '15 minutes');
+    BEGIN
+        UPDATE mcp_proposals SET status='approved' WHERE workspace_id=w AND id=proposal;
+        RAISE EXCEPTION 'approval without review or run';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    UPDATE mcp_proposals SET status='rejected',reviewed_by=u,reviewed_at=now() WHERE workspace_id=w AND id=proposal;
+    BEGIN
+        UPDATE image_runs SET budget_token_id=tok,limit_minor=100,currency='USD' WHERE workspace_id=w AND id=trial;
+        RAISE EXCEPTION 'wrong budget currency';
+    EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+    INSERT INTO image_runs(workspace_id,id,task_id,requested_by,operation,idempotency_key,request_hash,draft_revision,plan,currency,limit_minor,budget_token_id)
+      VALUES (w,paid_run,t,u,'reroll','paid',repeat('4',64),1,'{}','CNY',100,tok);
+    SELECT sh.id,sh.group_id INTO s,g FROM image_shots sh JOIN image_groups gr
+      ON (gr.workspace_id,gr.id)=(sh.workspace_id,sh.group_id) WHERE sh.workspace_id=w AND gr.group_no=1 AND sh.shot_no=1;
+    v:=gen_random_uuid(); job:=gen_random_uuid();
+    INSERT INTO shot_versions(workspace_id,id,task_id,group_id,shot_id,run_id,version_no,
+        origin,input_hash,prompt_revision,auto_prompt,final_prompt,provider,model)
+      VALUES (w,v,t,g,s,paid_run,2,'generation',repeat('4',64),'photo-v1','逆光','逆光','fixture','fixture');
+    INSERT INTO studio_jobs(workspace_id,id,run_id,version_id) VALUES (w,job,paid_run,v);
+    INSERT INTO model_attempts(workspace_id,id,job_id,attempt_no,provider_request_key,status,reserved_minor)
+      VALUES (w,attempt,job,1,'charge-1','reserved',70);
+    INSERT INTO mcp_budget_ledger(workspace_id,token_id,run_id,job_id,attempt_id,idempotency_ref)
+      VALUES (w,tok,paid_run,job,attempt,'charge-1');
+    UPDATE model_attempts SET status='failed',charged_minor=60,finished_at=now() WHERE workspace_id=w AND id=attempt;
+    attempt:=gen_random_uuid();
+    INSERT INTO model_attempts(workspace_id,id,job_id,attempt_no,provider_request_key,status,reserved_minor)
+      VALUES (w,attempt,job,2,'charge-2','reserved',41);
+    BEGIN
+        INSERT INTO mcp_budget_ledger(workspace_id,token_id,run_id,job_id,attempt_id,idempotency_ref)
+          VALUES (w,tok,paid_run,job,attempt,'charge-2');
+        RAISE EXCEPTION 'over daily spend';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    UPDATE model_attempts SET reserved_minor=40 WHERE workspace_id=w AND id=attempt;
+    INSERT INTO mcp_budget_ledger(workspace_id,token_id,run_id,job_id,attempt_id,idempotency_ref)
+      VALUES (w,tok,paid_run,job,attempt,'charge-2');
+    UPDATE model_attempts SET status='failed',charged_minor=0,finished_at=now() WHERE workspace_id=w AND id=attempt;
+    attempt:=gen_random_uuid();
+    INSERT INTO model_attempts(workspace_id,id,job_id,attempt_no,provider_request_key,status,reserved_minor)
+      VALUES (w,attempt,job,3,'charge-3','reserved',1);
+    BEGIN
+        INSERT INTO mcp_budget_ledger(workspace_id,token_id,run_id,job_id,attempt_id,idempotency_ref)
+          VALUES (w,tok,paid_run,job,attempt,'charge-3');
+        RAISE EXCEPTION 'over daily calls';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    UPDATE mcp_tokens SET daily_call_limit=3,revoked_at=now() WHERE workspace_id=w AND id=tok;
+    BEGIN
+        INSERT INTO mcp_budget_ledger(workspace_id,token_id,run_id,job_id,attempt_id,idempotency_ref)
+          VALUES (w,tok,paid_run,job,attempt,'charge-3');
+        RAISE EXCEPTION 'revoked budget';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+
+    -- 存储独立于审核，只接受同工作区、同原件的可信回执。
+    INSERT INTO drive_connections(workspace_id,id,owner_id,account_ref,root_folder_id,refresh_encrypted)
+      VALUES (w,conn,u,'fixture','root','v1:fixture');
+    BEGIN
+        UPDATE drive_connections SET auto_sync=true WHERE workspace_id=w AND id=conn;
+        RAISE EXCEPTION 'missing sync confirmation';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    UPDATE drive_connections SET auto_sync=true,confirmed_by=u,confirmed_at=now() WHERE workspace_id=w AND id=conn;
+    INSERT INTO drive_folder_maps(workspace_id,connection_id,folder_key,folder_id) VALUES (w,conn,'generations','folder');
+    UPDATE image_assets SET cloud_policy='task_only' WHERE workspace_id=w AND id=tmp;
+    BEGIN
+        INSERT INTO drive_files(workspace_id,id,connection_id,folder_id,asset_id,blob_id,expected_sha256,expected_bytes)
+          VALUES (w,gen_random_uuid(),conn,'folder',tmp,file_id,repeat('a',64),100);
+        RAISE EXCEPTION 'private input uploaded';
+    EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+    INSERT INTO drive_files(workspace_id,id,connection_id,folder_id,asset_id,blob_id,expected_sha256,expected_bytes)
+      VALUES (w,mapping,conn,'folder',output_id,file_id,repeat('a',64),100);
+    INSERT INTO drive_sync_jobs(workspace_id,id,file_id) VALUES (w,gen_random_uuid(),mapping);
+    BEGIN
+        INSERT INTO drive_sync_jobs(workspace_id,id,file_id) VALUES (w,gen_random_uuid(),mapping);
+        RAISE EXCEPTION 'duplicate upload';
+    EXCEPTION WHEN unique_violation THEN NULL; END;
+    UPDATE drive_sync_jobs SET state='retrying',confirmed_bytes=50 WHERE workspace_id=w AND drive_sync_jobs.file_id=mapping;
+    BEGIN
+        UPDATE drive_sync_jobs SET confirmed_bytes=101 WHERE workspace_id=w AND drive_sync_jobs.file_id=mapping;
+        RAISE EXCEPTION 'offset exceeds original size';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+        UPDATE drive_files SET remote_file_id='stored',remote_parent_id='other',remote_bytes=100,
+          remote_sha256=repeat('a',64),verified_at=now() WHERE workspace_id=w AND id=mapping;
+        RAISE EXCEPTION 'wrong folder';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+        UPDATE drive_sync_jobs SET state='verified',confirmed_bytes=100 WHERE workspace_id=w AND drive_sync_jobs.file_id=mapping;
+        RAISE EXCEPTION 'unverified cloud file';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+        UPDATE drive_files SET remote_file_id='stored',remote_parent_id='folder',remote_bytes=100,
+          remote_sha256=repeat('b',64),verified_at=now() WHERE workspace_id=w AND id=mapping;
+        RAISE EXCEPTION 'wrong checksum';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    UPDATE drive_files SET remote_file_id='stored',remote_parent_id='folder',remote_bytes=100,
+      remote_sha256=repeat('a',64),verified_at=now() WHERE workspace_id=w AND id=mapping;
+    UPDATE drive_sync_jobs SET state='verified',confirmed_bytes=100 WHERE workspace_id=w AND drive_sync_jobs.file_id=mapping;
+    UPDATE drive_connections SET auto_sync=false,refresh_encrypted=NULL,disconnected_at=now() WHERE workspace_id=w AND id=conn;
+    IF NOT EXISTS (SELECT 1 FROM drive_files WHERE workspace_id=w AND id=mapping AND verified_at IS NOT NULL)
+    THEN RAISE EXCEPTION 'receipt lost on disconnect'; END IF;
 END
 $test$;
 ROLLBACK;

@@ -6,9 +6,11 @@
 
 ## 发布边界
 
-只实现图像创作五个入口和支撑它们的登录、存储、模型配置、异步执行与审计。没有项目选择器，不要求先建项目。生成记录允许区分手动与 AI 来源。首期用同一领域服务接收授权调用方的生图请求，用样例验证 AI 来源，不把独立 MCP 服务或插件安装作为首发条件。
+图像创作、[MCP 与图像 Skills](../02-modules/04-mcp-collaboration.md)、[Google Drive](../02-modules/05-google-drive-delivery.md)共同构成首期。网页用户和外部 AI 使用同一套素材、生成计划、执行记录、审核和图库。接入设置、模型配置、授权、计费、存储与审计随首期交付。外部 AI 可以独立操作，不依赖创作台页面保持打开。
 
-[页面与路由](02-information-architecture.md)对应当前原型。[延期清单](../03-implementation/deferred.md)单列其余模块。旧的跨业务任务编号不再用于排期。
+经用户授权开启后，所有导入图片和每个生成版本默认自动保存到 Google Drive，试拍与未审核结果也要保存。成品组图库只收纳明确导入的参考和人工通过的生成结果。云端文件、照片版本与成品条目各自可追溯。
+
+[页面与路由](02-information-architecture.md)对应当前原型。[延期清单](../03-implementation/deferred.md)只列暂缓的五项业务。
 
 ## 需求追踪
 
@@ -26,6 +28,11 @@
 | IMG-10 | 浏览组图、全部图片与风格，检索、导入和复用 | [图库](../02-modules/02-image-review.md) | T4 | A10 |
 | IMG-11 | 本机和云端工作区隔离、权限、文件与模型凭据安全 | [架构](../01-architecture/01-system-architecture.md) | T0、T1 | A11 |
 | IMG-12 | 追踪实际执行、失败原因、重做范围和费用 | [契约](../01-architecture/04-api-and-worker-contracts.md) | T1、T3、T4 | A12 |
+| IMG-13 | 外部 AI 通过 MCP 检索、导入、生成、查询、复用和读取反馈 | [MCP](../02-modules/04-mcp-collaboration.md) | T0、T2、T3、T4 | A13 |
+| IMG-14 | 管理令牌、提案、付费上限、撤销与调用审计 | [授权](../02-modules/04-mcp-collaboration.md) | T0、T1、T3 | A14 |
+| IMG-15 | 连接 Google Drive，确定默认存储位置与图片范围 | [云盘](../02-modules/05-google-drive-delivery.md) | T0、T1 | A15 |
+| IMG-16 | 逐张自动保存、断线续传、校验、回读和故障恢复 | [同步](../02-modules/05-google-drive-delivery.md) | T1、T3、T4 | A16 |
+| IMG-17 | 在外部 AI 安装图像 Skill，用编号或临时照片试拍、续拍与改进 | [联合验收](../03-implementation/acceptance-checklist.md) | T2、T3、T4 | A17 |
 
 ## 判断有没有减少抽卡
 

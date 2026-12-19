@@ -8,8 +8,8 @@ description: 以 Spec-Driven Development 方式维护 Creator Studio 的四层�
 ## 核心原则
 
 1. **先画闭环，再落页面**：任何功能必须回溯至 `specs/00-overview/product-architecture.svg` 的四层职责之一（01 上层业务应用 / 02 专业创作能力 / 03 共用创作基础 / 04 外部工具与基础设施），并确认“入口 → 决策 → 产物归档 → 追溯复用”四步闭环完整。
-2. **首期导航**按 `specs/00-overview/02-information-architecture.md` 的五个图像入口检查，其他模块只在 `specs/03-implementation/deferred.md` 记录。
-3. **需求编号可追踪**：对照 `specs/00-overview/01-product-vision.md` 中的 IMG-01 至 IMG-12 需求表，确保首期生图能力零遗漏，同时诚实区分“原型验证”与“实机引擎接通”。
+2. **首期导航**按 `specs/00-overview/02-information-architecture.md` 的五个图像入口与「MCP 与设置」检查，MCP、图像 Skill 和 Drive 随首期交付。暂缓的五个业务模块只在 `specs/03-implementation/deferred.md` 记录。
+3. **需求编号可追踪**：对照 `specs/00-overview/01-product-vision.md` 中的 IMG-01 至 IMG-17 需求表，确保首期生图能力零遗漏，同时诚实区分“原型验证”与“实机引擎接通”。
 
 ## 执行步骤
 

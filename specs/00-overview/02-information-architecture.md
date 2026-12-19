@@ -1,6 +1,6 @@
 # 02 · 图像创作信息架构
 
-正式首期保留下面五个并列入口。原型用 `?route=…` 定位，正式 Web 使用 React Router。列表和编辑页共享顶栏面包屑，不再叠加整排工作区切换标签。工作区是权限和数据边界，不承担项目分类。
+正式首期保留下面五个并列入口。原型用 `?route=…` 定位，正式 Web 使用 React Router。列表和编辑页共享顶栏面包屑，不再叠加整排工作区切换标签。工作区仅隔离成员、权限和数据。
 
 | 入口 | 原型路由 | 正式路径 | 默认内容与下一步 |
 |---|---|---|---|
@@ -9,6 +9,10 @@
 | 动作姿势库 | `img-poses` | `/studio/image/poses` | 动作、视角、通道、道具。选指定视图用于生成 |
 | 服装穿搭库 | `img-wardrobes` | `/studio/image/outfits` | 风格、形制、材质、颜色。按套维护参考视图 |
 | 成品组图库 | `img-library` | `/studio/image/gallery` | 默认组图。按人物、风格、编号检索，切换全部图片或按风格浏览 |
+
+## MCP 与设置
+
+沿用原型独立的 [MCP 与设置](http://localhost:4409/?route=settings&theme=dark) 入口，正式版包含 `/settings/mcp`（接入、权限、提案、调用记录）、`/settings/models`（模型和费用）与 `/admin/drive`（账号、目标目录、自动保存与同步队列）。它们和五个图像入口均为首期必做。AI 可从 `/mcp` 或本机 Stdio 发起创作。网页确认提案直接打开 `/studio/image?proposal=<id>`，审片链接定位到对应组和张。
 
 ## 页内操作
 

@@ -1,6 +1,6 @@
 # 04 · 图像 API、事件与队列契约
 
-本页约定正式工程的 `/api/v1`。原型不依赖这些接口。路径中的 ID 使用 UUID。请求与响应使用 camelCase，数据库使用 snake_case，时间采用 UTC ISO 8601。工作区、用户与来源由服务端注入。
+网页 REST 统一使用 `/api/v1`，MCP 独立挂载在同一 FastAPI 的 `/mcp`。原型不依赖这些接口。路径中的 ID 使用 UUID。请求与响应使用 camelCase，数据库使用 snake_case，时间采用 UTC ISO 8601。工作区、用户与来源由服务端注入。
 
 ## 统一约定
 
@@ -31,6 +31,25 @@
 | `POST /image/albums/import`、`POST /image/albums/:id/reuse` | 导入已校验外部图片和出处。复用选项为单张搭配、整组、构图或风格。生成独立草稿，显式存模板时分配编号 |
 | `POST /image/exports` | 指定授权资产或相册 ID，签发单图或组包下载。兑换时原子写入以票据 UUID 为主键的消费审计，重放拒绝 |
 
+## MCP 与存储接口
+
+以下网页接口沿用 `/api/v1`。Owner 在网页执行授权变更。管理操作校验登录、角色、来源、CSRF 并写审计。所有 MCP 请求通过官方 Python SDK，经同一领域服务执行，不依赖前端路由。
+
+| 接口 | 行为 |
+|---|---|
+| `GET /mcp/tokens`、`POST /mcp/tokens`、`POST /mcp/tokens/:id/revoke` | 签发时一次显示令牌，列表只显示前缀、授权和额度，撤销阻止新增派发 |
+| `PUT /mcp/selection`、`DELETE /mcp/selection` | 200ms 防抖，校验成员有权读取目标节点，离开或清空选区时删除，超时不返回 |
+| `GET /mcp/calls`、`GET /mcp/proposals`、`POST /mcp/proposals/:id/decision` | 查询脱敏记录和待确认内容，网页决定 adopt、reject 或 approve。批准校验计划摘要与价格，以提案 ID 幂等创建一次运行 |
+| `POST /image/uploads`、`PUT /image/uploads/:id` | 申请短时单次上传凭证，分块提交并校验图片，得到与成员绑定的 receiptId。Picker 也由服务验证后发放受权回执。MCP 不传本机绝对路径 |
+| `PUT /drive/config`、`POST /drive/oauth/start`、`GET /drive/oauth/callback` | 配置客户端 ID 和密钥，启动授权。回调校验 state、回调地址、PKCE 和工作区成员，网页响应不含刷新令牌 |
+| `GET /drive/connection`、`GET /drive/folders`、`POST /drive/folders` | 读取脱敏连接和可访问目录，支持分页、Picker、显式新建或验证指定 ID |
+| `PUT /drive/destination`、`PUT /drive/auto-sync`、`POST /drive/disconnect` | 确认账号和目标、自动保存与补传范围。断开后不删除远端数据 |
+| `GET /drive/jobs`、`POST /drive/jobs/:id/retry`、`POST /drive/jobs/:id/cancel` | 按资产、任务和状态查回执。重试只恢复文件同步，不新建生成运行 |
+
+工具名称、参数与资源见 [MCP 契约](../contracts/mcp-tools.schema.json)和[权限表](../02-modules/04-mcp-collaboration.md)。校验器预注册 [image-plan-v1](../contracts/image-plan-v1.schema.json) 的 URN。`tools/call` 的 params 由 name 和 arguments 组成。写操作必传 idempotencyRef，同键不同摘要冲突。先验证令牌、成员和范围，再返回重放结果。`image_generate` 省略 mode 时按 propose 处理，免费执行显式指定 free。计划过期需重新解析。不得通过草稿、回传或导入跳过审核。
+
+工具返回结构化结果和简短文本。草稿返回 taskId、revision，解析返回 planHash、targets、图序、提示词、预估费用与币种，提案返回 proposalId、expiresAt、reviewUrl，执行返回 runId，查询返回分组、版本、预览句柄、执行状态与同步状态。错误通过 isError 与业务错误码表达，区分权限不足、需确认、预算不足、输入失效、云盘失权与待对账。客户端断线可按 ID 继续查询。
+
 ## 计划和派发
 
 照片计划以 [JSON Schema](../contracts/image-plan-v1.schema.json) 和[三组六张示例](../contracts/image-plan-v1.example.json)为准。示例编号仅用于测试夹具。A/B 分人，数组下标加 1 为组号和张号。单人禁止出现 B。缺失人像、穿搭、动作字段等同 `mode=random`。`number` 采用正整数，界面补足三位。`revisionId/viewId` 可指定，解析后必须绑定到同一有效素材。临时身份只能使用当前任务的上传资产。整组复用以 `sourceItemId` 追溯原条目，`outfitOverrides` 仅保留原相册已确认的逐张穿搭差异，服务校验来源与修订，未设置差异时继承当组穿搭。服务另验各组等长、视图类别、访问权、数量限制、有效提示词和基准依赖。
@@ -42,11 +61,15 @@
 ## 队列、费用和事件
 
 1. 事务内发 `NOTIFY studio_job_ready`，提交后生效，另有轮询兜底。按工作区与队列筛选到期的 queued、retrying，依次按 priority、run_after、created_at、id 排序，`FOR UPDATE SKIP LOCKED` 限量领取。标记 running、租约持有者与截止时间后提交，远程调用不占数据库事务。
-2. 锁定 `image_runs` 行，在同一币种内将已结算实扣与未结算预留合计。加本次预留不得超过已确认上限。记 `model_attempts` 和唯一供应商请求键后调用。免费上限为零。没有明确价格或计费上限时禁止付费执行。
+2. 自动付费先锁定 `mcp_tokens` 行，验证成员、令牌、额度和币种，再锁定 `image_runs` 行，在同一币种内将已结算实扣与未结算预留合计。加本次预留不得超过已确认上限。记 `model_attempts` 和唯一供应商请求键。自动扣费还须同事务写 `mcp_budget_ledger`，通过双限额后提交再调用。免费上限为零。没有明确价格或计费上限时禁止付费执行。
 3. 续租、提交结果和释放租约均校验持有者及本次领取序号。失联、超时或租约过期先按供应商请求键核对。已发送但结论不明时标记 unknown，保留额度，禁止再扣。确认未受理或可安全重试才退避重试。相同供应商键的网络重放不新增实扣。主动重做必须新操作。
 4. 成功结果写入文件后再提交版本。过期结果不覆盖新目标。失败保存错误和已知实扣，尚未核实的金额保持空值。任务状态由各张汇总，部分成功仍可预览。停止执行、取消审核与退费彼此独立。
 5. 通过审核锁定组，校验 pending、修订和全部目标，写 reviewed_by、审核时间、成品条目、封面、事件与审计。已通过组的相同批准请求返回已有相册，已取消组需先恢复。导入不伪造通过事件。
 6. `GET /api/v1/events/stream` 以工作区内单调序号为 SSE id，支持 `Last-Event-ID`。事件包括 `run.started`、`shot.updated`、`run.finished`、`group.approved`、`group.cancelled`、`group.restored`，仅携带资源 ID、状态和修订。业务写入与事件同事务。重连按序补发，客户端去重。游标过期则重取列表与详情。查询鉴权与 REST 相同。
+
+## Drive 消费者
+
+按 [Drive 同步规则](../02-modules/05-google-drive-delivery.md)单独领取 `drive_sync_jobs`。PG 行锁与租约策略沿用生图队列。领取、恢复、写回均重新核对连接 ID、账号、目标、自动同步授权与租约。加密保存断点会话。校验成功才将状态改为 verified。断线、过期、限流、重试、换账号均禁止重新派发生图。对照片任务发送 `drive.updated`，对无任务的导入图片按资产 ID 刷新队列与文件状态。
 
 ## 环境变量
 
@@ -55,4 +78,5 @@
 | 服务 | `APP_MODE=local/server`、`APP_ROLE=api/worker`、`HOST`、`PORT`、`PUBLIC_BASE_URL`。本机只监听回环地址，默认 4390 |
 | 数据 | `DATABASE_URL`、`DATABASE_URL_TEST` 必须隔离。生产独立生成 `APP_ENCRYPTION_KEY`、`APP_SIGNING_SECRET`，各 32 字节随机值。初始化 Owner 使用一次性引导凭据 |
 | 存储 | `STORAGE_DRIVER=local-cas/s3`、`CAS_ROOT`、`MAX_UPLOAD_BYTES` 上限 4294967296。对象存储按需配置 `S3_ENDPOINT`、`S3_REGION`、`S3_BUCKET`、`S3_ACCESS_KEY_ID`、`S3_SECRET_ACCESS_KEY` |
+| 接入 | `PUBLIC_BASE_URL` 决定 MCP 地址与 OAuth 回调。Google 客户端密钥加密存入 `provider_credentials`，刷新凭据存入 `drive_connections`。Stdio 从进程环境读取令牌，禁止写入配置样例和日志 |
 | 测试 | `ENABLE_MOCK_PROVIDERS=true`，测试目录与真实工作区隔离。示例环境文件不写可用密钥 |

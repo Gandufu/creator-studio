@@ -5,31 +5,17 @@ description: 实现与维护 Creator Studio 的 Figma MCP 形态服务（Streama
 
 # MCP v3 Integration Skill（Figma MCP 形态与分级治理闭环）
 
-## 权威契约
+## 首期契约
 
-- 延期范围见 `specs/03-implementation/deferred.md`，恢复开发时先补 MCP 专属规格与验收。
-- 协议与 Schema 契约：`specs/01-architecture/04-api-and-worker-contracts.md`、`specs/contracts/deferred/mcp-tools.schema.json`
-- 恢复时在 `specs/01-architecture/03-database-schema.md` 补充数据库契约（`mcp_tokens`、`mcp_budget_ledger`、`mcp_proposals`、`active_canvas_selections`）
-- 现有设置演示见 `prototype/js/views/settings-suite.js`。
+- [MCP 与图像 Skills](../../../specs/02-modules/04-mcp-collaboration.md)、[工具参数](../../../specs/contracts/mcp-tools.schema.json)、[照片计划](../../../specs/contracts/image-plan-v1.schema.json)、[接口](../../../specs/01-architecture/04-api-and-worker-contracts.md)与[数据库](../../../specs/01-architecture/03-database-schema.md)必须同步。
+- 复用 FastAPI 服务层和 PG 队列。Streamable HTTP 和 Stdio 均校验令牌及成员权限，禁止绕过鉴权。接入页位于「MCP 与设置」。
 
-## 完整闭环 4 要素（严禁缺项）
+## 交付检查
 
-1. **授权管理（工作区级 / 单项目最小权限令牌）**：
-   - 每个令牌绑定 `workspace_id`、可选单项目 `project_id`（`NULL` 为工作区级，非 `NULL` 锁单项目）、有效天数（1–90 天）、每日预算硬顶（`daily_budget_usd_cents` / `daily_call_limit`，默认 `0` 禁止直接付费执行）以及 5 项标准 `scopes`：
-     1. `read`（Tier 0：读取项目与进度、资料空间、案例与画布选区）
-     2. `local_exec`（Tier 1：项目管理、文档 6 端编译、FFmpeg 渲染、获取签名下载链接）
-     3. `ingest`（Tier 1：写入案例草稿与采集队列）
-     4. `propose`（Tier 2 默认：提交待审 AI 提案，由创作者网页确认）
-     5. `paid_exec`（Tier 2 可选：在 `mcp_budget_ledger` 原子锁扣与每日硬顶内直跑付费模型）
-   - 撤销操作弹出 1 句话确认弹窗，令牌立即失效但保留历史项目与提案。
-2. **2 步安全签发弹窗**：
-   - Step 1 表单提交 → Step 2 **仅展示一次令牌**：支持掩码显隐、复制令牌、一键复制 Streamable HTTP 配置卡片（供 Muse / Antigravity / Codex / Claude Code / Cursor 1 行接入）与下载 `mcp.env`。
-3. **4 Resources + 12 Tools + AI 提案直通闭环（`/mcp` → `/studio/image?proposal=<id>`）**：
-   - 4 类 Resources：`studio://projects`、`studio://projects/{project_id}/spec`、`studio://space/assets`、`studio://canvas/selection`；
-   - 12 个标准 Tools 严格 1:1 对齐 `specs/contracts/deferred/mcp-tools.schema.json`；
-   - AI 提案卡片展示来源案例、参数锁 Chips 与参考图，提供人工 3 动作：`退回` / `送入创作台 →` / `采纳为草稿`。
-4. **访问与扣费审计 + `? 接入指引` 抽屉**：
-   - 记录时间、工具、项目、Token 前缀、操作与预估/实扣费用；接入说明以结构化代码卡收入右侧 `?` 抽屉，严禁贴长段 README 或免责墙。
+1. 工作区内签发 1–90 天令牌，read、local_exec、ingest、propose、paid_exec 按需授予。默认禁止自动扣费。Owner 开启 paid_exec 必须设正数金额与次数日限额。撤销立即阻止新调用并保留记录。
+2. 签发分两步，确认授权后仅显示一次令牌，支持掩码显隐与复制。客户端配置只写凭据引用，禁止将令牌保存在页面状态、说明文档或仓库。
+3. 实现 4 类资源与 12 个工具，校验参数、工作区、对象归属、幂等键和费用。人工与 AI 共用图像服务。网页可按 `/studio/image?proposal=<id>` 退回、采纳或批准。费用确认、试拍确认、云盘保存和审核入库相互独立。
+4. 审计保留时间、工具、令牌前缀、任务、组、运行与费用。仅通过授权记录读取实际提示词与反馈。按 [A13–A17](../../../specs/03-implementation/acceptance-checklist.md)验收真实外部客户端、可安装 Skill 和云端结果。
 
 ## 安全红线
 

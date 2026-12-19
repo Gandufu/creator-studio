@@ -1,0 +1,559 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:creator-studio:mcp:images:v1",
+  "title": "Creator Studio 图像工具 · tools/call 的 params",
+  "description": "用 image-plan-v1.schema.json 的 $id 预注册照片计划。每个分支的 arguments 是该工具参数约束，权限与费用由服务校验。",
+  "x-resources": [ "studio://image/materials", "studio://image/tasks/{taskId}", "studio://image/gallery", "studio://canvas/selection" ],
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "number": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "text": {
+      "type": "string",
+      "pattern": "\\S"
+    }
+  },
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "const": "image_capabilities" },
+        "arguments": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {}
+        }
+      },
+      "required": [ "name", "arguments" ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "const": "image_search" },
+        "arguments": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "collection": {
+              "enum": [ "materials", "albums", "groups", "versions", "comments" ]
+            },
+            "kind": {
+              "enum": [ "person", "wear", "pose", "template" ]
+            },
+            "number": { "$ref": "#/$defs/number" },
+            "id": { "$ref": "#/$defs/uuid" },
+            "q": {
+              "type": "string"
+            },
+            "page": { "$ref": "#/$defs/number" },
+            "pageSize": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          "required": [ "collection" ]
+        }
+      },
+      "required": [ "name", "arguments" ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "const": "image_asset_import" },
+        "arguments": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "idempotencyRef": { "$ref": "#/$defs/text" },
+            "source": {
+              "enum": [ "prepare", "upload", "picker" ]
+            },
+            "mimeType": { "enum": [ "image/jpeg", "image/png", "image/webp" ] },
+            "byteSize": { "type": "integer", "minimum": 1, "maximum": 4294967296 },
+            "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+            "receiptId": { "$ref": "#/$defs/uuid" },
+            "purpose": {
+              "enum": [ "material", "temporary", "reference", "return", "external" ]
+            },
+            "taskId": { "$ref": "#/$defs/uuid" },
+            "taskOnly": {
+              "type": "boolean"
+            }
+          },
+          "required": [ "idempotencyRef", "source", "purpose" ],
+          "allOf": [
+            {
+              "if": { "properties": { "source": { "const": "prepare" } } },
+              "then": {
+                "required": [ "mimeType", "byteSize", "sha256" ],
+                "not": { "required": [ "receiptId" ] }
+              },
+              "else": {
+                "required": [ "receiptId" ],
+                "not": { "anyOf": [
+                  { "required": [ "mimeType" ] }, { "required": [ "byteSize" ] }, { "required": [ "sha256" ] }
+                ] }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "purpose": { "const": "temporary" }
+                }
+              },
+              "then": {
+                "required": [ "taskId" ]
+              },
+              "else": {
+                "not": {
+                  "required": [ "taskOnly" ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      "required": [ "name", "arguments" ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "const": "image_material_save" },
+        "arguments": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "action": { "const": "create" },
+                "idempotencyRef": { "$ref": "#/$defs/text" },
+                "kind": {
+                  "enum": [ "person", "wear", "pose", "template" ]
+                },
+                "name": { "$ref": "#/$defs/text" },
+                "assetIds": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": { "$ref": "#/$defs/uuid" }
+                }
+              },
+              "required": [ "action", "idempotencyRef", "kind", "name", "assetIds" ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "action": { "const": "revise" },
+                "idempotencyRef": { "$ref": "#/$defs/text" },
+                "materialId": { "$ref": "#/$defs/uuid" },
+                "revisionId": { "$ref": "#/$defs/uuid" },
+                "views": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "assetId": { "$ref": "#/$defs/uuid" },
+                      "slot": { "$ref": "#/$defs/number" },
+                      "label": { "$ref": "#/$defs/text" },
+                      "channel": {
+                        "enum": [ "photo", "mannequin", "depth", "skeleton" ]
+                      }
+                    },
+                    "required": [ "assetId", "slot", "label" ]
+                  }
+                }
+              },
+              "required": [ "action", "idempotencyRef", "materialId", "revisionId", "views" ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "action": { "const": "archive" },
+                "idempotencyRef": { "$ref": "#/$defs/text" },
+                "materialId": { "$ref": "#/$defs/uuid" },
+                "revisionId": { "$ref": "#/$defs/uuid" }
+              },
+              "required": [ "action", "idempotencyRef", "materialId", "revisionId" ]
+            }
+          ]
+        }
+      },
+      "required": [ "name", "arguments" ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "const": "image_plan" },
+        "arguments": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "action": { "const": "draft" },
+                "idempotencyRef": { "$ref": "#/$defs/text" },
+                "title": { "$ref": "#/$defs/text" }
+              },
+              "required": [ "action", "idempotencyRef", "title" ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "action": { "const": "resolve" },
+                "idempotencyRef": { "$ref": "#/$defs/text" },
+                "taskId": { "$ref": "#/$defs/uuid" },
+                "revision": { "$ref": "#/$defs/number" },
+                "model": { "$ref": "#/$defs/text" },
+                "plan": { "$ref": "urn:creator-studio:image-plan:v1" }
+              },
+              "required": [ "action", "idempotencyRef", "taskId", "revision", "model", "plan" ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "action": { "const": "material" },
+                "idempotencyRef": { "$ref": "#/$defs/text" },
+                "taskId": { "$ref": "#/$defs/uuid" },
+                "revision": { "$ref": "#/$defs/number" },
+                "model": { "$ref": "#/$defs/text" },
+                "kind": {
+                  "enum": [ "person", "pose", "wear" ]
+                },
+                "sourceAssetIds": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": { "$ref": "#/$defs/uuid" }
+                },
+                "slots": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": { "$ref": "#/$defs/number" }
+                },
+                "instruction": { "$ref": "#/$defs/text" }
+              },
+              "required": [ "action", "idempotencyRef", "taskId", "revision", "model", "kind", "sourceAssetIds", "slots", "instruction" ]
+            }
+          ]
+        }
+      },
+      "required": [ "name", "arguments" ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "const": "image_generate" },
+        "arguments": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "idempotencyRef": { "$ref": "#/$defs/text" },
+            "taskId": { "$ref": "#/$defs/uuid" },
+            "revision": { "$ref": "#/$defs/number" },
+            "planHash": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "operation": {
+              "enum": [ "trial", "generate", "continue", "update", "reroll", "retry" ]
+            },
+            "mode": {
+              "enum": [ "free", "propose", "budget_execute" ]
+            },
+            "targets": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "group": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 6
+                  },
+                  "shot": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12
+                  }
+                },
+                "required": [ "group", "shot" ]
+              }
+            }
+          },
+          "required": [ "idempotencyRef", "taskId", "revision", "planHash", "operation" ],
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "operation": { "const": "trial" }
+                }
+              },
+              "then": {
+                "required": [ "targets" ],
+                "properties": {
+                  "targets": {
+                    "maxItems": 1
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "required": [ "name", "arguments" ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "const": "image_run" },
+        "arguments": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "action": { "const": "get" },
+                "runId": { "$ref": "#/$defs/uuid" }
+              },
+              "required": [ "action", "runId" ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "action": { "const": "stop" },
+                "idempotencyRef": { "$ref": "#/$defs/text" },
+                "runId": { "$ref": "#/$defs/uuid" }
+              },
+              "required": [ "action", "idempotencyRef", "runId" ]
+            }
+          ]
+        }
+      },
+      "required": [ "name", "arguments" ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "const": "image_proposal" },
+        "arguments": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "action": { "const": "get" },
+                "proposalId": { "$ref": "#/$defs/uuid" }
+              },
+              "required": [ "action", "proposalId" ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "action": { "const": "withdraw" },
+                "idempotencyRef": { "$ref": "#/$defs/text" },
+                "proposalId": { "$ref": "#/$defs/uuid" }
+              },
+              "required": [ "action", "idempotencyRef", "proposalId" ]
+            }
+          ]
+        }
+      },
+      "required": [ "name", "arguments" ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "const": "image_review" },
+        "arguments": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "action": { "const": "get" },
+                "groupId": { "$ref": "#/$defs/uuid" }
+              },
+              "required": [ "action", "groupId" ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "action": { "const": "comment" },
+                "idempotencyRef": { "$ref": "#/$defs/text" },
+                "versionId": { "$ref": "#/$defs/uuid" },
+                "body": {
+                  "type": "string",
+                  "pattern": "\\S",
+                  "maxLength": 500
+                }
+              },
+              "required": [ "action", "idempotencyRef", "versionId", "body" ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "action": { "const": "upload" },
+                "idempotencyRef": { "$ref": "#/$defs/text" },
+                "shotId": { "$ref": "#/$defs/uuid" },
+                "assetId": { "$ref": "#/$defs/uuid" },
+                "revision": { "$ref": "#/$defs/number" }
+              },
+              "required": [ "action", "idempotencyRef", "shotId", "assetId", "revision" ]
+            }
+          ]
+        }
+      },
+      "required": [ "name", "arguments" ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "const": "image_gallery" },
+        "arguments": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "action": { "const": "reuse" },
+                "idempotencyRef": { "$ref": "#/$defs/text" },
+                "albumId": { "$ref": "#/$defs/uuid" },
+                "mode": {
+                  "enum": [ "album", "style", "composition" ]
+                }
+              },
+              "required": [ "action", "idempotencyRef", "albumId", "mode" ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "action": { "const": "outfit" },
+                "idempotencyRef": { "$ref": "#/$defs/text" },
+                "itemId": { "$ref": "#/$defs/uuid" }
+              },
+              "required": [ "action", "idempotencyRef", "itemId" ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "action": { "const": "import" },
+                "idempotencyRef": { "$ref": "#/$defs/text" },
+                "title": { "$ref": "#/$defs/text" },
+                "assetIds": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": { "$ref": "#/$defs/uuid" }
+                }
+              },
+              "required": [ "action", "idempotencyRef", "title", "assetIds" ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "action": { "const": "template" },
+                "idempotencyRef": { "$ref": "#/$defs/text" },
+                "albumId": { "$ref": "#/$defs/uuid" },
+                "name": { "$ref": "#/$defs/text" }
+              },
+              "required": [ "action", "idempotencyRef", "albumId", "name" ]
+            }
+          ]
+        }
+      },
+      "required": [ "name", "arguments" ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "const": "image_drive" },
+        "arguments": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "action": { "const": "status" },
+                "assetId": { "$ref": "#/$defs/uuid" }
+              },
+              "required": [ "action", "assetId" ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "action": { "const": "retry" },
+                "idempotencyRef": { "$ref": "#/$defs/text" },
+                "assetId": { "$ref": "#/$defs/uuid" }
+              },
+              "required": [ "action", "idempotencyRef", "assetId" ]
+            }
+          ]
+        }
+      },
+      "required": [ "name", "arguments" ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "const": "space_download_local" },
+        "arguments": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "action": { "const": "asset" },
+                "idempotencyRef": { "$ref": "#/$defs/text" },
+                "assetId": { "$ref": "#/$defs/uuid" }
+              },
+              "required": [ "action", "idempotencyRef", "assetId" ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "action": { "const": "album" },
+                "idempotencyRef": { "$ref": "#/$defs/text" },
+                "albumId": { "$ref": "#/$defs/uuid" }
+              },
+              "required": [ "action", "idempotencyRef", "albumId" ]
+            }
+          ]
+        }
+      },
+      "required": [ "name", "arguments" ]
+    }
+  ]
+}

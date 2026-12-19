@@ -1,0 +1,166 @@
+[
+  {
+    "name": "image_capabilities",
+    "arguments": {}
+  },
+  {
+    "name": "image_search",
+    "arguments": {
+      "collection": "materials",
+      "kind": "person",
+      "number": 1
+    }
+  },
+  {
+    "name": "image_plan",
+    "arguments": {
+      "action": "draft",
+      "title": "雪景写真",
+      "idempotencyRef": "draft-01"
+    }
+  },
+  {
+    "name": "image_plan",
+    "arguments": {
+      "action": "resolve",
+      "taskId": "01930000-0000-7000-8000-000000000001",
+      "revision": 1,
+      "model": "fixture",
+      "plan": {
+        "version": 1,
+        "people": 1,
+        "instruction": "同一人物，冬日窗前的逆光写真。每组换一套衣服，保留发型与五官比例。",
+        "portraits": {
+          "A": {
+            "mode": "library",
+            "number": 1
+          }
+        },
+        "groups": [
+          {
+            "outfits": {
+              "A": {
+                "mode": "library",
+                "number": 2
+              }
+            },
+            "shots": [
+              {
+                "poses": {
+                  "A": {
+                    "mode": "library",
+                    "number": 4
+                  }
+                }
+              },
+              {
+                "poses": {
+                  "A": {
+                    "mode": "library",
+                    "number": 5
+                  }
+                }
+              },
+              {
+                "poses": {
+                  "A": {
+                    "mode": "library",
+                    "number": 6
+                  }
+                }
+              },
+              {
+                "poses": {
+                  "A": {
+                    "mode": "library",
+                    "number": 1
+                  }
+                }
+              },
+              {
+                "poses": {
+                  "A": {
+                    "mode": "library",
+                    "number": 2
+                  }
+                }
+              },
+              {
+                "poses": {
+                  "A": {
+                    "mode": "library",
+                    "number": 3
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "outfits": {
+              "A": {
+                "mode": "library",
+                "number": 1
+              }
+            },
+            "shots": [
+              {},
+              {},
+              {},
+              {
+                "poses": {
+                  "A": {
+                    "mode": "library",
+                    "number": 4
+                  }
+                }
+              },
+              {},
+              {}
+            ]
+          },
+          {
+            "outfits": {
+              "A": {
+                "mode": "library",
+                "number": 3
+              }
+            },
+            "shots": [
+              {},
+              {},
+              {},
+              {},
+              {},
+              {}
+            ]
+          }
+        ]
+      },
+      "idempotencyRef": "resolve-01"
+    }
+  },
+  {
+    "name": "image_generate",
+    "arguments": {
+      "taskId": "01930000-0000-7000-8000-000000000001",
+      "revision": 2,
+      "operation": "trial",
+      "targets": [
+        {
+          "group": 1,
+          "shot": 1
+        }
+      ],
+      "planHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "idempotencyRef": "trial-01",
+      "mode": "propose"
+    }
+  },
+  {
+    "name": "image_proposal",
+    "arguments": {
+      "action": "get",
+      "proposalId": "01930000-0000-7000-8000-000000000002"
+    }
+  }
+]

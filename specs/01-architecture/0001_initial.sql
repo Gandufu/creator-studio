@@ -133,6 +133,9 @@ CREATE TABLE image_assets (
     rights text NOT NULL DEFAULT 'unverified' CHECK (rights IN ('unverified','owned','licensed','restricted')),
     parent_id uuid,
     temporary_task_id uuid,
+    cloud_policy text NOT NULL DEFAULT 'drive' CHECK (cloud_policy IN ('drive','task_only','test')),
+    CHECK (cloud_policy<>'task_only' OR temporary_task_id IS NOT NULL),
+    CHECK ((origin='mock')=(cloud_policy='test')),
     is_temporary boolean GENERATED ALWAYS AS (temporary_task_id IS NOT NULL) STORED,
     created_at timestamptz NOT NULL DEFAULT now(),
     archived_at timestamptz,
@@ -281,6 +284,43 @@ CREATE TRIGGER check_group_position BEFORE INSERT OR UPDATE ON image_groups
 CREATE TRIGGER check_shot_position BEFORE INSERT OR UPDATE ON image_shots
     FOR EACH ROW EXECUTE FUNCTION guard_task_position();
 
+-- MCP 接入。成员权限与令牌权限取交集。
+CREATE TABLE mcp_tokens (
+    workspace_id uuid NOT NULL,
+    id uuid NOT NULL,
+    owner_id uuid NOT NULL,
+    label text NOT NULL CHECK (btrim(label)<>''),
+    prefix text NOT NULL,
+    token_hash bytea NOT NULL UNIQUE CHECK (octet_length(token_hash)=32),
+    scopes text[] NOT NULL CHECK (cardinality(scopes)>0 AND array_position(scopes,NULL) IS NULL
+        AND scopes <@ ARRAY['read','ingest','local_exec','propose','paid_exec']::text[]),
+    currency text NOT NULL CHECK (currency ~ '^[A-Z]{3}$'),
+    daily_limit_minor bigint NOT NULL DEFAULT 0 CHECK (daily_limit_minor>=0),
+    daily_call_limit integer NOT NULL DEFAULT 0 CHECK (daily_call_limit>=0),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    expires_at timestamptz NOT NULL,
+    revoked_at timestamptz,
+    PRIMARY KEY (workspace_id,id),
+    UNIQUE (workspace_id,id,currency),
+    FOREIGN KEY (workspace_id,owner_id) REFERENCES workspace_members,
+    CHECK (expires_at>=created_at+interval '24 hours' AND expires_at<=created_at+interval '2160 hours'),
+    CHECK (NOT ('paid_exec'=ANY(scopes)) OR (daily_limit_minor>0 AND daily_call_limit>0))
+);
+CREATE INDEX token_owner ON mcp_tokens (workspace_id,owner_id,expires_at) WHERE revoked_at IS NULL;
+
+CREATE TABLE active_canvas_selections (
+    workspace_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    node_id text NOT NULL CHECK (node_id LIKE 'image:%'),
+    task_id uuid,
+    selection jsonb NOT NULL CHECK (jsonb_typeof(selection)='object'),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    expires_at timestamptz NOT NULL CHECK (expires_at>updated_at),
+    PRIMARY KEY (workspace_id,user_id),
+    FOREIGN KEY (workspace_id,user_id) REFERENCES workspace_members,
+    FOREIGN KEY (workspace_id,task_id) REFERENCES image_tasks
+);
+
 CREATE TABLE image_runs (
     workspace_id uuid NOT NULL,
     id uuid NOT NULL,
@@ -291,6 +331,7 @@ CREATE TABLE image_runs (
     request_hash text NOT NULL CHECK (request_hash ~ '^[0-9a-f]{64}$'),
     draft_revision bigint NOT NULL CHECK (draft_revision>0),
     plan jsonb NOT NULL CHECK (jsonb_typeof(plan)='object'),
+    budget_token_id uuid,
     confirmed_by uuid,
     confirmed_at timestamptz,
     limit_minor bigint NOT NULL DEFAULT 0 CHECK (limit_minor>=0),
@@ -303,7 +344,10 @@ CREATE TABLE image_runs (
     FOREIGN KEY (workspace_id,requested_by) REFERENCES workspace_members,
     FOREIGN KEY (workspace_id,confirmed_by) REFERENCES workspace_members,
     CHECK ((confirmed_by IS NULL)=(confirmed_at IS NULL)),
-    CHECK (limit_minor=0 OR confirmed_by IS NOT NULL)
+    UNIQUE (workspace_id,budget_token_id,id),
+    FOREIGN KEY (workspace_id,budget_token_id,currency) REFERENCES mcp_tokens(workspace_id,id,currency),
+    CHECK (budget_token_id IS NULL OR (confirmed_by IS NULL AND limit_minor>0)),
+    CHECK (limit_minor=0 OR confirmed_by IS NOT NULL OR budget_token_id IS NOT NULL)
 );
 CREATE INDEX task_runs ON image_runs (workspace_id,task_id,created_at DESC);
 
@@ -631,4 +675,193 @@ CREATE TABLE image_events (
     FOREIGN KEY (workspace_id,task_id) REFERENCES image_tasks
 );
 CREATE INDEX task_events ON image_events (workspace_id,task_id,seq);
+-- 调用身份、用户提案和费用单据。金额只在 model_attempts 记一次。
+CREATE TABLE mcp_calls (
+    workspace_id uuid NOT NULL,
+    id uuid NOT NULL,
+    token_id uuid NOT NULL,
+    tool text NOT NULL CHECK (btrim(tool)<>''),
+    idempotency_ref text CHECK (btrim(idempotency_ref)<>''),
+    request_hash text NOT NULL CHECK (request_hash ~ '^[0-9a-f]{64}$'),
+    task_id uuid,
+    run_id uuid,
+    skill_version text,
+    status text NOT NULL CHECK (status IN ('received','succeeded','denied','failed')),
+    result_ref jsonb NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(result_ref)='object'),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (workspace_id,id),
+    UNIQUE (workspace_id,token_id,idempotency_ref),
+    UNIQUE (workspace_id,task_id,id),
+    FOREIGN KEY (workspace_id,token_id) REFERENCES mcp_tokens,
+    FOREIGN KEY (workspace_id,task_id) REFERENCES image_tasks,
+    FOREIGN KEY (workspace_id,task_id,run_id) REFERENCES image_runs(workspace_id,task_id,id),
+    CHECK (run_id IS NULL OR task_id IS NOT NULL)
+);
+CREATE INDEX mcp_task_history ON mcp_calls (workspace_id,task_id,created_at DESC);
+
+CREATE TABLE mcp_proposals (
+    workspace_id uuid NOT NULL,
+    id uuid NOT NULL,
+    task_id uuid NOT NULL,
+    call_id uuid NOT NULL,
+    plan_hash text NOT NULL CHECK (plan_hash ~ '^[0-9a-f]{64}$'),
+    payload jsonb NOT NULL CHECK (jsonb_typeof(payload)='object'),
+    limit_minor bigint NOT NULL CHECK (limit_minor>0),
+    currency text NOT NULL CHECK (currency ~ '^[A-Z]{3}$'),
+    status text NOT NULL DEFAULT 'pending' CHECK (status IN
+        ('pending','adopted','approved','rejected','withdrawn','expired')),
+    reviewed_by uuid,
+    reviewed_at timestamptz,
+    run_id uuid,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    expires_at timestamptz NOT NULL CHECK (expires_at>created_at),
+    PRIMARY KEY (workspace_id,id),
+    UNIQUE (workspace_id,call_id),
+    UNIQUE (workspace_id,run_id),
+    FOREIGN KEY (workspace_id,task_id,call_id) REFERENCES mcp_calls(workspace_id,task_id,id),
+    FOREIGN KEY (workspace_id,task_id,run_id) REFERENCES image_runs(workspace_id,task_id,id),
+    FOREIGN KEY (workspace_id,reviewed_by) REFERENCES workspace_members,
+    CHECK ((status='approved')=(run_id IS NOT NULL)),
+    CHECK ((reviewed_by IS NULL)=(reviewed_at IS NULL)),
+    CHECK ((status IN ('approved','adopted','rejected'))=(reviewed_by IS NOT NULL))
+);
+CREATE INDEX mcp_pending ON mcp_proposals (workspace_id,expires_at) WHERE status='pending';
+
+ALTER TABLE studio_jobs ADD UNIQUE (workspace_id,run_id,id);
+ALTER TABLE model_attempts ADD UNIQUE (workspace_id,job_id,id);
+CREATE TABLE mcp_budget_ledger (
+    workspace_id uuid NOT NULL,
+    token_id uuid NOT NULL,
+    run_id uuid NOT NULL,
+    job_id uuid NOT NULL,
+    attempt_id uuid NOT NULL,
+    idempotency_ref text NOT NULL CHECK (btrim(idempotency_ref)<>''),
+    budget_day date NOT NULL DEFAULT ((now() AT TIME ZONE 'UTC')::date),
+    PRIMARY KEY (workspace_id,attempt_id),
+    UNIQUE (workspace_id,token_id,idempotency_ref),
+    FOREIGN KEY (workspace_id,token_id,run_id) REFERENCES image_runs(workspace_id,budget_token_id,id),
+    FOREIGN KEY (workspace_id,run_id,job_id) REFERENCES studio_jobs(workspace_id,run_id,id),
+    FOREIGN KEY (workspace_id,job_id,attempt_id) REFERENCES model_attempts(workspace_id,job_id,id)
+);
+CREATE INDEX mcp_daily_usage ON mcp_budget_ledger (workspace_id,token_id,budget_day);
+CREATE FUNCTION check_mcp_reservation() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE tok mcp_tokens%ROWTYPE; amount bigint; used numeric; attempts bigint;
+BEGIN
+    SELECT * INTO tok FROM mcp_tokens WHERE workspace_id=NEW.workspace_id AND id=NEW.token_id FOR UPDATE;
+    IF NOT FOUND OR tok.revoked_at IS NOT NULL OR tok.expires_at<=clock_timestamp()
+       OR NOT ('paid_exec'=ANY(tok.scopes)) OR NEW.budget_day<>(now() AT TIME ZONE 'UTC')::date
+    THEN RAISE EXCEPTION 'inactive authorization' USING ERRCODE='23514'; END IF;
+    SELECT reserved_minor INTO amount FROM model_attempts
+      WHERE workspace_id=NEW.workspace_id AND job_id=NEW.job_id AND id=NEW.attempt_id AND status='reserved';
+    IF NOT FOUND THEN RAISE EXCEPTION 'missing reservation' USING ERRCODE='23514'; END IF;
+    SELECT count(*),COALESCE(sum(COALESCE(a.charged_minor,a.reserved_minor)),0) INTO attempts,used
+      FROM mcp_budget_ledger l JOIN model_attempts a ON (a.workspace_id,a.id)=(l.workspace_id,l.attempt_id)
+      WHERE l.workspace_id=NEW.workspace_id AND l.token_id=NEW.token_id AND l.budget_day=NEW.budget_day;
+    IF attempts>=tok.daily_call_limit OR used+amount>tok.daily_limit_minor
+    THEN RAISE EXCEPTION 'daily limit exceeded' USING ERRCODE='23514'; END IF;
+    RETURN NEW;
+END $$;
+CREATE TRIGGER enforce_mcp_budget BEFORE INSERT ON mcp_budget_ledger
+    FOR EACH ROW EXECUTE FUNCTION check_mcp_reservation();
+
+-- Google Drive。每次选择不同账号或根目录都建立独立映射，断开保留已验证回执。
+CREATE TABLE drive_connections (
+    workspace_id uuid NOT NULL,
+    id uuid NOT NULL,
+    owner_id uuid NOT NULL,
+    account_ref text NOT NULL,
+    root_folder_id text NOT NULL CHECK (btrim(root_folder_id)<>''),
+    refresh_encrypted text CHECK (refresh_encrypted LIKE 'v1:%'),
+    auto_sync boolean NOT NULL DEFAULT false,
+    confirmed_by uuid,
+    confirmed_at timestamptz,
+    connected_at timestamptz NOT NULL DEFAULT now(),
+    disconnected_at timestamptz,
+    PRIMARY KEY (workspace_id,id),
+    FOREIGN KEY (workspace_id,owner_id) REFERENCES workspace_members,
+    FOREIGN KEY (workspace_id,confirmed_by) REFERENCES workspace_members,
+    CHECK ((confirmed_by IS NULL)=(confirmed_at IS NULL)),
+    CHECK ((disconnected_at IS NULL)=(refresh_encrypted IS NOT NULL)),
+    CHECK (NOT auto_sync OR (confirmed_by IS NOT NULL AND disconnected_at IS NULL))
+);
+CREATE UNIQUE INDEX drive_one_active ON drive_connections (workspace_id) WHERE disconnected_at IS NULL;
+
+CREATE TABLE drive_folder_maps (
+    workspace_id uuid NOT NULL,
+    connection_id uuid NOT NULL,
+    folder_key text NOT NULL CHECK (btrim(folder_key)<>''),
+    folder_id text NOT NULL CHECK (btrim(folder_id)<>''),
+    PRIMARY KEY (workspace_id,connection_id,folder_key),
+    UNIQUE (workspace_id,connection_id,folder_id),
+    FOREIGN KEY (workspace_id,connection_id) REFERENCES drive_connections
+);
+
+ALTER TABLE image_assets ADD UNIQUE (workspace_id,id,blob_id,cloud_policy);
+ALTER TABLE image_blobs ADD UNIQUE (workspace_id,id,sha256,byte_size);
+CREATE TABLE drive_files (
+    workspace_id uuid NOT NULL,
+    id uuid NOT NULL,
+    connection_id uuid NOT NULL,
+    folder_id text NOT NULL,
+    asset_id uuid,
+    blob_id uuid,
+    album_id uuid,
+    cloud_policy text NOT NULL DEFAULT 'drive' CHECK (cloud_policy='drive'),
+    expected_sha256 text NOT NULL CHECK (expected_sha256 ~ '^[0-9a-f]{64}$'),
+    expected_bytes bigint NOT NULL CHECK (expected_bytes>0),
+    remote_file_id text CHECK (btrim(remote_file_id)<>''),
+    remote_parent_id text,
+    remote_sha256 text,
+    remote_bytes bigint,
+    verified_at timestamptz,
+    PRIMARY KEY (workspace_id,id),
+    UNIQUE (workspace_id,connection_id,asset_id),
+    UNIQUE (workspace_id,connection_id,album_id),
+    UNIQUE (workspace_id,connection_id,remote_file_id),
+    FOREIGN KEY (workspace_id,connection_id,folder_id)
+        REFERENCES drive_folder_maps(workspace_id,connection_id,folder_id),
+    FOREIGN KEY (workspace_id,asset_id,blob_id,cloud_policy)
+        REFERENCES image_assets(workspace_id,id,blob_id,cloud_policy),
+    FOREIGN KEY (workspace_id,blob_id,expected_sha256,expected_bytes)
+        REFERENCES image_blobs(workspace_id,id,sha256,byte_size),
+    FOREIGN KEY (workspace_id,album_id) REFERENCES gallery_albums,
+    CHECK (num_nonnulls(asset_id,album_id)=1 AND (asset_id IS NULL)=(blob_id IS NULL)),
+    CHECK (verified_at IS NULL OR (remote_file_id IS NOT NULL AND
+        remote_parent_id IS NOT DISTINCT FROM folder_id AND
+        remote_sha256 IS NOT DISTINCT FROM expected_sha256 AND
+        remote_bytes IS NOT DISTINCT FROM expected_bytes))
+);
+
+CREATE TABLE drive_sync_jobs (
+    workspace_id uuid NOT NULL,
+    id uuid NOT NULL,
+    file_id uuid NOT NULL,
+    state text NOT NULL DEFAULT 'queued' CHECK (state IN ('queued','uploading','retrying','blocked','verified','cancelled')),
+    session_encrypted text CHECK (session_encrypted LIKE 'v1:%'),
+    confirmed_bytes bigint NOT NULL DEFAULT 0 CHECK (confirmed_bytes>=0),
+    attempt_count integer NOT NULL DEFAULT 0 CHECK (attempt_count>=0),
+    run_after timestamptz NOT NULL DEFAULT now(),
+    lease_owner text,
+    lease_until timestamptz,
+    error_code text,
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (workspace_id,id),
+    UNIQUE (workspace_id,file_id),
+    FOREIGN KEY (workspace_id,file_id) REFERENCES drive_files,
+    CHECK ((lease_owner IS NULL)=(lease_until IS NULL)),
+    CHECK ((state='uploading')=(lease_owner IS NOT NULL))
+);
+CREATE INDEX drive_claim ON drive_sync_jobs (workspace_id,run_after,id) WHERE state IN ('queued','retrying');
+CREATE INDEX drive_lease ON drive_sync_jobs (workspace_id,lease_until) WHERE state='uploading';
+
+CREATE FUNCTION check_drive_receipt() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM drive_files f WHERE f.workspace_id=NEW.workspace_id AND f.id=NEW.file_id
+          AND NEW.confirmed_bytes<=f.expected_bytes AND
+          (NEW.state<>'verified' OR (f.verified_at IS NOT NULL AND NEW.confirmed_bytes=f.expected_bytes)))
+    THEN RAISE EXCEPTION 'missing receipt or invalid offset' USING ERRCODE='23514'; END IF;
+    RETURN NEW;
+END $$;
+CREATE TRIGGER require_drive_receipt BEFORE INSERT OR UPDATE ON drive_sync_jobs
+    FOR EACH ROW EXECUTE FUNCTION check_drive_receipt();
 COMMIT;

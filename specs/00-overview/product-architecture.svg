@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="690" viewBox="0 0 1280 690" role="img" aria-labelledby="title description">
   <title id="title">Creator Studio 图像生成首期架构</title>
-  <desc id="description">从三个素材库或临时人像选图，在 AI创作台生成、按张查看并按组审核，通过后存入成品组图库。底层复用同一套权限、存储与任务队列。</desc>
+  <desc id="description">从三个素材库或临时人像选图，通过网页或 MCP 生成、自动保存到 Google Drive、按张查看并按组审核，通过后存入成品组图库。底层复用同一套权限、存储与任务队列。</desc>
   <style>
     text { font-family: Inter, "PingFang SC", "Microsoft YaHei", sans-serif; fill: #182237 }
     .h { font-size: 28px; font-weight: 650 }
@@ -12,7 +12,7 @@
   </style>
   <rect width="1280" height="690" rx="20" fill="#f5f7fc"/>
   <text x="38" y="53" class="h">Creator Studio　图像生成</text>
-  <text x="1240" y="51" class="sub" text-anchor="end">首期  /  单张与组图</text>
+  <text x="1240" y="51" class="sub" text-anchor="end">首期  /  图像创作 · MCP · Google Drive</text>
   <path d="M38 78H1242" stroke="#d8e0ef"/>
   <path d="M48 120V510" class="path"/>
   <g transform="translate(0 96)">
@@ -90,8 +90,8 @@
     </g>
     <g transform="translate(460 0)">
       <rect width="182" height="100" rx="12" fill="#fff" stroke="#d9e0ee"/>
-      <text x="91" y="43" class="card">文件与素材</text>
-      <text x="91" y="72" text-anchor="middle" class="sub">去重 · 修订</text>
+      <text x="91" y="43" class="card">MCP 与图像 Skills</text>
+      <text x="91" y="72" text-anchor="middle" class="sub">工具 · 提案 · 选区</text>
     </g>
     <g transform="translate(660 0)">
       <rect width="182" height="100" rx="12" fill="#fff" stroke="#d9e0ee"/>
@@ -130,8 +130,8 @@
     </g>
     <g transform="translate(860 0)">
       <rect width="182" height="100" rx="12" fill="#fff" stroke="#d9e0ee"/>
-      <text x="91" y="43" class="card">流式 CAS</text>
-      <text x="91" y="72" text-anchor="middle" class="sub">本机或对象存储</text>
+      <text x="91" y="43" class="card">Google Drive</text>
+      <text x="91" y="72" text-anchor="middle" class="sub">云端原件 · CAS 缓存</text>
     </g>
     <g transform="translate(1060 0)">
       <rect width="182" height="100" rx="12" fill="#fff" stroke="#d9e0ee"/>
